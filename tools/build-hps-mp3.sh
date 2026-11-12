@@ -138,6 +138,8 @@ stage_graft() {
         "$PROJ/support/s573/s573_wio.c" "$PROJ/support/s573/s573_wio.h" \
         "$PROJ/support/s573/s573_wio_cpu.c" "$PROJ/support/s573/s573_wio_cpu.h" \
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \
+        "$PROJ/support/s573/s573ctl.cpp" \
+        "$PROJ/support/s573/s573_ctl.c" "$PROJ/support/s573/s573_ctl.h" \
         "$MAIN/support/s573/"
 
   # The two touch points in Main. Both are discovered, never assumed: if the
@@ -259,6 +261,81 @@ else:
     s = s[:at] + '\n/* support/s573/s573mp3.cpp */\nextern int s573_keep_card_slots(void);\n' + s[at:]
     open(p, 'w', encoding='utf-8', errors='surrogateescape').write(s)
     print('psx.cpp: card slot guard inserted')
+
+# ---- 6..9. the per-title control layout (2026-11-11, support/s573/s573ctl.cpp) --
+# "Define System573 buttons" asked a DrumMania player for arrows: the button names
+# are one list in the bitstream and RIGHT/LEFT/DOWN/UP are Main's own. Main already
+# lets the list be replaced (input.cpp set_ovr_buttons, what an .mra uses); these
+# four call sites give s573ctl.cpp the rest. Each is gated inside s573ctl.cpp
+# (nothing changes until its poll has run, and that runs for this core only).
+def patch(rel, marker, fn):
+    q = os.path.join(main, rel)
+    t = open(q, encoding='utf-8', errors='surrogateescape').read()
+    if marker in t:
+        print('%s: %s already present' % (rel, marker))
+        return
+    t = fn(t)
+    if marker not in t:
+        sys.exit('%s: the %s patch did not apply' % (rel, marker))
+    open(q, 'w', encoding='utf-8', errors='surrogateescape').write(t)
+    print('%s: %s inserted' % (rel, marker))
+
+def after_includes(t, text):
+    incs = list(re.finditer(r'^#include[^\n]*\n', t, re.M))
+    at = incs[-1].end() if incs else 0
+    return t[:at] + text + t[at:]
+
+# 6. the launcher's trailer: every file Main sends to the core goes through
+#    user_io_file_tx(name, index); the index-5 file carries the trailer.
+def p6(t):
+    ms = list(re.finditer(r'^int user_io_file_tx\(const char\* name, unsigned char index,[^\n]*\)\n\{\n', t, re.M))
+    if len(ms) != 1:
+        sys.exit('user_io.cpp: expected exactly one definition of user_io_file_tx(const char* name, unsigned char index, ...)')
+    m = ms[0]
+    t = t[:m.end()] + "\ts573_file_tx_note(name, index);   // System 573: the launcher's control-layout trailer (gated inside)\n" + t[m.end():]
+    if 'extern void s573mp3_poll(void);\n' not in t:
+        sys.exit('user_io.cpp: the s573mp3_poll declaration is missing (step 2 must run first)')
+    return t.replace('extern void s573mp3_poll(void);\n',
+                     'extern void s573mp3_poll(void);\nextern void s573_file_tx_note(const char *name, int index);\n', 1)
+patch('user_io.cpp', 's573_file_tx_note', p6)
+
+# 7. one input map file per layout: get_map_name() builds "<core>_input_<id>_v3.map".
+def p7(t):
+    old = 'else sprintfz(name, "%s_input_%s%s_v3.map", user_io_get_core_name(), id, input[dev].mod ? "_m" : "");'
+    if t.count(old) != 1:
+        sys.exit('input.cpp: expected exactly one per-core map name line in get_map_name()')
+    t = t.replace(old, 'else sprintfz(name, "%s_input_%s%s_v3.map", s573_map_core_name(user_io_get_core_name()), id, input[dev].mod ? "_m" : "");   // System 573: one map per control layout (gated inside)')
+    return after_includes(t, '\n/* support/s573/s573ctl.cpp */\nextern const char *s573_map_core_name(const char *core);\n')
+patch('input.cpp', 's573_map_core_name', p7)
+
+# 8. ...and a way to have the maps read again when the layout changes: the same
+#    two flags finish_map_setting() clears after "Define buttons".
+def p8(t):
+    if not re.search(r'^static devInput input\[NUMDEV\]', t, re.M):
+        sys.exit('input.cpp: "static devInput input[NUMDEV]" not found')
+    if 'input[i].has_map = 0;' not in t or 'input[i].has_mmap = 0;' not in t:
+        sys.exit('input.cpp: has_map / has_mmap are not cleared the way this patch assumes')
+    return t.rstrip('\n') + ('\n\n/* System 573 (support/s573/s573ctl.cpp): the control layout changed, so the map\n'
+        ' * file name did -- have every device read its map again, as finish_map_setting() does. */\n'
+        'void s573_input_maps_reload(void)\n{\n\tfor (int i = 0; i < NUMDEV; i++)\n\t{\n'
+        '\t\tinput[i].has_map = 0;\n\t\tinput[i].has_mmap = 0;\n\t}\n}\n')
+patch('input.cpp', 's573_input_maps_reload', p8)
+
+# 9. the names of the four directions, in the mapping dialog and in the
+#    button/key remap lists.
+def p9(t):
+    old = 'p = joy_button_map[get_map_button()];'
+    if t.count(old) != 1:
+        sys.exit('menu.cpp: expected exactly one "%s"' % old)
+    t = t.replace(old, 'p = s573_dir_name(get_map_button()); if (!p) p = joy_button_map[get_map_button()];   // System 573: the layout\'s name for this direction (gated inside)')
+    ms = list(re.finditer(r'^static void menu_button_name\(int button, char \*buf, size_t bsize\)\n\{\n', t, re.M))
+    if len(ms) != 1:
+        sys.exit('menu.cpp: expected exactly one menu_button_name(int button, char *buf, size_t bsize)')
+    m = ms[0]
+    t = t[:m.end()] + ('\t{\n\t\tconst char *s573n = s573_dir_name(button);   // System 573 (gated inside)\n'
+                       '\t\tif (s573n) { snprintf(buf, bsize, "%s", s573n); return; }\n\t}\n') + t[m.end():]
+    return after_includes(t, '\n/* support/s573/s573ctl.cpp */\nextern const char *s573_dir_name(int dir);\n')
+patch('menu.cpp', 's573_dir_name', p9)
 PYEOF
   say "graft OK"
 }

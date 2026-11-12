@@ -5,7 +5,7 @@ SRC      = test_s573mp3_core.c ../s573mp3_core.c ../s573_descramble.c
 MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_TAIL_STRICT S573_MUT_NO_WP_GATE S573_MUT_HOLD_SKIP S573_MUT_KEEP_TAIL
 
-all: test test_logdir
+all: test test_logdir ctl
 	./test
 	./test_logdir
 
@@ -25,6 +25,37 @@ mutate: $(SRC)
 	  else echo "$$m: RED (good)"; fi; \
 	done; rm -f test_S573_MUT_*; \
 	if [ $$rc -eq 0 ]; then echo "MUTATION CHECK: PASS"; else echo "MUTATION CHECK: FAIL"; fi; exit $$rc
+
+# The per-title control layout (s573_ctl.c) and its Main side (s573ctl.cpp, Main
+# stubbed). test_ctl reads the core's own "J1," list from rtl/emu.sv. Each mutation
+# must turn its test RED.
+CTL_MUTS    = S573_CTL_MUT_NO_XOR S573_CTL_MUT_OSD_RAW S573_CTL_MUT_TRAILER_ANY
+CTLSVC_MUTS = S573_CTLSVC_MUT_NO_RELOAD S573_CTLSVC_MUT_IDX_RAW
+CXX        ?= g++
+EMU_SV     ?= ../../../rtl/emu.sv
+CTLSVC_CC   = $(CC) $(CFLAGS) -c ../s573_ctl.c -o ctl_c.o && \
+              $(CXX) -std=gnu++14 -O1 -Wall -Wextra -DS573_HOST_TEST -I..
+
+test_ctl: test_s573_ctl.c ../s573_ctl.c ../s573_ctl.h
+	$(CC) $(CFLAGS) test_s573_ctl.c ../s573_ctl.c -o $@
+
+test_ctlsvc: test_s573ctl.cpp ../s573ctl.cpp ../s573_ctl.c ../s573_ctl.h host_ctl_stubs.h
+	$(CTLSVC_CC) test_s573ctl.cpp ../s573ctl.cpp ctl_c.o -o $@
+
+ctl: test_ctl test_ctlsvc
+	./test_ctl $(EMU_SV)
+	./test_ctlsvc
+	@rc=0; for m in $(CTL_MUTS); do \
+	  $(CC) $(CFLAGS) -D$$m test_s573_ctl.c ../s573_ctl.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if ./test_$$m $(EMU_SV) >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  else echo "$$m: RED (good)"; fi; \
+	done; \
+	for m in $(CTLSVC_MUTS); do \
+	  $(CTLSVC_CC) -D$$m test_s573ctl.cpp ../s573ctl.cpp ctl_c.o -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if ./test_$$m >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  else echo "$$m: RED (good)"; fi; \
+	done; rm -f test_S573_CTL_MUT_* test_S573_CTLSVC_MUT_*; \
+	if [ $$rc -eq 0 ]; then echo "CTL MUTATION CHECK: PASS"; else echo "CTL MUTATION CHECK: FAIL"; fi; exit $$rc
 
 # The loader simulation (see sim_loader.c): needs minimp3.h and an MP3.
 MINIMP3_PATH ?= $(HOME)/minimp3/minimp3.h   # NOT "MINIMP3_H": that is the header's own include guard
@@ -77,6 +108,6 @@ wio-red: test_wio_service_red
 	else echo "wio-red: RED (good)"; fi
 
 clean:
-	rm -f test test_logdir test_S573_MUT_* sim_loader test_wio_board test_wio_service test_wio_service_red wio_c.o wio_cpu_c.o wio_card_c.o
+	rm -f test test_logdir test_ctl test_ctlsvc ctl_c.o test_S573_MUT_* test_S573_CTL_MUT_* test_S573_CTLSVC_MUT_* sim_loader test_wio_board test_wio_service test_wio_service_red wio_c.o wio_cpu_c.o wio_card_c.o
 
 .PHONY: all mutate loader clean wio wio-red

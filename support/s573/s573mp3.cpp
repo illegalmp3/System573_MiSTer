@@ -1465,12 +1465,20 @@ int s573_keep_card_slots(void)
  * Register next to mdplus_poll()/psx_poll() in user_io_poll(). */
 static void s573mp3_poll_body(void);
 extern void s573wio_poll(void);
+extern void s573ctl_poll(void);
+/* s573ctl.cpp asks before it opens a launcher file: the same gate as everything here */
+int s573_core_is_573(void)
+{
+    return is_573();
+}
 void s573mp3_poll(void)
 {
     uint64_t w0 = now_us();
     s573mp3_poll_body();
     /* the DDR card reader (s573wio.cpp): every pass, gated on this core here */
     if (is_573()) s573wio_poll();
+    /* the per-title control layout: button names and input map (s573ctl.cpp) */
+    if (is_573()) s573ctl_poll();
     ours_last_us = (uint32_t)(now_us() - w0);
     if (ours_last_us > ours_us_max) ours_us_max = ours_last_us;
     ours_us_sum += ours_last_us; ours_calls++;
