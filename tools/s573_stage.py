@@ -835,6 +835,62 @@ TABLE = json.loads(r"""
    "sha1": "7989ed47fe551116a821c7d4bc4de6bbb22eff29",
    "size": 548
   },
+  "pcnfrk4mk/gka25kaa.u1": {
+   "crc": "2b0efc90",
+   "name": "gka25kaa.u1",
+   "set": "pcnfrk4mk",
+   "sha1": "84bfc8dd365e9d51d248d4dbc09274aa3dff345f",
+   "size": 140
+  },
+  "pcnfrk4mk/gka25kaa.u6": {
+   "crc": "ce84419e",
+   "name": "gka25kaa.u6",
+   "set": "pcnfrk4mk",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk7m/gcc07aaa.27m": {
+   "crc": "49d27b57",
+   "name": "gcc07aaa.27m",
+   "set": "pcnfrk7m",
+   "sha1": "e62737fe8665d837c2cebd1dcf4577a021d8cdb1",
+   "size": 2097152
+  },
+  "pcnfrk7m/gcc07aaa.31m": {
+   "crc": "e32a680d",
+   "name": "gcc07aaa.31m",
+   "set": "pcnfrk7m",
+   "sha1": "fcdf8bc9ff2290350b2653588047c78ec6c5f4a8",
+   "size": 2097152
+  },
+  "pcnfrk7m/gcc07aaa.u1": {
+   "crc": "98144a51",
+   "name": "gcc07aaa.u1",
+   "set": "pcnfrk7m",
+   "sha1": "376d265a0f897ad116cdd88a673f6e20d880204a",
+   "size": 140
+  },
+  "pcnfrk7m/gcc07aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcc07aaa.u6",
+   "set": "pcnfrk7m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk8m/gcc38aaa.u1": {
+   "crc": "5a3611fe",
+   "name": "gcc38aaa.u1",
+   "set": "pcnfrk8m",
+   "sha1": "279dbad199abdaa947f8c1e39cf08385d9e102ab",
+   "size": 140
+  },
+  "pcnfrk8m/gcc38aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcc38aaa.u6",
+   "set": "pcnfrk8m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "sys573/700a01,gchgchmp.22g": {
    "crc": "39ebb0ca",
    "name": "700a01,gchgchmp.22g",
@@ -2220,6 +2276,130 @@ TABLE = json.loads(r"""
    ],
    "set": "konam80s",
    "title": "Konami 80's AC Special (GC826 VER. EAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk4mk.chd": {
+     "disc": "a25kaa02",
+     "make": "chd",
+     "sha1": "6c9084773c6964e794bd096822da4413aa7305ef"
+    },
+    "pcnfrk4mk.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk4mk.u1": {
+     "ds2401": "pcnfrk4mk/gka25kaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk4mk/gka25kaa.u1"
+    },
+    "pcnfrk4mk.u6": {
+     "make": "rom",
+     "rom": "pcnfrk4mk/gka25kaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 4th Mix (Korea, 2001).mgl"
+   ],
+   "set": "pcnfrk4mk",
+   "title": "Percussion Freaks 4th Mix (G*A25 VER. KAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk7m.chd": {
+     "disc": "c07aaa02",
+     "make": "chd",
+     "sha1": "3edb219d5fd7cf25c851fa02c7c1926c9e2baa02"
+    },
+    "pcnfrk7m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "pcnfrk7m/gcc07aaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "pcnfrk7m/gcc07aaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 16787456
+    },
+    "pcnfrk7m.u1": {
+     "ds2401": "pcnfrk7m/gcc07aaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk7m/gcc07aaa.u1"
+    },
+    "pcnfrk7m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk7m/gcc07aaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 7th Mix (Asia, 2002).mgl"
+   ],
+   "set": "pcnfrk7m",
+   "title": "Percussion Freaks 7th Mix (G*C07 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk8m.chd": {
+     "disc": "c38aaa02",
+     "make": "chd",
+     "sha1": "df1699e6216cfccf5ff0cad8ad2b66a8c4c8cfc9"
+    },
+    "pcnfrk8m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk8m.u1": {
+     "ds2401": "pcnfrk8m/gcc38aaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk8m/gcc38aaa.u1"
+    },
+    "pcnfrk8m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk8m/gcc38aaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 8th Mix (Asia, 2003).mgl"
+   ],
+   "set": "pcnfrk8m",
+   "title": "Percussion Freaks 8th Mix (G*C38 VER. AAA)"
   }
  ]
 }

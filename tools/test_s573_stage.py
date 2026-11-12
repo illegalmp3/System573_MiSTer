@@ -105,6 +105,10 @@ def main():
             unused.append(f)
             continue
         a, b = os.path.join(ref, f), os.path.join(new, f)
+        if wanted[f].get("seed"):
+            # an upgrade title: the standalone stager preloads the previous game's
+            # flash (as MAME does), stage_573.py writes a blank save -- checked below
+            continue
         check(os.path.exists(b) and filecmp.cmp(a, b, shallow=False), f"{f} identical to stage_573's")
     if unused:
         print("  (not loaded by any launcher of a staged title, not compared: " + " ".join(unused) + ")")
@@ -123,7 +127,24 @@ def main():
             if r["make"] == "sav":
                 with open(p, "rb") as fh:
                     z = fh.read()
-                check(len(z) == r["size"] and not any(z), f"{name}: {r['size']} zero bytes")
+                seed = r.get("seed")
+                if not seed:
+                    check(len(z) == r["size"] and not any(z), f"{name}: {r['size']} zero bytes")
+                else:
+                    # the first seed["size"] bytes are the onboard flash as MAME preloads
+                    # it: each flash ROM on its byte lane, read here straight from the
+                    # romset zip; everything else erased (fill), and zeroes after it
+                    n = seed["size"]
+                    want = bytearray(bytes([seed["fill"]]) * n)
+                    for part in seed["parts"]:
+                        zs, member = part["rom"].split("/")
+                        with zipfile.ZipFile(os.path.join(DUMPS, zs + ".zip")) as zf:
+                            d = zf.read(member)
+                        st = part["base"] + part["lane"]
+                        want[st:st + 2 * len(d):2] = d
+                    check(len(z) == r["size"], f"{name}: {r['size']} bytes")
+                    check(z[:n] == bytes(want), f"{name}: flash preloaded from {len(seed['parts'])} ROMs of the romset")
+                    check(not any(z[n:]), f"{name}: zero after the flash image")
     for f in ("573bios.bin", "573bios_gchgchmp.bin", "hbbflash.bin", "hbbnvram.bin",
               "flash16m_blank.bin", "nvram8k_blank.bin", "ddrsbm.u1", "ddrsbm.u6"):
         a, b = os.path.join(SDSTAGE, f), os.path.join(new, f)
