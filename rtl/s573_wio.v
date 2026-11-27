@@ -68,7 +68,9 @@ module s573_wio #(
 
     // ---- SNAC ----
     output wire [6:0]  user_out,
-    input  wire [6:0]  user_in
+    input  wire [6:0]  user_in,
+    input  wire        pad_hold,       // s573_snac_pad has / is taking the cable
+    output wire        port_quiet      // the card port is idle with both /SEL high
 );
     reg        attached;
     reg        sense_r;
@@ -117,7 +119,7 @@ module s573_wio #(
     reg        p_done_d;
 
     s573_wio_port #(.CLK_HZ(CLK_HZ)) u_port (
-        .clk(clk), .rst(rst), .en(en & snac_en),
+        .clk(clk), .rst(rst), .en(en & snac_en), .hold(pad_hold), .quiet(port_quiet),
         .reg_we(p_reg_we), .reg_val(p_reg_val), .latch_clr(p_latch_clr),
         .xfer_start(p_start), .xfer_cmd(p_cmd), .xfer_timeout_us(p_tmo),
         .busy(p_busy), .done(p_done), .result(p_result), .rx_byte(p_rx),

@@ -6,6 +6,8 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s57
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_wio.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_jvs_mcu.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_wio_port.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_snac_pad.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_snac_map.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/watchdog.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/adc0834.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/adc0838.v]

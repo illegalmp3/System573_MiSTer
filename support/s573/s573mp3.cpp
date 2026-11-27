@@ -1471,10 +1471,88 @@ int s573_core_is_573(void)
 {
     return is_573();
 }
+/* ---------------------------------------------------------------- SNAC pads --
+ * PS1 controllers on the SNAC ports (rtl/s573_snac_pad.v, OSD "573 SNAC Pads"):
+ * the core reads them itself, so all the log needs is what each pad reports --
+ * the ID when it appears or goes, and its buttons every time they change -- so a
+ * controller's buttons can be read off the log by pressing each one once. Plus
+ * the poll rate every 10 s (the claim "about 1 kHz" needs a number). 5 SPI words
+ * every 10 ms, only while the log is on. Older RTL does not claim 0x67 and reads
+ * 0: bit 15 of word 0 is the presence bit. */
+static const char *snac_id_name(uint8_t id)
+{
+    switch (id) {
+    case 0x41: return "digital pad";
+    case 0x73: return "analog pad, analog mode";
+    case 0x53: return "analog stick";
+    case 0x23: return "NeGcon";
+    case 0x12: return "mouse";
+    default:   return "unknown type";
+    }
+}
+
+static void snac_watch(void)
+{
+    static uint64_t next = 0, rate_next = 0;
+    static uint16_t prev[5];
+    static int      have = 0, said_old = 0;
+    static uint32_t tot1 = 0, tot2 = 0, totw = 0;
+    uint16_t w[5];
+    char names[160];
+    uint64_t t = now_us();
+    int p;
+
+    if (t < next) return;
+    next = t + 10000ull;
+    w[0] = spi_uio_cmd_cont(CMD_573_SNAC);
+    w[1] = spi_w(0); w[2] = spi_w(0); w[3] = spi_w(0); w[4] = spi_w(0);
+    DisableIO();
+    if (!(w[0] & 0x8000)) {
+        if (!said_old) { s573_log("s573mp3: snac: this core has no SNAC pad support (0x67 unclaimed)\n"); said_old = 1; }
+        return;
+    }
+    if (!have) {
+        s573_log("s573mp3: snac: OSD \"573 SNAC Pads\" %s\n", (w[0] & 0x4000) ? "On" : "Off");
+        memset(prev, 0, sizeof prev);
+        prev[0] = (uint16_t)(w[0] & 0x4000);        /* so connection changes log below */
+        rate_next = t + 10000000ull;
+    } else {
+        tot1 += (uint8_t)((w[2] & 0xff) - (prev[2] & 0xff));
+        tot2 += (uint8_t)((w[2] >> 8)  - (prev[2] >> 8));
+        totw += (uint8_t)((w[0] & 0xff) - (prev[0] & 0xff));
+        if ((w[0] ^ prev[0]) & 0x4000)
+            s573_log("s573mp3: snac: OSD \"573 SNAC Pads\" now %s\n", (w[0] & 0x4000) ? "On" : "Off");
+    }
+    for (p = 0; p < 2; p++) {
+        int      c  = (w[0] >> (12 + p)) & 1, pc = (prev[0] >> (12 + p)) & 1;
+        uint8_t  id = (uint8_t)(w[1] >> (8 * p)), pid = (uint8_t)(prev[1] >> (8 * p));
+        uint16_t b  = w[3 + p], pb = prev[3 + p];
+        if (c && (c != pc || id != pid))
+            s573_log("s573mp3: snac port %d: pad connected, ID %02x (%s)\n", p + 1, id, snac_id_name(id));
+        else if (!c && pc)
+            s573_log("s573mp3: snac port %d: nothing connected\n", p + 1);
+        if (c && (b != pb || !have || c != pc)) {
+            s573_snac_names(b, names, sizeof names);
+            s573_log("s573mp3: snac port %d: buttons %04x = %s\n", p + 1, b, names);
+        }
+    }
+    if (have && (w[0] & 0x4000) && t >= rate_next) {
+        s573_log("s573mp3: snac: polls in the last 10 s: port 1 %u, port 2 %u "
+                 "(good replies only); waited for the card reader %u times\n",
+                 (unsigned)tot1, (unsigned)tot2, (unsigned)totw);
+        tot1 = tot2 = totw = 0;
+        rate_next = t + 10000000ull;
+    }
+    memcpy(prev, w, sizeof prev);
+    have = 1;
+}
+
 void s573mp3_poll(void)
 {
     uint64_t w0 = now_us();
     s573mp3_poll_body();
+    /* PS1 pads on SNAC: what they report, for the log (only while it is on) */
+    if (is_573() && inited && logf) snac_watch();
     /* the DDR card reader (s573wio.cpp): every pass, gated on this core here */
     if (is_573()) s573wio_poll();
     /* the per-title control layout: button names and input map (s573ctl.cpp) */

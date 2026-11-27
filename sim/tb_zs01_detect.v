@@ -39,7 +39,7 @@ module tb_zs01_detect;
         .clk(clk), .rst(rst), .card_en(1'b0), .card_slot1(1'b0),
         // the card reader Off (s573_wio): JVS bits read their legacy constants
         .wio_osd_en(1'b0), .wio_snac_en(1'b0), .wio_card_btn(2'b00), .wio_stb(1'b0), .wio_idx(10'd0), .wio_din(16'd0),
-        .wio_dout(), .wio_user_out(), .wio_user_in(7'h7f),
+        .wio_dout(), .wio_user_out(), .wio_user_in(7'h7f), .wio_pad_hold(1'b0), .wio_port_quiet(),
         .exp1_addr(exp1_addr), .exp1_reqsize(exp1_reqsize), .exp1_wdata(exp1_wdata),
         .exp1_we(exp1_we), .exp1_re(exp1_re), .exp1_rdata(exp1_rdata),
         .dip_sw(dip_sw), .stage_mux_en(1'b0), .stage_trace_addr(7'd0), .stage_trace_data(), .stage_trace_count(), .p1_ctrl(p1_ctrl), .p2_ctrl(p2_ctrl),

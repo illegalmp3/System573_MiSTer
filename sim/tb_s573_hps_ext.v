@@ -86,6 +86,7 @@ module tb_s573_hps_ext;
         wio_n = wio_n + 1;
     end
 
+    reg [79:0] snac_dbg = 80'd0;   // CMD_573_SNAC words 0..4
     s573_hps_ext dut (
         .clk_sys(clk), .rst(tb_rst), .EXT_BUS(EXT_BUS), .heartbeat(heartbeat),
         .fab_pcm_rd(fab_pcm_rd), .hps_pcm_wr(hps_pcm_wr),
@@ -97,6 +98,7 @@ module tb_s573_hps_ext;
         .pcprof_addr(pc_addr), .pcprof_data(pc_data), .pcprof_samples(pc_samples),
         .pcprof_ram_hi(pc_ram_hi), .pcprof_bios(pc_bios), .pcprof_other(pc_other),
         .wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout({8'hA5, wio_idx[7:0]}),
+        .snac_dbg(snac_dbg),
         .ctrl_flags(ctrl_flags), .dec_frame_sync(dec_frame_sync),
         .dec_frame_idle(dec_frame_idle), .evt_ovf(evt_ovf)
     );
@@ -217,8 +219,8 @@ module tb_s573_hps_ext;
         chk(dut_en == 0,            "P2 foreign 0x14 data word: dout_en stays low");
         spi_end;
         spi_begin;
-        spi_word(16'h0067, r0);     // one below CMD_573_PTRS
-        chk(dut_en == 0,            "P2 boundary 0x67: not claimed");
+        spi_word(16'h0066, r0);     // one below CMD_573_SNAC (the new bottom)
+        chk(dut_en == 0,            "P2 boundary 0x66: not claimed");
         spi_end;
         spi_begin;
         spi_word(16'h0070, r0);     // one above CMD_573_WIO (the new top)
@@ -709,6 +711,22 @@ module tb_s573_hps_ext;
         spi_begin; spi_word(16'h0069, r0); spi_word(16'h0000, r1); spi_end;
         naked_strobe(16'h006F);
         chk(wio_n == 0, "P13 WIO: no strobe for STATUS or a strobe outside a transaction");
+
+        // ---------- P14: CMD_573_SNAC (0x67) -- the pads, one consistent snapshot ----------
+        snac_dbg = {16'h2010, 16'h8001, 16'h0507, 16'h4173, 16'hE0AB};
+        spi_begin;
+        spi_word(16'h0067, r0);
+        chk(dut_en == 1 && r0 == 16'hE0AB, "P14 SNAC word0: {1, on, conn, waits}");
+        snac_dbg = 80'd0;               // changes after the command word must not show
+        spi_word(16'h0000, r1); chk(r1 == 16'h4173, "P14 SNAC word1: ids (snapshot)");
+        spi_word(16'h0000, r2); chk(r2 == 16'h0507, "P14 SNAC word2: poll counts");
+        spi_word(16'h0000, r1); chk(r1 == 16'h8001, "P14 SNAC word3: port 1 buttons");
+        spi_word(16'h0000, r2); chk(r2 == 16'h2010, "P14 SNAC word4: port 2 buttons");
+        spi_end;
+        chk(dut_en == 0, "P14 SNAC: dout_en releases");
+        wio_n = 0;
+        spi_begin; spi_word(16'h0067, r0); spi_end;
+        chk(wio_n == 0, "P14 SNAC: the reader is not strobed");
 
         if (errors == 0) $display("RESULT: PASS (s573_hps_ext)");
         else             $display("RESULT: FAIL (s573_hps_ext, %0d errors)", errors);

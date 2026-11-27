@@ -28,6 +28,14 @@
 // player 1's slot, so it drives SNAC port 1.  /ACK uses the PSX core's filter:
 // low only after four consecutive low samples.
 //
+// 2026-11-27: the cable is shared with PS1 controllers (s573_snac_pad.v), as
+// on a PS1 port -- the pad answers 01, the card 81. While `hold` is up the pad
+// poller has (or is taking) the cable: a start or a register write from the
+// HPS is queued, not lost (and `busy` reads 1 at once, so the HPS waits as it
+// always does), and /ACK edges are not latched -- they are the pad's. `quiet`
+// tells the poller the cable is free: idle, nothing queued, both /SEL high.
+// With `hold` low this module behaves exactly as before.
+//
 // Verilog-2005. Released under the GNU GPL v2.
 // -----------------------------------------------------------------------------
 module s573_wio_port #(
@@ -36,6 +44,8 @@ module s573_wio_port #(
     input  wire        clk,
     input  wire        rst,
     input  wire        en,             // drive the SNAC pins
+    input  wire        hold,           // s573_snac_pad has / is taking the cable
+    output wire        quiet,          // idle, nothing queued, both /SEL high
     // HPS ops
     input  wire        reg_we,         // posted write of the card register
     input  wire [7:0]  reg_val,
@@ -67,6 +77,14 @@ module s573_wio_port #(
     reg [7:0] creg;                  // the register as last written
     reg       pend_we;
     reg [7:0] pend_val;
+    reg        pend_start;           // a start that arrived while held / busy
+    reg [7:0]  pend_cmd;
+    reg [15:0] pend_tmo;
+`ifdef SNAC_PAD_NOHOLD
+    wire hold_e = 1'b0;              // the pre-2026-11-27 engine: no sharing
+`else
+    wire hold_e = hold;
+`endif
 
     // ---- /ACK and DAT inputs ----
     reg [3:0] ack_s;                 // ack_s[0] newest
@@ -78,6 +96,10 @@ module s573_wio_port #(
         ack_low <= (ack_s == 4'b0000);
         ack_low_d <= ack_low;
     end
+
+    // the start being taken: a queued one first
+    wire [7:0]  s_cmd = pend_start ? pend_cmd : xfer_cmd;
+    wire [15:0] s_tmo = pend_start ? pend_tmo : xfer_timeout_us;
 
     // ---- the engine ----
     localparam E_IDLE = 3'd0, E_LOW = 3'd1, E_TOHIGH = 3'd2, E_HIGH = 3'd3,
@@ -95,27 +117,34 @@ module s573_wio_port #(
 
     always @(posedge clk) begin
         if (rst) begin
-            creg <= 8'hff; pend_we <= 1'b0;
+            creg <= 8'hff; pend_we <= 1'b0; pend_start <= 1'b0;
             latch <= 1'b0;
             es <= E_IDLE; busy <= 1'b0; done <= 1'b0; result <= 2'd0; rx_byte <= 8'hff;
         end else begin
             // the latch catches the falling edge of the filtered /ACK
-            if (ack_low && !ack_low_d) latch <= 1'b1;
+            // ... unless the pad poller has the cable: then the edge is the pad's
+            if (ack_low && !ack_low_d && !hold_e) latch <= 1'b1;
 
             if (reg_we) begin pend_we <= 1'b1; pend_val <= reg_val; end
-            if (es == E_IDLE && pend_we && !reg_we) begin creg <= pend_val; pend_we <= 1'b0; end
+            if (es == E_IDLE && pend_we && !reg_we && !hold_e) begin creg <= pend_val; pend_we <= 1'b0; end
             if (latch_clr && es == E_IDLE) latch <= 1'b0;
+            // a start that cannot run now is queued (and reads busy straight away)
+            if (xfer_start && (es != E_IDLE || hold_e || pend_start)) begin
+                pend_start <= 1'b1; pend_cmd <= xfer_cmd; pend_tmo <= xfer_timeout_us;
+                done <= 1'b0; busy <= 1'b1;
+            end
 
             case (es)
-            E_IDLE: if (xfer_start) begin
+            E_IDLE: if (!hold_e && ((xfer_start && !pend_start) || (pend_start && !pend_we))) begin
                 done <= 1'b0; busy <= 1'b1;
-                tmo <= (|xfer_timeout_us[15:12]) ? 12'hfff : xfer_timeout_us[11:0];
-                sh <= xfer_cmd;
+                pend_start <= 1'b0;
+                tmo <= (|s_tmo[15:12]) ? 12'hfff : s_tmo[11:0];
+                sh <= s_cmd;
                 bitn <= 3'd0;
                 if (latch) begin                         // 1. latch already set
                     result <= 2'd2; done <= 1'b1; busy <= 1'b0;
                 end else begin
-                    creg <= {creg[7:2], 1'b0, xfer_cmd[0]};   // CLK low, CMD = bit 0
+                    creg <= {creg[7:2], 1'b0, s_cmd[0]};      // CLK low, CMD = bit 0
                     cnt <= 8'd0;
                     es <= E_LOW;
                 end
@@ -188,6 +217,9 @@ module s573_wio_port #(
             endcase
         end
     end
+
+    assign quiet = !en || (es == E_IDLE && !pend_start && !pend_we && !reg_we &&
+                           !xfer_start && creg[3:2] == 2'b11);
 
     // SNAC pins (registered outputs avoid glitches on the cable)
     reg [6:0] uo;

@@ -860,6 +860,26 @@ int main(void)
         free(dio);
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("SNAC pad switch bits -> names (psx-spx order), for the log");
+    {
+        char b[160];
+        s573_snac_names(0x2010, b, sizeof b);
+        CHECK(strcmp(b, "Up Circle") == 0, "Up + Circle");
+        s573_snac_names(0x8009, b, sizeof b);
+        CHECK(strcmp(b, "Select Start Square") == 0, "Select + Start + Square");
+        s573_snac_names(0x00a0, b, sizeof b);
+        CHECK(strcmp(b, "Right Left") == 0, "Left + Right at once (a mat allows it)");
+        s573_snac_names(0x5000, b, sizeof b);
+        CHECK(strcmp(b, "Triangle Cross") == 0, "Triangle + Cross");
+        s573_snac_names(0, b, sizeof b);
+        CHECK(strcmp(b, "-") == 0, "nothing pressed");
+        s573_snac_names(0xffff, b, sizeof b);
+        CHECK(strlen(b) < sizeof b && strstr(b, "Square") != NULL, "all sixteen fit");
+        s573_snac_names(0xffff, b, 10);
+        CHECK(strlen(b) < 10, "a short buffer is never overrun");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

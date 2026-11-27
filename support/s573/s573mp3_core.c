@@ -534,3 +534,32 @@ uint16_t s573_core_cons_word(const s573_core_t *c)
     return (uint16_t)((c->cons_bytes + c->cons_ofs) & 0xFFFFu);
 }
 
+
+/* ---------------------------------------------------------------- SNAC pads */
+static const char *const snac_name[16] = {
+    "Select", "L3", "R3", "Start", "Up", "Right", "Down", "Left",
+    "L2", "R2", "L1", "R1", "Triangle", "Circle", "Cross", "Square"
+};
+
+size_t s573_snac_names(uint16_t btn, char *out, size_t n)
+{
+    size_t len = 0;
+    int i;
+    if (!out || !n) return 0;
+    out[0] = 0;
+#ifdef S573_MUT_SNAC_BYTES
+    btn = (uint16_t)((btn << 8) | (btn >> 8));      /* the two switch bytes swapped */
+#endif
+    for (i = 0; i < 16; i++) {
+        size_t k;
+        if (!(btn & (1u << i))) continue;
+        k = strlen(snac_name[i]);
+        if (len + (len ? 1 : 0) + k + 1 > n) break;
+        if (len) out[len++] = ' ';
+        memcpy(out + len, snac_name[i], k);
+        len += k;
+        out[len] = 0;
+    }
+    if (!len && n >= 2) { out[0] = '-'; out[1] = 0; len = 1; }
+    return len;
+}

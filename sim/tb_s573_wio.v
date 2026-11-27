@@ -37,7 +37,7 @@ module tb_s573_wio;
         .jvs_status(st), .jvs_error(er), .jvs_irdy(irdy), .jvs_drdy(drdy),
         .jvs_sense(sense), .jvs_rdata(rdata),
         .stb(stb), .idx(idx), .din(din), .dout(dout),
-        .user_out(uo), .user_in(ui));
+        .user_out(uo), .user_in(ui), .pad_hold(1'b0), .port_quiet());
 
     // ---- a card on SNAC port 1 (as tb_s573_wio_port) ----
     wire sel1_n = uo[1], cmd = uo[2], sclk = uo[5];

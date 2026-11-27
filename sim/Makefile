@@ -10,7 +10,7 @@ IVFLAGS := -g2005-sv -Wall
 RTL     := ../rtl
 BUILD   := build
 
-TESTS := s573_cfg_trailer s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
+TESTS := s573_cfg_trailer s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
 
 # `make` with no target must run the whole suite: the secdata/cddata helper
 # targets were added ABOVE `all`, silently turning `make -C sim` into a no-op
@@ -96,6 +96,8 @@ SRC_s573_io       := $(RTL)/s573_io.v
 SRC_s573_jvs_mcu  := $(RTL)/s573_jvs_mcu.v
 SRC_s573_wio_port := $(RTL)/s573_wio_port.v
 SRC_s573_wio      := $(RTL)/s573_wio.v $(RTL)/s573_jvs_mcu.v $(RTL)/s573_wio_port.v
+SRC_s573_snac_pad := $(RTL)/s573_snac_pad.v $(RTL)/s573_wio_port.v
+SRC_s573_snac_map := $(RTL)/s573_snac_map.v
 SRC_gn845pwbb     := $(RTL)/gn845pwbb.v
 SRC_system573_top := $(RTL)/system573_top.v $(RTL)/s573_prof.v $(RTL)/s573_bus.v $(RTL)/s573_io.v $(RTL)/s573_wio.v $(RTL)/s573_jvs_mcu.v $(RTL)/s573_wio_port.v $(RTL)/gn845pwbb.v \
                      $(RTL)/watchdog.v $(RTL)/adc0834.v $(RTL)/m48t58.v $(RTL)/ds2401.v \
@@ -365,6 +367,20 @@ DEFS += -DATAPI_IDENT_NOSETTLE
 endif
 ifeq ($(DIO_I2C_STUB),1)
 DEFS += -DDIO_I2C_STUB
+endif
+# Optional `make SNAC_PAD_NOHOLD=1 s573_snac_pad` compiles s573_wio_port.v (and the
+# poller) with -DSNAC_PAD_NOHOLD: the card engine as it was before PS1 pads shared
+# the SNAC cable (no hold, every /ACK edge latched). tb_s573_snac_pad is RED under the
+# define (a card byte started mid-poll runs over the pad's packet and the pad's /ACKs
+# land in the reader's latch: result -2) and GREEN by default.
+ifeq ($(SNAC_PAD_NOHOLD),1)
+DEFS += -DSNAC_PAD_NOHOLD
+endif
+# Optional `make SNAC_MAP_NAIVE=1 s573_snac_map`: one pad map for every game and both
+# ports (no Solo Up-Left/Up-Right on Cross/Circle, port 2 live on a Solo cab, SNAC
+# into DrumMania / Guitar Freaks). tb_s573_snac_map is RED under it, GREEN by default.
+ifeq ($(SNAC_MAP_NAIVE),1)
+DEFS += -DSNAC_MAP_NAIVE
 endif
 
 # Template: compile tb_<name>.v + SRC_<name>, run, require "RESULT: PASS".

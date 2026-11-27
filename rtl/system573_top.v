@@ -252,7 +252,9 @@ module system573_top #(
     input  wire [15:0] wio_din,
     output wire [15:0] wio_dout,
     output wire [6:0]  wio_user_out,    // SNAC pins (emu.sv USER_OUT / USER_IN)
-    input  wire [6:0]  wio_user_in
+    input  wire [6:0]  wio_user_in,
+    input  wire        wio_pad_hold,    // s573_snac_pad (emu.sv) has / is taking the cable
+    output wire        wio_port_quiet   // the card port is idle with both /SEL high
 );
     wire access = exp1_we | exp1_re;
 
@@ -544,7 +546,8 @@ module system573_top #(
         .jvs_status(jvs_status), .jvs_error(jvs_error), .jvs_irdy(jvs_irdy),
         .jvs_drdy(jvs_drdy), .jvs_sense(jvs_sense), .jvs_rdata(jvs_rdata),
         .stb(wio_stb), .idx(wio_idx), .din(wio_din), .dout(wio_dout),
-        .user_out(wio_user_out), .user_in(wio_user_in)
+        .user_out(wio_user_out), .user_in(wio_user_in),
+        .pad_hold(wio_pad_hold), .port_quiet(wio_port_quiet)
     );
 
     s573_io u_io (

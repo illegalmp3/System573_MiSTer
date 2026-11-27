@@ -458,6 +458,12 @@ parameter CONF_STR = {
 	"SC2,MCDMCRSAV,573 P1 Card File;",
 	"O[119],573 P2 Card,File,SNAC;",
 	"SC3,MCDMCRSAV,573 P2 Card File;",
+	// 573 SNAC PADS (2026-11-27): PS1 controllers on the SNAC ports (a SuperStation's
+	// own ports, or a SNAC adapter), read by the core (s573_snac_pad.v) and mapped onto
+	// the same buttons as a USB pad (the SNAC pad map below). USB pads and the keyboard
+	// keep working beside them -- Test and Service stay there. Off by default: On
+	// drives the user port, which must not happen to something else plugged into it.
+	"O[123],573 SNAC Pads,Off,On;",
 	// MDEC TIMING (diagnostic, 2026-09-17). psx/rtl/mdec.vhd waits 2171 clk between
 	// macroblocks in 15-bit output mode and 10 in every other depth. That asymmetry
 	// is not a measured hardware figure -- it came in upstream as "reduce decoding
@@ -749,9 +755,17 @@ hps_io #(.CONF_STR(CONF_STR), .WIDE(1), .VDNUM(5), .BLKSZ(3)) hps_io
 // closure is never shorter than a frame, so hold every press >= 32 ms from its
 // edge. Press edges are combinational (no added latency); long presses are
 // untouched. rtl/s573_press_hold.v, tb_s573_press_hold.
+// PS1 pads on SNAC arrive as the same joy bits (snac_joy1/2, the SNAC pad map below)
+// and are OR'd in here, so the press hold and every control profile apply to them too.
 wire [11:0] joy_held, joy2_held;
-s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p1 (.clk(clk_1x), .rst(reset), .in(joy_unmod[11:0]),  .out(joy_held));
-s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p2 (.clk(clk_1x), .rst(reset), .in(joy2_unmod[11:0]), .out(joy2_held));
+wire [11:0] snac_joy1, snac_joy2;
+wire        snac_hold, snac_own, wio_port_quiet;
+wire [6:0]  snac_user_out;
+wire [1:0]  snac_conn;
+wire [15:0] snac_btn1, snac_btn2;
+wire [7:0]  snac_id1, snac_id2, snac_polls1, snac_polls2, snac_waits;
+s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p1 (.clk(clk_1x), .rst(reset), .in(joy_unmod[11:0]  | snac_joy1), .out(joy_held));
+s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p2 (.clk(clk_1x), .rst(reset), .in(joy2_unmod[11:0] | snac_joy2), .out(joy2_held));
 assign joy2 = {joy2_unmod[19:12], joy2_held};
 assign joy = {joy_unmod[19:12], joy_held};
 
@@ -860,6 +874,9 @@ s573_hps_ext hps_ext
 	.sec_trace_addr(sec_trace_addr), .sec_trace_data(sec_trace_data), .sec_trace_count(sec_trace_count),
 	.stage_trace_addr(stage_trace_addr), .stage_trace_data(stage_trace_data), .stage_trace_count(stage_trace_count),
 	.wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout(wio_dout),
+	// CMD_573_SNAC: {btn2, btn1, polls2/1, id2/1, {1, on, conn2, conn1, 0000, waits}}
+	.snac_dbg({snac_btn2, snac_btn1, snac_polls2, snac_polls1, snac_id2, snac_id1,
+	           1'b1, status[123], snac_conn[1], snac_conn[0], 4'd0, snac_waits}),
 
 	.ctrl_flags(mp3_ctrl_flags),
 	.dec_frame_sync(mp3_dec_frame_sync),
@@ -2196,6 +2213,23 @@ wire solo_cab       = (ctl_profile == 2'd1);       // 1 = DDR Solo: strap P2-STA
                                                    // (cab-type sense line)
 wire prof_dm        = (ctl_profile == 2'd2);
 wire prof_gf        = (ctl_profile == 2'd3);
+
+// ---- PS1 pads on SNAC (s573_snac_pad.v), 2026-11-27 ---------------------------
+// Polled by the core about once a millisecond per port; the cable is shared with
+// the card reader's SNAC slots (s573_wio_port.v) by hold/quiet, as a pad and a card
+// share a PS1 port. Port 1 = player 1, port 2 = player 2.
+s573_snac_pad #(.CLK_HZ(33_868_800), .POLL_US(1000)) u_snac_pad (
+   .clk(clk_1x), .rst(reset), .en({2{status[123]}}),
+   .bus_quiet(wio_port_quiet), .hold(snac_hold), .own(snac_own),
+   .user_out(snac_user_out), .user_in(USER_IN),
+   .conn(snac_conn), .btn1(snac_btn1), .btn2(snac_btn2), .id1(snac_id1), .id2(snac_id2),
+   .polls1(snac_polls1), .polls2(snac_polls2), .waits(snac_waits));
+
+// SNAC pad map -> the same joy bits as a USB pad: rtl/s573_snac_map.v (the table
+// agreed 2026-11-27 for the PS1 DDR mat; DDR profiles only; tb_s573_snac_map).
+s573_snac_map u_snac_map (
+   .profile(ctl_profile), .btn1(snac_btn1), .btn2(snac_btn2),
+   .joy1(snac_joy1), .joy2(snac_joy2));
 reg  old_eflash = 1'b0;
 reg  flash_erase_trigger = 1'b0;
 
@@ -2766,6 +2800,8 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .wio_dout       (wio_dout),
    .wio_user_out   (wio_user_out),
    .wio_user_in    (USER_IN),
+   .wio_pad_hold   (snac_hold),           // s573_snac_pad has / is taking the cable
+   .wio_port_quiet (wio_port_quiet),
    .sec_ser_we     (sec_ser_we),
    .sec_ser_addr   (sec_ser_addr),
    .sec_ser_din    (sec_ser_din),
@@ -3686,8 +3722,10 @@ begin
 	end
 	else begin
 		// the PSX SNAC path is gone (snacPort1/2 = 0); the 573's card reader drives
-		// the pins when a slot is on SNAC, else s573_wio_port releases them (all 1)
-		USER_OUT  <= wio_user_out;
+		// the pins when a slot is on SNAC, else s573_wio_port releases them (all 1).
+		// 2026-11-27: the SNAC pad poller has them while it owns the cable (it takes
+		// it only when the card port is quiet, s573_snac_pad.v)
+		USER_OUT  <= snac_own ? snac_user_out : wio_user_out;
 		irq10Snac <= 1'b0;
 		ack       <= 1'b1;
 		Dat       <= 1'b1;

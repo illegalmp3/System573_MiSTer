@@ -366,6 +366,14 @@ int      s573_core_no_frame(s573_core_t *c, const uint8_t *dio);
 uint16_t s573_core_ctrl_word1(const s573_core_t *c);   /* {sync, idle}         */
 uint16_t s573_core_cons_word(const s573_core_t *c);    /* cons_bytes low 16    */
 
+/* PS1 pads on SNAC (rtl/s573_snac_pad.v, CMD_573_SNAC 0x67): the 16 switch bits,
+ * active-high in psx-spx order (0 Select, 1 L3, 2 R3, 3 Start, 4 Up, 5 Right,
+ * 6 Down, 7 Left, 8 L2, 9 R2, 10 L1, 11 R1, 12 Triangle, 13 Circle, 14 Cross,
+ * 15 Square), as names for the log: "Up Circle", or "-" for none. Returns the
+ * length written (always NUL-terminated when n > 0). */
+#define CMD_573_SNAC         0x67
+size_t s573_snac_names(uint16_t btn, char *out, size_t n);
+
 #ifdef __cplusplus
 }
 #endif

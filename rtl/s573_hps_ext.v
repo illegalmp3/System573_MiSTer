@@ -136,6 +136,17 @@
 // defines nothing in 0x65..0x6F; sys/hps_io.sv nothing either), and it is now the
 // top of the claimed range.
 //
+// CMD_573_SNAC (0x67, 2026-11-27) -- PS1 pads on SNAC (s573_snac_pad.v), for the
+// log: what each pad reports, so a controller's buttons can be read off it.
+// Still free on both sides (local/main_ref/user_io.h: 0x61..0x63 UIO_DMA_*,
+// nothing in 0x64..0x67; psx/sys/hps_io.sv: nothing in 0x60..0x6F). It is now the
+// BOTTOM of the claimed range. All five words snapshot at the command word:
+//   word0 (cmd)  up: {1 (presence: older RTL never claims 0x67 -> reads 0),
+//                     on, conn2, conn1, 0000, waits[7:0]}
+//   word1        up: {id2, id1}           word2 up: {polls2, polls1}
+//   word3        up: buttons port 1       word4 up: buttons port 2
+//                    (active-high, psx-spx bit order: 0 Select .. 15 Square)
+//
 // CMD_573_CTRL (0x6A) -- HPS->fabric control + decode events:
 //   word0 (cmd)  up: {last_sync_cnt, last_idle_cnt} (the fabric's current
 //                    cumulative baselines -- a RESTARTED HPS must read these
@@ -277,6 +288,8 @@ module s573_hps_ext
     output wire [9:0] wio_idx,
     output wire [15:0] wio_din,
     input      [15:0] wio_dout,        // the reader's answer to this word (combinational)
+    // ---- CMD_573_SNAC: PS1 pads on SNAC (s573_snac_pad), words 0..4 ----
+    input      [79:0] snac_dbg,
 
     // ---- CMD_573_CTRL: HPS -> fabric control + decode events ----
     output reg [15:0] ctrl_flags,      // bit0=cfg_ddrsbm, bit1=mp3_drain_en, rest reserved
@@ -310,6 +323,7 @@ localparam CMD_573_STAGETRACE = 'h6C;
 localparam CMD_573_SECTRACE   = 'h6D;
 localparam CMD_573_PCPROF     = 'h6E;
 localparam CMD_573_WIO        = 'h6F;  // must stay the TOP of the range (dout_en)
+localparam CMD_573_SNAC       = 'h67;  // the BOTTOM of the range (dout_en)
 // CMD_573_SECTRACE (0x6D): word0 up = {armed, entries[8:0]} (0..256); word1 dn =
 // base index (8-bit), words 2..9 up = eight consecutive entries. Same shape as
 // STAGETRACE apart from the wider address and count.
@@ -418,7 +432,7 @@ always @(posedge clk_sys) begin
         if(byte_cnt == 0) begin
             cmd <= io_din;
             dout_en <= (io_din >= CD_GET && io_din <= CD_SET) ||
-                       (io_din >= CMD_573_PTRS && io_din <= CMD_573_WIO);
+                       (io_din >= CMD_573_SNAC && io_din <= CMD_573_WIO);
             case(io_din)
                 CMD_573_PTRS: begin
                     io_dout <= fab_pcm_rd;
@@ -499,6 +513,13 @@ always @(posedge clk_sys) begin
                     io_dout <= {last_sync_cnt, last_idle_cnt};
                 end
                 CMD_573_WIO: io_dout <= wio_dout;
+                CMD_573_SNAC: begin
+                    io_dout <= snac_dbg[15:0];
+                    snap[1] <= snac_dbg[31:16];
+                    snap[2] <= snac_dbg[47:32];
+                    snap[3] <= snac_dbg[63:48];
+                    snap[4] <= snac_dbg[79:64];
+                end
                 default: ; // CD_GET/CD_SET answer zeros (stub parity)
             endcase
         end else begin
@@ -598,6 +619,12 @@ always @(posedge clk_sys) begin
                     // pure read-out of the latched tuple; the HPS may stop
                     // early (drop io_enable) when the epoch is unchanged
                     if(byte_cnt >= 1 && byte_cnt <= 11) io_dout <= snap[byte_cnt[3:0]];
+                end
+                CMD_573_SNAC: begin
+                    if(byte_cnt == 1) io_dout <= snap[1];
+                    else if(byte_cnt == 2) io_dout <= snap[2];
+                    else if(byte_cnt == 3) io_dout <= snap[3];
+                    else if(byte_cnt == 4) io_dout <= snap[4];
                 end
                 CMD_573_WIO: io_dout <= wio_dout;
                 CMD_573_CTRL: begin

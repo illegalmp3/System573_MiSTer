@@ -29,7 +29,7 @@ module tb_s573_wio_port;
     wire [6:0] ui = {1'b1, 1'b1, card_dat, card_ack_n, 1'b1, 1'b1, 1'b1};
 
     s573_wio_port #(.CLK_HZ(33_868_800)) dut (
-        .clk(clk), .rst(rst), .en(en),
+        .clk(clk), .rst(rst), .en(en), .hold(1'b0), .quiet(),
         .reg_we(reg_we), .reg_val(reg_val), .latch_clr(latch_clr),
         .xfer_start(xfer_start), .xfer_cmd(xfer_cmd), .xfer_timeout_us(xfer_to),
         .busy(busy), .done(done), .result(result), .rx_byte(rx_byte),

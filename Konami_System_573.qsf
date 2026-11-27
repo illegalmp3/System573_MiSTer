@@ -210,7 +210,9 @@ set_global_assignment -name PHYSICAL_SYNTHESIS_COMBO_LOGIC_FOR_AREA ON
 # SEED 3 -> 7 (2026-11-07): card reader Auto per title + savestates out (db97ddd).
 # Seeds 3 and 5 missed setup in pll_hdmi only (-0.044 / -0.188 ns); seed 7 closes all
 # corners (setup +0.130, hold +0.078), LABs 4,112/4,191 (job 657). Shipped on the card.
-set_global_assignment -name SEED 7
+# SEED 7 -> 3 (2026-11-27): PS1 pads on SNAC (s573_snac_pad). Seed 7 fit at 36,129 ALM
+#   but missed setup by 0.097 ns on pll_hdmi (slow -40C); seed 3 closed.
+set_global_assignment -name SEED 3
 # HOLD (2026-09-18). Quartus's default OPTIMIZE_HOLD_TIMING covers only I/O and
 # minimum-tPD paths, so an internal register-to-register hold violation is left
 # standing: build #2 of the pcprof/MDEC A/B bitstream had exactly one, -0.256 ns
