@@ -71,7 +71,9 @@ working beside it. A pad and a real memory card share a port's cable, as on a PS
 Hardware: a user's PS1 DDR mat read correctly through a full session (every square,
 Left+Right / Up+Down together); on the SuperStation One a PS1 pad and a real card on
 port 1 together, 245 card reads + 14 writes with 0 errors (session 12, after two
-cable-sharing fixes). docs/2026-11-27-snac-pads.md.
+cable-sharing fixes). Known: while the reader reads 16-20 card frames in one go (at a
+credit's start) the pad drops out for ~0.3 s (4 times in session 16, never during a
+song). docs/2026-11-27-snac-pads.md.
 
 ## How the hardware is emulated
 
@@ -107,8 +109,8 @@ Digital I/O readback values, comment and page corrections); it is in the current
 
 | | |
 |---|---|
-| bitstream | job 752 (`57cc37f`, placement seed 7), HDMI + analog: 36,104 ALM (86 %), DSP 97 / 112, worst setup +0.058 ns (pll_hdmi) / hold +0.088 ns, all corners. Deployed 2026-11-29 (docs/2026-11-27-snac-pads.md). The pll_hdmi setup path is marginal: 5 of the 8 seeds tried for the SNAC builds missed it by 0.02-0.33 ns. Previous: job 657 (`db97ddd`) |
-| firmware | Main_MiSTer release 2026-10-10 + `support/s573` (MP3 service, card reader service, SNAC pad log, CD trace hook, .sav grow hook, card slot guard); job 734 build |
+| bitstream | job 763 (`ca54cf7`, placement seed 11), HDMI + analog: 36,165 ALM (86 %), worst setup +0.048 ns (pll_hdmi) / hold +0.068 ns, all corners. Deployed 2026-11-29; the v0.4.0 release build (docs/2026-11-27-snac-pads.md). The pll_hdmi setup path is marginal: 6 of the 10 seeds tried for the SNAC builds missed it by 0.02-0.33 ns. Previous: job 752 (`57cc37f`), job 657 (`db97ddd`) |
+| firmware | Main_MiSTer release 2026-10-10 + `support/s573` (MP3 service, card reader service, SNAC pad log, CD trace hook, .sav grow hook, card slot guard); job 761 build |
 | PSX core | `psx/` submodule + `psx_patches/` (list and order: `tools/apply_psx_patches.sh`) |
 | tests | `sim/`: 80 Icarus benches; `support/s573/tests`: `make test mutate`, `make wio wio-red` (needs 885a01.bin + a DDR GAME.DAT) |
 
