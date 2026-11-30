@@ -141,6 +141,17 @@ module tb_s573_snac_pad;
         last_rise = $realtime;
     end
 
+    // ---- H2: a card select applied after a poll -> its first clock (the card engine's
+    //      pins only: own = 0). The HPS sends the select and the byte as two SPI
+    //      transactions, microseconds apart; queued behind a poll they used to land
+    //      one cycle apart (2026-11-29, a real card on SNAC failed its multi-frame read). ----
+    real card_sel_t = 0, card_gap = -1;
+    reg  card_arm = 0, card_watch = 0;
+    always @(negedge sel1_n) if (card_arm && !own) begin card_sel_t = $realtime; card_watch = 1; end
+    always @(negedge sclk) if (card_watch && !own && !sel1_n) begin
+        card_gap = $realtime - card_sel_t; card_watch = 0; card_arm = 0;
+    end
+
     // ---- invariant: the card engine never clocks while the poller owns the cable ----
     integer clash = 0;
     always @(posedge clk) if (!rst && own && wio.es != 3'd0) clash = clash + 1;
@@ -216,6 +227,7 @@ module tb_s573_snac_pad;
         while (!own) @(posedge clk);
         repeat (200) @(posedge clk);         // mid-poll
         c_out = 8'h77;
+        card_arm = 1;
         wreg(8'hfb);
         xfer_go(8'h81, 16'd40);
         @(posedge clk); #1;
@@ -223,6 +235,8 @@ module tb_s573_snac_pad;
         xfer_wait;
         $display("  H: result %0d rx %h latch %0d (expect 0, ff, 0)", result, rx_byte, wio.latch);
         check(result == 0 && rx_byte == 8'hff, "H: queued card byte ran after the poll, /ACK seen");
+        $display("  H2: queued card select -> first clock %0.0f ns (the poller's own select waits 21 us)", card_gap);
+        check(card_gap >= 20000, "H2: a select queued behind a poll still gets >= 20 us before the first clock");
         xfer_go(8'h52, 16'd40); xfer_wait;
         check(result == 0 && rx_byte == 8'h77, "H: next card byte fine");
         wreg(8'hff); clrl;

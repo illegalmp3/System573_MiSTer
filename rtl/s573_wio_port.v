@@ -97,6 +97,24 @@ module s573_wio_port #(
         ack_low_d <= ack_low;
     end
 
+    // 2026-11-29: a select and its first byte arrive from the HPS as two SPI
+    // transactions, microseconds apart. Queued together behind a pad poll they
+    // came out one cycle apart (30 ns from /SEL low to the first clock), and a
+    // real card on SNAC failed the reader's multi-frame read (session 10 log:
+    // card-error, then no-card, with the pads on). A QUEUED start therefore waits
+    // until /SEL has been low for 20 us -- the setup the pad poller gives its own
+    // select (s573_snac_pad US_SEL). A direct start (nothing queued) is unchanged.
+    localparam integer T_SELSETUP = 20 * T_US;
+    reg  [1:0]  sel_d = 2'b11;
+    reg  [10:0] sel_age = 11'd0;
+    wire        sel_fell = |(sel_d & ~creg[3:2]);
+    wire        sel_setup_ok = !sel_fell && (sel_age >= T_SELSETUP);
+    always @(posedge clk) begin
+        sel_d <= creg[3:2];
+        if (sel_fell) sel_age <= 11'd0;
+        else if (sel_age != 11'h7ff) sel_age <= sel_age + 11'd1;
+    end
+
     // the start being taken: a queued one first
     wire [7:0]  s_cmd = pend_start ? pend_cmd : xfer_cmd;
     wire [15:0] s_tmo = pend_start ? pend_tmo : xfer_timeout_us;
@@ -135,7 +153,7 @@ module s573_wio_port #(
             end
 
             case (es)
-            E_IDLE: if (!hold_e && ((xfer_start && !pend_start) || (pend_start && !pend_we))) begin
+            E_IDLE: if (!hold_e && ((xfer_start && !pend_start) || (pend_start && !pend_we && sel_setup_ok))) begin
                 done <= 1'b0; busy <= 1'b1;
                 pend_start <= 1'b0;
                 tmo <= (|s_tmo[15:12]) ? 12'hfff : s_tmo[11:0];
