@@ -85,8 +85,21 @@ module tb_s573_snac_pad;
         default: p1_reply = 8'h80;        // analog sticks centred
         endcase
     endfunction
-    always @(negedge sel1_n) begin p1n = 0; p1b = 0; p1_act = p1_present; end
-    always @(posedge sel1_n) begin p1_act = 0; pad1_dat = 1; end
+    // A real pad is a microcontroller watching /SEL in firmware: a /SEL rise it
+    // has not seen leaves it deaf (still "not addressed to me" from the card's 81)
+    // for the next packet. Modelled as: /SEL must have been high >= 2 us for the
+    // pad to re-arm. A PS1 never selects again within microseconds of a deselect;
+    // the poller once did, one fabric cycle after a card frame (session 16).
+    real p1_rise = -1e9, sel1_hi_before = 1e9, min_sel1_hi_after_card = 1e9;
+    reg  p1_after_card = 0;
+    always @(negedge sel1_n) begin
+        sel1_hi_before = $realtime - p1_rise;
+        if (own && p1_after_card && sel1_hi_before < min_sel1_hi_after_card)
+            min_sel1_hi_after_card = sel1_hi_before;
+        p1_after_card = !own;
+        p1n = 0; p1b = 0; p1_act = p1_present && sel1_hi_before >= 2000;
+    end
+    always @(posedge sel1_n) begin p1_rise = $realtime; p1_act = 0; pad1_dat = 1; end
     always @(negedge sclk) if (!sel1_n && p1_act) pad1_dat = p1_reply(p1n) >> p1b;
     always @(posedge sclk) if (!sel1_n && p1_act) begin
         p1_in = {cmd, p1_in[7:1]};
@@ -162,6 +175,18 @@ module tb_s573_snac_pad;
     //      high -- never in the middle of a card packet, where a card /ACK falling
     //      inside the mask is lost and the reader's byte fails. ----
     integer hold_bad = 0;
+    // every port-1 poll that ended without a good reply (the pad there is present
+    // except in F, so in I each one is a poll the card side spoiled; port 2 is
+    // empty and its polls fail by design)
+    reg     i_on = 0, i_conn_d = 1;
+    integer i_drops = 0;
+    always @(posedge clk) begin
+        i_conn_d <= conn[0];
+        if (i_on && i_conn_d && !conn[0]) i_drops = i_drops + 1;
+    end
+    integer pad_fails = 0;
+    always @(posedge clk) if (!rst && dut.st == 4'd10 && dut.us_done && !dut.ok && dut.port == 1'b0)
+        pad_fails = pad_fails + 1;
     always @(posedge clk) if (!rst && hold && !own && (wio.es != 3'd0 || wio.creg[3:2] != 2'b11))
         hold_bad = hold_bad + 1;
 
@@ -268,6 +293,51 @@ module tb_s573_snac_pad;
         check(result == 0 && rx_byte == 8'h77, "H: next card byte fine");
         wreg(8'hff); clrl;
 
+        // I (2026-11-29, session 16): multi-frame card reads, as the reader does at a
+        //    credit's start. Each frame packet ends with a byte sent with timeout 0 (no
+        //    /ACK wait), then the HPS raises /SEL at once -- but the card still pulses
+        //    /ACK after that last byte (psx-spx: non-Sony cards send more bytes after
+        //    the end flag; tb_s573_wio_port C), 5..60 us later, after /SEL is high.
+        //    A real frame holds /SEL for ~20 ms (140 bytes, each an HPS round trip;
+        //    session 16: x16 in ~0.35 s), longer than the 1 ms poll period, so a poll
+        //    is always waiting when /SEL rises -- here 1.2 ms of "HPS think time"
+        //    inside each frame stands in for the 135 bytes left out. The gap to the
+        //    next frame is swept 20 us..1 ms. No poll may fail at the end of a frame
+        //    (the poll's /SEL right after the card's: a deaf pad; or the trailing
+        //    /ACK), the pad must stay connected, and it must still be read in the
+        //    longer gaps (buttons held, not starved).
+        begin : frames
+            integer fr, k, f0, p0i, gap;
+            f0 = pad_fails; p0i = polls1;
+            i_on = 1;
+            for (fr = 0; fr < 48; fr = fr + 1) begin
+                card_ack_dly = 5000 + ((fr * 7331) % 55000);
+                wreg(8'hfb);
+                c_out = 8'h00;
+                xfer_go(8'h81, 16'd40); xfer_wait;
+                for (k = 0; k < 4; k = k + 1) begin xfer_go(8'h00, 16'd40); xfer_wait; end
+                #(1_200_000);                              // the rest of the frame
+                xfer_go(8'h00, 16'd0); xfer_wait;          // the end byte: no /ACK wait
+                wreg(8'hff);                               // deselect straight away
+                clrl;
+                gap = 20 + ((fr * 211) % 1000);            // the HPS's gap to the next frame, us
+                #(gap * 1000);
+                clrl;
+            end
+            card_ack_dly = 12000;
+            i_on = 0;
+            $display("  I: 48 card frames with a trailing /ACK, polls waiting: %0d failed polls, %0d good, conn %b",
+                     pad_fails - f0, polls1 - p0i, conn);
+            check(pad_fails == f0, "I: no pad poll fails around the end of a card frame");
+            check(conn[0] == 1'b1 && i_drops == 0, "I: the pad stays connected through a multi-frame card read");
+            $display("  I: pad dropped out %0d times during the reads", i_drops);
+            check(polls1 - p0i >= 10, "I: the pad is still read in the gaps between frames");
+            $display("  I: shortest /SEL-high a poll's select followed a card packet by: %0.0f ns",
+                     min_sel1_hi_after_card);
+            check(min_sel1_hi_after_card >= 100000, "I: /SEL high >= 100 us between a card packet and a poll");
+            #(5_000_000);
+        end
+
         // F: unplug
         p1_present = 0;
         #(6_000_000);
@@ -282,5 +352,5 @@ module tb_s573_snac_pad;
         else       $display("RESULT: PASS (s573_snac_pad, %0d checks)", checks);
         $finish;
     end
-    initial begin #(60_000_000); $display("RESULT: FAIL (s573_snac_pad, timeout)"); $finish; end
+    initial begin #(300_000_000); $display("RESULT: FAIL (s573_snac_pad, timeout)"); $finish; end
 endmodule

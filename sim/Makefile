@@ -383,6 +383,13 @@ endif
 ifeq ($(SNAC_PAD_HOLD_ANYTIME),1)
 DEFS += -DSNAC_PAD_HOLD_ANYTIME
 endif
+# Optional `make SNAC_PAD_NO_SETTLE=1 s573_snac_pad`: the poller starting the moment the card
+# side goes quiet, without the 100 us /SEL + /ACK-high wait. tb_s573_snac_pad I is RED under it
+# (the poll selects ~100 ns after a card frame's deselect: the pad misses the new packet, every
+# poll between frames fails, the pad drops out) and GREEN by default.
+ifeq ($(SNAC_PAD_NO_SETTLE),1)
+DEFS += -DSNAC_PAD_NO_SETTLE
+endif
 # Optional `make SNAC_MAP_NAIVE=1 s573_snac_map`: one pad map for every game and both
 # ports (no Solo Up-Left/Up-Right on Cross/Circle, port 2 live on a Solo cab, SNAC
 # into DrumMania / Guitar Freaks). tb_s573_snac_map is RED under it, GREEN by default.

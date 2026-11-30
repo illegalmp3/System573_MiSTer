@@ -39,6 +39,19 @@
 //     the reader's byte failed (~1% of bytes: a real card on SNAC failed most frame
 //     reads with the pads on; session 11 log, tb_s573_snac_pad G2). The two-cycle
 //     re-check after raising it stays, for a start that lands in between.
+//   * 2026-11-29 (2): and only once the card side has been idle, with both /SEL
+//     and /ACK high, for over 100 us. The reader ends each frame of a multi-frame
+//     read by raising /SEL, and with a poll always waiting by then (a frame holds
+//     /SEL ~20 ms) the poll's select followed one fabric cycle later: the pad,
+//     still ignoring the card's 81 packet, saw a ~100 ns /SEL-high glitch, not a
+//     new packet, and stayed deaf. A PS1 never re-selects that fast. Every poll
+//     between frames failed; three in a row and the pad read as unplugged for
+//     ~0.3 s through the reader's 16-20 frame reads (session 16 log, 97.3-97.7 s;
+//     tb_s573_snac_pad I: 48 of 48 such polls fail without this). The same wait
+//     covers a card's /ACK after the frame's end byte (psx-spx: non-Sony cards
+//     send more bytes after the end flag), which any /ACK restarts. While a
+//     multi-frame read runs, the pad is read in the gaps between frames that are
+//     long enough; otherwise its last buttons are held.
 // A card packet keeps /SEL low from its first byte to its last, so a poll can
 // never cut into one; at worst a poll waits for a card packet to finish.
 //
@@ -93,6 +106,7 @@ module s573_snac_pad #(
     localparam [11:0] US_LAST    = 12'd4;     // last byte -> /SEL high
     localparam [11:0] US_RELEASE = 12'd20;    // /SEL high -> let the card have it
     localparam [11:0] US_BACKOFF = 12'd16;    // card had the cable -> retry
+    localparam [11:0] US_QUIET   = 12'd101;   // card side idle, /SEL + /ACK high, before a poll (> 100 us whole: the us tick's phase is free)
 
     // ---- inputs: /ACK filter and DAT sync ----
     reg [3:0] ack_s;
@@ -116,6 +130,18 @@ module s573_snac_pad #(
         end
     end
     wire period_tick = us_tick && (per == POLL_US - 1);
+
+    // how long the card side has been idle with /ACK released (saturating, us)
+    reg  [6:0] quiet_us;
+    always @(posedge clk) begin
+        if (rst || !bus_quiet || ack_low || own) quiet_us <= 7'd0;
+        else if (us_tick && quiet_us != 7'h7f) quiet_us <= quiet_us + 7'd1;
+    end
+`ifdef SNAC_PAD_NO_SETTLE
+    wire settled = 1'b1;                      // the version that polled straight away
+`else
+    wire settled = (quiet_us >= US_QUIET);
+`endif
 
     // ---- the engine ----
     localparam S_IDLE = 4'd0, S_REQ = 4'd1, S_BACKOFF = 4'd2, S_SELW = 4'd3,
@@ -171,7 +197,7 @@ module s573_snac_pad #(
 `ifdef SNAC_PAD_HOLD_ANYTIME
                 if ((pend & en) != 2'b00) begin               // the first version
 `else
-                if ((pend & en) != 2'b00 && bus_quiet) begin
+                if ((pend & en) != 2'b00 && bus_quiet && settled) begin
 `endif
                     port <= !(pend[0] & en[0]);
                     hold <= 1'b1;
