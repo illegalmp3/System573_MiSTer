@@ -373,6 +373,12 @@ uint16_t s573_core_cons_word(const s573_core_t *c);    /* cons_bytes low 16    *
  * length written (always NUL-terminated when n > 0). */
 #define CMD_573_SNAC         0x67
 size_t s573_snac_names(uint16_t btn, char *out, size_t n);
+/* How far a CMD_573_SNAC poll / wait counter moved between two samples taken ~10 ms
+ * apart. wide = word 0 bit 8 (16-bit counters in words 5..7, 2026-11-29); else the
+ * 8-bit low bytes. A 16-bit jump past 8192 (~8 s of polls; Main stalls seen are
+ * < 3.5 s) is a core reset, the counters restarting at 0: the count since the
+ * reset is returned. (8-bit: past 128, as before -- it cannot tell.) */
+uint32_t s573_snac_delta(uint16_t now, uint16_t prev, int wide);
 
 #ifdef __cplusplus
 }

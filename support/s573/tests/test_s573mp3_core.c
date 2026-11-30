@@ -880,6 +880,17 @@ int main(void)
         CHECK(strlen(b) < 10, "a short buffer is never overrun");
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("SNAC poll counters across a Main stall (16-bit, 2026-11-29)");
+    {
+        /* ~1 kHz: a 2.16 s Main stall is ~2160 polls between two samples */
+        CHECKEQ(s573_snac_delta(2160, 0, 1), 2160u, "2160 polls across a stall");
+        CHECKEQ(s573_snac_delta(100, 65000, 1), 636u, "across the 16-bit wrap");
+        CHECKEQ(s573_snac_delta(12, 40000, 1), 12u, "a core reset restarts the count");
+        CHECKEQ(s573_snac_delta(0x0105, 0x00fe, 0), 7u, "8-bit (older core): 7 polls");
+        CHECKEQ(s573_snac_delta(3, 0xf0, 0), 19u, "8-bit wrap");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

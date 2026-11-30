@@ -146,6 +146,9 @@
 //   word1        up: {id2, id1}           word2 up: {polls2, polls1}
 //   word3        up: buttons port 1       word4 up: buttons port 2
 //                    (active-high, psx-spx bit order: 0 Select .. 15 Square)
+//   2026-11-29: word0 bit 8 = 1 says words 5..7 follow: polls1, polls2, waits as
+//   16-bit counts (words 0 and 2 keep their 8-bit low bytes, so an older service
+//   still reads what it read before).
 //
 // CMD_573_CTRL (0x6A) -- HPS->fabric control + decode events:
 //   word0 (cmd)  up: {last_sync_cnt, last_idle_cnt} (the fabric's current
@@ -289,7 +292,7 @@ module s573_hps_ext
     output wire [15:0] wio_din,
     input      [15:0] wio_dout,        // the reader's answer to this word (combinational)
     // ---- CMD_573_SNAC: PS1 pads on SNAC (s573_snac_pad), words 0..4 ----
-    input      [79:0] snac_dbg,
+    input     [127:0] snac_dbg,
 
     // ---- CMD_573_CTRL: HPS -> fabric control + decode events ----
     output reg [15:0] ctrl_flags,      // bit0=cfg_ddrsbm, bit1=mp3_drain_en, rest reserved
@@ -519,6 +522,9 @@ always @(posedge clk_sys) begin
                     snap[2] <= snac_dbg[47:32];
                     snap[3] <= snac_dbg[63:48];
                     snap[4] <= snac_dbg[79:64];
+                    snap[5] <= snac_dbg[95:80];
+                    snap[6] <= snac_dbg[111:96];
+                    snap[7] <= snac_dbg[127:112];
                 end
                 default: ; // CD_GET/CD_SET answer zeros (stub parity)
             endcase
@@ -625,6 +631,9 @@ always @(posedge clk_sys) begin
                     else if(byte_cnt == 2) io_dout <= snap[2];
                     else if(byte_cnt == 3) io_dout <= snap[3];
                     else if(byte_cnt == 4) io_dout <= snap[4];
+                    else if(byte_cnt == 5) io_dout <= snap[5];
+                    else if(byte_cnt == 6) io_dout <= snap[6];
+                    else if(byte_cnt == 7) io_dout <= snap[7];
                 end
                 CMD_573_WIO: io_dout <= wio_dout;
                 CMD_573_CTRL: begin

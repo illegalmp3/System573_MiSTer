@@ -86,7 +86,7 @@ module tb_s573_hps_ext;
         wio_n = wio_n + 1;
     end
 
-    reg [79:0] snac_dbg = 80'd0;   // CMD_573_SNAC words 0..4
+    reg [127:0] snac_dbg = 128'd0;  // CMD_573_SNAC words 0..7
     s573_hps_ext dut (
         .clk_sys(clk), .rst(tb_rst), .EXT_BUS(EXT_BUS), .heartbeat(heartbeat),
         .fab_pcm_rd(fab_pcm_rd), .hps_pcm_wr(hps_pcm_wr),
@@ -713,15 +713,18 @@ module tb_s573_hps_ext;
         chk(wio_n == 0, "P13 WIO: no strobe for STATUS or a strobe outside a transaction");
 
         // ---------- P14: CMD_573_SNAC (0x67) -- the pads, one consistent snapshot ----------
-        snac_dbg = {16'h2010, 16'h8001, 16'h0507, 16'h4173, 16'hE0AB};
+        snac_dbg = {16'h1234, 16'hA507, 16'hC305, 16'h2010, 16'h8001, 16'h0705, 16'h4173, 16'hE1AB};
         spi_begin;
         spi_word(16'h0067, r0);
-        chk(dut_en == 1 && r0 == 16'hE0AB, "P14 SNAC word0: {1, on, conn, waits}");
-        snac_dbg = 80'd0;               // changes after the command word must not show
+        chk(dut_en == 1 && r0 == 16'hE1AB, "P14 SNAC word0: {1, on, conn, wide, waits lo}");
+        snac_dbg = 128'd0;              // changes after the command word must not show
         spi_word(16'h0000, r1); chk(r1 == 16'h4173, "P14 SNAC word1: ids (snapshot)");
-        spi_word(16'h0000, r2); chk(r2 == 16'h0507, "P14 SNAC word2: poll counts");
+        spi_word(16'h0000, r2); chk(r2 == 16'h0705, "P14 SNAC word2: poll counts, low bytes");
         spi_word(16'h0000, r1); chk(r1 == 16'h8001, "P14 SNAC word3: port 1 buttons");
         spi_word(16'h0000, r2); chk(r2 == 16'h2010, "P14 SNAC word4: port 2 buttons");
+        spi_word(16'h0000, r1); chk(r1 == 16'hC305, "P14 SNAC word5: polls port 1, 16-bit");
+        spi_word(16'h0000, r2); chk(r2 == 16'hA507, "P14 SNAC word6: polls port 2, 16-bit");
+        spi_word(16'h0000, r1); chk(r1 == 16'h1234, "P14 SNAC word7: waits, 16-bit");
         spi_end;
         chk(dut_en == 0, "P14 SNAC: dout_en releases");
         wio_n = 0;

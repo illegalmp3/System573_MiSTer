@@ -763,7 +763,8 @@ wire        snac_hold, snac_own, wio_port_quiet;
 wire [6:0]  snac_user_out;
 wire [1:0]  snac_conn;
 wire [15:0] snac_btn1, snac_btn2;
-wire [7:0]  snac_id1, snac_id2, snac_polls1, snac_polls2, snac_waits;
+wire [7:0]  snac_id1, snac_id2;
+wire [15:0] snac_polls1, snac_polls2, snac_waits;
 s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p1 (.clk(clk_1x), .rst(reset), .in(joy_unmod[11:0]  | snac_joy1), .out(joy_held));
 s573_press_hold #(.W(12), .HOLD_MS(32)) u_hold_p2 (.clk(clk_1x), .rst(reset), .in(joy2_unmod[11:0] | snac_joy2), .out(joy2_held));
 assign joy2 = {joy2_unmod[19:12], joy2_held};
@@ -874,9 +875,11 @@ s573_hps_ext hps_ext
 	.sec_trace_addr(sec_trace_addr), .sec_trace_data(sec_trace_data), .sec_trace_count(sec_trace_count),
 	.stage_trace_addr(stage_trace_addr), .stage_trace_data(stage_trace_data), .stage_trace_count(stage_trace_count),
 	.wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout(wio_dout),
-	// CMD_573_SNAC: {btn2, btn1, polls2/1, id2/1, {1, on, conn2, conn1, 0000, waits}}
-	.snac_dbg({snac_btn2, snac_btn1, snac_polls2, snac_polls1, snac_id2, snac_id1,
-	           1'b1, status[123], snac_conn[1], snac_conn[0], 4'd0, snac_waits}),
+	// CMD_573_SNAC words 0..7 (s573_hps_ext): {1, on, conn2, conn1, 000, wide=1, waits lo8},
+	// {id2, id1}, {polls2 lo8, polls1 lo8}, btn1, btn2, polls1, polls2, waits (16-bit)
+	.snac_dbg({snac_waits, snac_polls2, snac_polls1, snac_btn2, snac_btn1,
+	           snac_polls2[7:0], snac_polls1[7:0], snac_id2, snac_id1,
+	           1'b1, status[123], snac_conn[1], snac_conn[0], 3'd0, 1'b1, snac_waits[7:0]}),
 
 	.ctrl_flags(mp3_ctrl_flags),
 	.dec_frame_sync(mp3_dec_frame_sync),

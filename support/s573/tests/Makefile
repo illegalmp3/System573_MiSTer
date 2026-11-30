@@ -4,7 +4,7 @@ CFLAGS  ?= -std=gnu99 -Wall -Wextra -Wno-unused-parameter -O1 -g
 SRC      = test_s573mp3_core.c ../s573mp3_core.c ../s573_descramble.c
 MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_TAIL_STRICT S573_MUT_NO_WP_GATE S573_MUT_HOLD_SKIP S573_MUT_KEEP_TAIL \
-           S573_MUT_SNAC_BYTES
+           S573_MUT_SNAC_BYTES S573_MUT_SNAC_NARROW
 
 all: test test_logdir ctl
 	./test

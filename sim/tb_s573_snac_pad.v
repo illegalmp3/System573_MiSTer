@@ -33,7 +33,8 @@ module tb_s573_snac_pad;
     wire [6:0] pad_uo, wio_uo;
     wire [1:0] conn;
     wire [15:0] btn1, btn2;
-    wire [7:0] id1, id2, polls1, polls2, waits;
+    wire [7:0] id1, id2;
+    wire [15:0] polls1, polls2, waits;
 
     // the cable: emu.sv's mux
     wire [6:0] uo = own ? pad_uo : wio_uo;
@@ -191,6 +192,10 @@ module tb_s573_snac_pad;
         check(conn[0] == 1'b1 && id1 == 8'h41, "A: digital pad on port 1 connected, ID 41");
         check(btn1 == 16'h2010, "A: Up + Circle decoded (active-high, psx-spx bit order)");
         check(polls1 >= 4 && p1_pkts >= 4, "A: about one poll per millisecond");
+        // the log samples these from Main's loop, which stalls for 2+ s: 8 bits wrap
+        // every 256 polls (256 ms), 16 bits every ~65 s (2026-11-29)
+        check($bits(dut.polls1) >= 16 && $bits(dut.polls2) >= 16 && $bits(dut.waits) >= 16,
+              "A: poll / wait counters are 16-bit (no wrap inside a Main stall)");
         check(p1_got[0] == 8'h01 && p1_got[1] == 8'h42 && p1_got[2] == 8'h00 &&
               p1_got[3] == 8'h00 && p1_got[4] == 8'h00, "B: the pad received 01 42 00 00 00");
         check(conn[1] == 1'b0 && btn2 == 16'd0 && polls2 == 0, "C: nothing on port 2");

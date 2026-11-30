@@ -563,3 +563,19 @@ size_t s573_snac_names(uint16_t btn, char *out, size_t n)
     if (!len && n >= 2) { out[0] = '-'; out[1] = 0; len = 1; }
     return len;
 }
+
+uint32_t s573_snac_delta(uint16_t now, uint16_t prev, int wide)
+{
+#ifdef S573_MUT_SNAC_NARROW
+    wide = 0;                                       /* the 8-bit count it replaced */
+#endif
+    if (wide) {
+        /* ~1 kHz polls: even the 3 s Main stalls seen in logs move it < 3500; a
+         * jump past 8192 (~8 s) can only be the counter restarting at a reset */
+        uint16_t d = (uint16_t)(now - prev);
+        return (d > 0x2000u) ? now : d;
+    } else {
+        uint8_t d = (uint8_t)(now - prev);
+        return (d & 0x80u) ? (uint8_t)now : d;
+    }
+}

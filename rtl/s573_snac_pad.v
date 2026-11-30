@@ -68,9 +68,12 @@ module s573_snac_pad #(
     output reg  [15:0] btn2,
     output reg  [7:0]  id1,
     output reg  [7:0]  id2,
-    output reg  [7:0]  polls1,                // good polls, wrapping
-    output reg  [7:0]  polls2,
-    output reg  [7:0]  waits                  // times the card had the cable, wrapping
+    // 16-bit (2026-11-29; 8-bit before): at ~1 kHz an 8-bit count wrapped every
+    // 256 ms, so the log, which samples it from Main's loop, lost whole wraps across
+    // a 2 s Main stall. 16 bits wrap every ~65 s.
+    output reg  [15:0] polls1,                // good polls, wrapping
+    output reg  [15:0] polls2,
+    output reg  [15:0] waits                  // polls that waited for the card, wrapping
 );
     localparam integer T_SAMPLE_  = (139 * (CLK_HZ / 1000) + 32999) / 66000;
     localparam integer T_SAMPLE7_ = (141 * (CLK_HZ / 1000) + 32999) / 66000;
@@ -154,7 +157,7 @@ module s573_snac_pad #(
             hold <= 1'b0; own <= 1'b0;
             clk_o <= 1'b1; cmd_o <= 1'b1; sel1_n <= 1'b1; sel2_n <= 1'b1;
             conn <= 2'b00; btn1 <= 16'd0; btn2 <= 16'd0; id1 <= 8'd0; id2 <= 8'd0;
-            polls1 <= 8'd0; polls2 <= 8'd0; waits <= 8'd0;
+            polls1 <= 16'd0; polls2 <= 16'd0; waits <= 16'd0;
             fails1 <= 2'd0; fails2 <= 2'd0; waited <= 1'b0;
         end else begin
             if (period_tick) pend <= pend | en;
@@ -175,7 +178,7 @@ module s573_snac_pad #(
                     cnt  <= 8'd0;
                     st   <= S_REQ;
                 end else if ((pend & en) != 2'b00 && !waited) begin
-                    waits  <= waits + 8'd1;                   // the card has the cable
+                    waits  <= waits + 16'd1;                  // the card has the cable
                     waited <= 1'b1;
                 end
             end
@@ -196,7 +199,7 @@ module s573_snac_pad #(
                         st <= S_SELW;
                     end else begin
                         hold <= 1'b0;
-                        waits <= waits + 8'd1;
+                        waits <= waits + 16'd1;
                         us_left <= US_BACKOFF;
                         st <= S_BACKOFF;
                     end
@@ -276,10 +279,10 @@ module s573_snac_pad #(
                 if (ok) begin
                     if (port) begin
                         btn2 <= ~{rx, r_lo}; id2 <= r_id; conn[1] <= 1'b1;
-                        polls2 <= polls2 + 8'd1; fails2 <= 2'd0;
+                        polls2 <= polls2 + 16'd1; fails2 <= 2'd0;
                     end else begin
                         btn1 <= ~{rx, r_lo}; id1 <= r_id; conn[0] <= 1'b1;
-                        polls1 <= polls1 + 8'd1; fails1 <= 2'd0;
+                        polls1 <= polls1 + 16'd1; fails1 <= 2'd0;
                     end
                 end
                 finish_poll;

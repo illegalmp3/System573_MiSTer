@@ -1494,10 +1494,11 @@ static const char *snac_id_name(uint8_t id)
 static void snac_watch(void)
 {
     static uint64_t next = 0, rate_next = 0;
-    static uint16_t prev[5];
+    static uint16_t prev[8];
     static int      have = 0, said_old = 0;
     static uint32_t tot1 = 0, tot2 = 0, totw = 0;
-    uint16_t w[5];
+    uint16_t w[8];
+    int wide;
     char names[160];
     uint64_t t = now_us();
     int p;
@@ -1506,7 +1507,10 @@ static void snac_watch(void)
     next = t + 10000ull;
     w[0] = spi_uio_cmd_cont(CMD_573_SNAC);
     w[1] = spi_w(0); w[2] = spi_w(0); w[3] = spi_w(0); w[4] = spi_w(0);
+    /* words 5..7: 16-bit polls1, polls2, waits (word 0 bit 8; older cores read 0) */
+    w[5] = spi_w(0); w[6] = spi_w(0); w[7] = spi_w(0);
     DisableIO();
+    wide = (w[0] >> 8) & 1;
     if (!(w[0] & 0x8000)) {
         if (!said_old) { s573_log("s573mp3: snac: this core has no SNAC pad support (0x67 unclaimed)\n"); said_old = 1; }
         return;
@@ -1515,11 +1519,18 @@ static void snac_watch(void)
         s573_log("s573mp3: snac: OSD \"573 SNAC Pads\" %s\n", (w[0] & 0x4000) ? "On" : "Off");
         memset(prev, 0, sizeof prev);
         prev[0] = (uint16_t)(w[0] & 0x4000);        /* so connection changes log below */
+        prev[5] = w[5]; prev[6] = w[6]; prev[7] = w[7];
         rate_next = t + 10000000ull;
     } else {
-        tot1 += (uint8_t)((w[2] & 0xff) - (prev[2] & 0xff));
-        tot2 += (uint8_t)((w[2] >> 8)  - (prev[2] >> 8));
-        totw += (uint8_t)((w[0] & 0xff) - (prev[0] & 0xff));
+        if (wide) {
+            tot1 += s573_snac_delta(w[5], prev[5], 1);
+            tot2 += s573_snac_delta(w[6], prev[6], 1);
+            totw += s573_snac_delta(w[7], prev[7], 1);
+        } else {
+            tot1 += s573_snac_delta(w[2] & 0xff, prev[2] & 0xff, 0);
+            tot2 += s573_snac_delta(w[2] >> 8,   prev[2] >> 8,   0);
+            totw += s573_snac_delta(w[0] & 0xff, prev[0] & 0xff, 0);
+        }
         if ((w[0] ^ prev[0]) & 0x4000)
             s573_log("s573mp3: snac: OSD \"573 SNAC Pads\" now %s\n", (w[0] & 0x4000) ? "On" : "Off");
     }
@@ -1538,8 +1549,9 @@ static void snac_watch(void)
     }
     if (have && (w[0] & 0x4000) && t >= rate_next) {
         s573_log("s573mp3: snac: polls in the last 10 s: port 1 %u, port 2 %u "
-                 "(good replies only); waited for the card reader %u times\n",
-                 (unsigned)tot1, (unsigned)tot2, (unsigned)totw);
+                 "(good replies only); waited for the card reader %u times%s\n",
+                 (unsigned)tot1, (unsigned)tot2, (unsigned)totw,
+                 wide ? "" : " (8-bit counts: an older core, undercounts across Main stalls)");
         tot1 = tot2 = totw = 0;
         rate_next = t + 10000000ull;
     }
