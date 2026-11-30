@@ -1,6 +1,6 @@
 # System 573 core -- status
 
-The one live status page. Last updated 2026-11-10. The page this replaced (the
+The one live status page. Last updated 2026-11-29. The page this replaced (the
 2026-09-09 evidence ledger and dump hashes) is `docs/archive/STATUS-2026-09-09.md`.
 Dated notes in `docs/` are the record of how each thing was found; `docs/README.md`
 says which ones still describe the current tree.
@@ -62,6 +62,17 @@ read and save in ddrextrm. Each player's "Card In/Out" button (map it in Define
 System573 buttons) pulls the card file out when the game asks and pushes it back in.
 docs/2026-10-26-white-io-reader.md.
 
+## PS1 controllers on SNAC (2026-11-27)
+
+OSD "573 SNAC Pads" (Off by default). The core polls a PS1 pad on each SNAC port
+(`rtl/s573_snac_pad.v`, about 1 kHz) and maps it onto the same buttons as a USB pad
+(`rtl/s573_snac_map.v`; DDR and DDR Solo profiles only); keyboard and USB pads keep
+working beside it. A pad and a real memory card share a port's cable, as on a PS1.
+Hardware: a user's PS1 DDR mat read correctly through a full session (every square,
+Left+Right / Up+Down together); on the SuperStation One a PS1 pad and a real card on
+port 1 together, 245 card reads + 14 writes with 0 errors (session 12, after two
+cable-sharing fixes). docs/2026-11-27-snac-pads.md.
+
 ## How the hardware is emulated
 
 `docs/EMULATION.md`: part by part, whether the core models the real chip, re-creates
@@ -96,10 +107,10 @@ Digital I/O readback values, comment and page corrections); it is in the current
 
 | | |
 |---|---|
-| bitstream | job 657 (`db97ddd`, placement seed 7), HDMI + analog: 35,993 ALM (86 %), LABs 4,112 / 4,191, DSP 97 / 112, worst setup +0.130 ns / hold +0.078 ns, all corners. Deployed 2026-11-07 (docs/2026-11-06-solo-reader-dsfdct-savestates.md). Previous: job 419 (card reader) |
-| firmware | Main_MiSTer release 2026-10-10 + `support/s573` (MP3 service, card reader service, CD trace hook, .sav grow hook, card slot guard) |
+| bitstream | job 752 (`57cc37f`, placement seed 7), HDMI + analog: 36,104 ALM (86 %), DSP 97 / 112, worst setup +0.058 ns (pll_hdmi) / hold +0.088 ns, all corners. Deployed 2026-11-29 (docs/2026-11-27-snac-pads.md). The pll_hdmi setup path is marginal: 5 of the 8 seeds tried for the SNAC builds missed it by 0.02-0.33 ns. Previous: job 657 (`db97ddd`) |
+| firmware | Main_MiSTer release 2026-10-10 + `support/s573` (MP3 service, card reader service, SNAC pad log, CD trace hook, .sav grow hook, card slot guard); job 734 build |
 | PSX core | `psx/` submodule + `psx_patches/` (list and order: `tools/apply_psx_patches.sh`) |
-| tests | `sim/`: 78 Icarus benches; `support/s573/tests`: `make test mutate`, `make wio wio-red` (needs 885a01.bin + a DDR GAME.DAT) |
+| tests | `sim/`: 80 Icarus benches; `support/s573/tests`: `make test mutate`, `make wio wio-red` (needs 885a01.bin + a DDR GAME.DAT) |
 
 ## How things are done here
 

@@ -61,7 +61,7 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | DDR 4th Mix (Japan), 4th Mix Plus | `ddr4mj`, `ddr4mp` | boot, songs not yet reported |
 | DDR 5th Mix | `ddr5m` | runs |
 | DDRMAX, DDRMAX2 | `ddrmax`, `ddrmax2` | credit |
-| DDR Extreme | `ddrextrm` | credit; memory cards (files and SNAC) |
+| DDR Extreme | `ddrextrm` | credit; memory cards (files and SNAC); PS1 controllers and mats on SNAC |
 | DDR USA | `ddrusa` | credit |
 | Dancing Stage Euro Mix | `dsem` | credit |
 | Dancing Stage featuring Disney's Rave | `dsfdr` | credit |
@@ -141,6 +141,7 @@ back (run the updater), then do step 4.
 | 573 Music Level | 0 .. +6 dB on the music only; a listening preference, not a hardware setting |
 | Save to SDCard, Save Flash, Erase Flash Save, Auto Save Install | when the flash install is written back to the `.sav` |
 | Card In/Out (a button) | pulls a player's card file out / back in when the game asks |
+| 573 SNAC Pads | Off, On: PS1 controllers on the SNAC ports (see *PS1 controllers* below) |
 
 Opening the OSD pauses the game and its music together. HDMI and the analog output
 (RGB, YPbPr, S-Video, composite, per `MiSTer.ini`) run at the same time.
@@ -160,6 +161,30 @@ tag `s573_stage.py` writes into each title's cassette file; titles staged by an
 earlier `s573_stage.py` (before 2026-11-06) carry no such tag, so Auto leaves the reader
 out until the stager is run again (or the option is set to On). Details:
 [`docs/2026-10-26-white-io-reader.md`](docs/2026-10-26-white-io-reader.md).
+
+### PS1 controllers on SNAC (DDR)
+
+With OSD *573 SNAC Pads* = On, a PS1 controller or dance mat on a SNAC port (a
+SuperStation One's own ports, or a SNAC adapter) works as the arcade controls; the
+keyboard and USB pads keep working beside it, so Test and Service stay there. SNAC
+port 1 is player 1, port 2 player 2. A real memory card can share the port with the
+pad, as on a PS1 (set *573 P1/P2 Card* to SNAC). The default is Off because On drives
+the user port. The mapping (DDR and DDR Solo games only for now):
+
+| PS1 button | DDR games | DDR Solo games |
+|---|---|---|
+| arrows / D-pad | arrows | arrows |
+| ✕ (mat: top left) | -- | Up-Left panel |
+| ○ (mat: top right) | Start | Up-Right panel |
+| Start | Start | Start |
+| △ (mat: bottom left) | Select L | Select L |
+| □ (mat: bottom right) | Select R | Select R |
+| Select | Coin | Coin |
+
+The arrows are only arrows: on a real DDR cabinet the panels do not move the menus.
+Tested with a third-party PS1 DDR mat and with a PS1 pad plus a real memory card;
+the Solo mapping and a second pad on port 2 are not tested on hardware yet. Details:
+[`docs/2026-11-27-snac-pads.md`](docs/2026-11-27-snac-pads.md).
 
 ### Music level
 
