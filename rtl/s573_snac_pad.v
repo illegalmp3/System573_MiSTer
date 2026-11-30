@@ -32,6 +32,13 @@
 //     the card engine queues whatever the HPS asks of it and ignores /ACK
 //     edges -- a pad's /ACK must not land in the reader's /ACK latch.
 //   * `hold` stays up 20 us after our /SEL rises, past the /ACK filter.
+//   * 2026-11-29: `hold` is only RAISED while the card engine already reports
+//     `bus_quiet`. It masks the card engine's /ACK latch, and the first version
+//     raised it for a few cycles on every retry -- every 16 us all through a card
+//     packet -- so a card /ACK that fell inside one of those windows was lost and
+//     the reader's byte failed (~1% of bytes: a real card on SNAC failed most frame
+//     reads with the pads on; session 11 log, tb_s573_snac_pad G2). The two-cycle
+//     re-check after raising it stays, for a start that lands in between.
 // A card packet keeps /SEL low from its first byte to its last, so a poll can
 // never cut into one; at worst a poll waits for a card packet to finish.
 //
@@ -123,6 +130,7 @@ module s573_snac_pad #(
     reg        ok;                   // the packet so far is a good one
     reg        clk_o, cmd_o, sel1_n, sel2_n;
     reg [1:0]  fails1, fails2;
+    reg        waited;               // this poll has already counted a wait
 
     function [7:0] tx_byte(input [2:0] n);
         tx_byte = (n == 3'd0) ? 8'h01 : (n == 3'd1) ? 8'h42 : 8'h00;
@@ -147,7 +155,7 @@ module s573_snac_pad #(
             clk_o <= 1'b1; cmd_o <= 1'b1; sel1_n <= 1'b1; sel2_n <= 1'b1;
             conn <= 2'b00; btn1 <= 16'd0; btn2 <= 16'd0; id1 <= 8'd0; id2 <= 8'd0;
             polls1 <= 8'd0; polls2 <= 8'd0; waits <= 8'd0;
-            fails1 <= 2'd0; fails2 <= 2'd0;
+            fails1 <= 2'd0; fails2 <= 2'd0; waited <= 1'b0;
         end else begin
             if (period_tick) pend <= pend | en;
             // a port switched off reads as nothing connected at once
@@ -157,11 +165,18 @@ module s573_snac_pad #(
 
             case (st)
             S_IDLE: begin
-                if ((pend & en) != 2'b00) begin
+`ifdef SNAC_PAD_HOLD_ANYTIME
+                if ((pend & en) != 2'b00) begin               // the first version
+`else
+                if ((pend & en) != 2'b00 && bus_quiet) begin
+`endif
                     port <= !(pend[0] & en[0]);
                     hold <= 1'b1;
                     cnt  <= 8'd0;
                     st   <= S_REQ;
+                end else if ((pend & en) != 2'b00 && !waited) begin
+                    waits  <= waits + 8'd1;                   // the card has the cable
+                    waited <= 1'b1;
                 end
             end
             S_REQ: begin                         // hold is up; give the card engine
@@ -173,6 +188,7 @@ module s573_snac_pad #(
                     if (bus_quiet) begin
 `endif
                         own <= 1'b1;
+                        waited <= 1'b0;
                         if (port) sel2_n <= 1'b0; else sel1_n <= 1'b0;
                         clk_o <= 1'b1; cmd_o <= 1'b1;
                         us_left <= US_SEL;

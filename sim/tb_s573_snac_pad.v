@@ -107,6 +107,7 @@ module tb_s573_snac_pad;
     integer    cn = 0, cb = 0;
     reg        c_act = 0;
     reg  [7:0] c_in, c_out = 8'h5c;
+    integer    card_ack_dly = 12000;   // ns after the byte (G2 sweeps it, as a real card jitters)
     always @(negedge sel1_n) begin cn = 0; cb = 0; c_act = 1; end
     always @(posedge sel1_n) begin c_act = 0; card_dat = 1; end
     always @(negedge sclk) if (!sel1_n && c_act && cn > 0) card_dat = c_out >> cb;
@@ -117,7 +118,7 @@ module tb_s573_snac_pad;
             cb = 0;
             if (cn == 0 && c_in != 8'h81) begin c_act = 0; card_dat = 1; end
             else begin
-                fork begin #12000 card_ack = 0; #3000 card_ack = 1; end join_none
+                fork begin #(card_ack_dly) card_ack = 0; #3000 card_ack = 1; end join_none
                 cn = cn + 1;
             end
         end
@@ -155,6 +156,13 @@ module tb_s573_snac_pad;
     // ---- invariant: the card engine never clocks while the poller owns the cable ----
     integer clash = 0;
     always @(posedge clk) if (!rst && own && wio.es != 3'd0) clash = clash + 1;
+    // ---- invariant (2026-11-29, session 11): `hold` masks the card engine's /ACK
+    //      latch, so it may only go up while the card side is idle with both /SEL
+    //      high -- never in the middle of a card packet, where a card /ACK falling
+    //      inside the mask is lost and the reader's byte fails. ----
+    integer hold_bad = 0;
+    always @(posedge clk) if (!rst && hold && !own && (wio.es != 3'd0 || wio.creg[3:2] != 2'b11))
+        hold_bad = hold_bad + 1;
 
     // ---- HPS-side card operations (as tb_s573_wio_port) ----
     task wreg(input [7:0] v);
@@ -219,6 +227,20 @@ module tb_s573_snac_pad;
         c_out = 8'h3c;
         xfer_go(8'h52, 16'd40); xfer_wait;
         check(result == 0 && rx_byte == 8'h3c, "G: card byte after the wait");
+        // a long card packet (as a frame read: ~140 bytes, each /ACKed) while polls queue up
+        begin : longpkt
+            integer k, bad;
+            bad = 0;
+            for (k = 0; k < 300; k = k + 1) begin
+                c_out = k[7:0];
+                card_ack_dly = 6000 + ((k * 7919) % 20000) + (k % 31);   // 6..26 us, ns steps
+                xfer_go(8'h00, 16'd40); xfer_wait;
+                if (result != 0 || rx_byte != k[7:0]) bad = bad + 1;
+            end
+            card_ack_dly = 12000;
+            $display("  G2: 300 card bytes in one packet with polls waiting: %0d failed", bad);
+            check(bad == 0, "G2: every card byte of a long packet gets its /ACK");
+        end
         wreg(8'hff); clrl;
         #(2_000_000);
         check(polls1 != p0 && conn[0], "G: polling resumes after the card packet");
@@ -247,6 +269,8 @@ module tb_s573_snac_pad;
         check(conn[0] == 1'b0 && btn1 == 16'd0 && id1 == 8'd0, "F: unplugged pad -> disconnected, buttons 0");
 
         $display("  clash cycles (card engine running while the poller owned the cable): %0d", clash);
+        $display("  hold raised while the card side was busy or selected: %0d cycles", hold_bad);
+        check(hold_bad == 0, "hold (the /ACK mask) never goes up during a card packet");
         check(clash == 0, "the card engine never runs while the poller owns the cable");
 
         if (fails) $display("RESULT: FAIL (s573_snac_pad, %0d of %0d checks)", fails, checks);
