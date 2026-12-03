@@ -131,11 +131,19 @@ module s573_snac_pad #(
     end
     wire period_tick = us_tick && (per == POLL_US - 1);
 
-    // how long the card side has been idle with /ACK released (saturating, us)
+    // how long the card side has been idle with /SEL and /ACK released (saturating,
+    // us). Held, not cleared, while we own the cable: our own poll is not card
+    // activity, and the next port's poll may follow it at once (2026-12-02: clearing
+    // it here made every port-2 poll wait 100 us after port 1's and count as
+    // "waited for the card reader" -- session 17: waits = polls).
     reg  [6:0] quiet_us;
     always @(posedge clk) begin
+`ifdef SNAC_PAD_QUIET_CLR_OWN
         if (rst || !bus_quiet || ack_low || own) quiet_us <= 7'd0;
-        else if (us_tick && quiet_us != 7'h7f) quiet_us <= quiet_us + 7'd1;
+`else
+        if (rst || !bus_quiet || (ack_low && !own)) quiet_us <= 7'd0;
+`endif
+        else if (us_tick && !own && quiet_us != 7'h7f) quiet_us <= quiet_us + 7'd1;
     end
 `ifdef SNAC_PAD_NO_SETTLE
     wire settled = 1'b1;                      // the version that polled straight away

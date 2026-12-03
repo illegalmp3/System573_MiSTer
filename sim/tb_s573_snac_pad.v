@@ -217,6 +217,10 @@ module tb_s573_snac_pad;
         check(conn[0] == 1'b1 && id1 == 8'h41, "A: digital pad on port 1 connected, ID 41");
         check(btn1 == 16'h2010, "A: Up + Circle decoded (active-high, psx-spx bit order)");
         check(polls1 >= 4 && p1_pkts >= 4, "A: about one poll per millisecond");
+        // no card activity here, so nothing waited for the card (2026-12-02: the
+        // settle once made port 2's poll wait behind port 1's, every period)
+        $display("  A: waits %0d over %0d port-1 polls with the card side idle", waits, polls1);
+        check(waits == 0, "A: no 'waited for the card' with the card side idle (both ports enabled)");
         // the log samples these from Main's loop, which stalls for 2+ s: 8 bits wrap
         // every 256 polls (256 ms), 16 bits every ~65 s (2026-11-29)
         check($bits(dut.polls1) >= 16 && $bits(dut.polls2) >= 16 && $bits(dut.waits) >= 16,

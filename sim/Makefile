@@ -390,6 +390,12 @@ endif
 ifeq ($(SNAC_PAD_NO_SETTLE),1)
 DEFS += -DSNAC_PAD_NO_SETTLE
 endif
+# Optional `make SNAC_PAD_QUIET_CLR_OWN=1 s573_snac_pad`: the settle's quiet timer cleared by the
+# poller's own polls (the first settle build): port 2's poll then waits 100 us behind port 1's every
+# period and counts as "waited for the card" (session 17: waits = polls). tb A is RED under it.
+ifeq ($(SNAC_PAD_QUIET_CLR_OWN),1)
+DEFS += -DSNAC_PAD_QUIET_CLR_OWN
+endif
 # Optional `make SNAC_MAP_NAIVE=1 s573_snac_map`: one pad map for every game and both
 # ports (no Solo Up-Left/Up-Right on Cross/Circle, port 2 live on a Solo cab, SNAC
 # into DrumMania / Guitar Freaks). tb_s573_snac_map is RED under it, GREEN by default.
