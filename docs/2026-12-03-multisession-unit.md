@@ -103,15 +103,28 @@ costs, from fitted builds (HDMI + analog video, all corners met):
 | analog-ddr-wip, job 715 (2026-11-12) | 36,347 (87 %) | Analog 573 DDR (CD-DA, track table, GX700 I/O): **+354** |
 | job 763, `ca54cf7` (2026-11-29) -- current | 36,165 (86 %) | PS1 pads on SNAC: **+172** |
 
-Device: 41,910 ALMs. The rest is estimated, to be replaced by the fit of each:
-- this unit: a real SIO1 (8-byte FIFO, timer, shifter) and the cable's two 1 KB
-  FIFOs (two M10K blocks, a few dozen ALMs of control): **~300 ALMs**; the unit
-  itself runs on the HPS, not in the fabric.
+| branch msu, stage 1, jobs 806/807/811 (2026-12-03) | 36,455 / 36,432 / 36,463 (87 %) | SIO1 + the cable to the HPS: **+290** (measured; synthesis: sio 283 LUTs, link 124 LUTs, FIFOs in two M10K) |
+
+Device: 41,910 ALMs. Still estimated:
 - Guitar Freaks / DrumMania pads on SNAC: new rows in `s573_snac_map.v` for the
   PS1/PS2 instrument controllers (the poller is shared): **~50-150 ALMs**.
 
-Projected total: 36,165 + 354 + ~300 + ~150 = **~37,000 ALMs (88 %)**, about 4,900
+Projected total: 36,455 + 354 + ~150 = **~37,000 ALMs (88 %)**, about 4,900
 ALMs free. ALMs are not the tight resource; placement timing is: the pll_hdmi setup
 path already misses on some placement seeds (STATUS, job 763), so every one of these
 builds keeps the existing practice of trying several seeds. If that margin closes,
-the first place to look is the HDMI scaler path, not these features.
+the first place to look is the HDMI scaler path, not these features -- and the
+savestate entity, which still fits at ~470 ALMs with SS_ENABLE off (jobs 806/807:
+`savestates:isavestates` 470-474 ALMs) and whose removal the owner asked for on
+2026-11-02. Stage 1's seeds 11, 7 and 3 missed only on pll_hdmi (-0.255 / -0.041 / -0.197 ns),
+as 6 of 10 seeds did for the SNAC builds; seed 5 met every corner (setup +0.100,
+hold +0.078 ns, job 811) and is the one on the card (job 814, read back).
+
+## Stage 1 on the test machine (to do)
+
+Card (job 814): `Konami_System_573.rbf` = msu seed 5 (md5 6e84d827...), `MiSTer_System573`
+= job 803/804 firmware (md5 bd33c04f...); the previous pair kept as `*.prev-20261203a`.
+Boot DrumMania 5th Mix (drmn5m, already installed in its .sav) to the "Multisession
+unit not found" screen and run Test mode -> Network options -> Multisession unit check.
+The session log's `s573msu:` lines are the capture this stage exists for: the DTR/RTS
+levels the game sets, and every byte it sends (raw and as SLIP frames).
