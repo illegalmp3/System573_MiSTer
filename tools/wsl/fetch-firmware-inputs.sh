@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
 # fetch-firmware-inputs.sh -- download the three inputs tools/build-hps-mp3.sh
-# needs, into $DOCS (default /mnt/c/Users/ricky/Documents on the WSL side).
+# needs, into $DOCS (default: the folder holding the project, i.e. Documents).
 #
 #   Main_MiSTer-release-<YYYYMMDD>-<sha>.tar.gz
 #                              upstream MiSTer-devel/Main_MiSTer at the commit that
@@ -25,7 +25,7 @@
 # Idempotent: existing files are kept. Run via the job runner (needs network).
 # ---------------------------------------------------------------------------
 set -euo pipefail
-DOCS="${DOCS:-/mnt/c/Users/ricky/Documents}"
+DOCS="${DOCS:-$(cd "$(dirname "$0")/../../.." && pwd)}"
 MAIN_RELEASE="${MAIN_RELEASE:-latest}"
 HOST="$(uname -m)"
 cd "$DOCS"

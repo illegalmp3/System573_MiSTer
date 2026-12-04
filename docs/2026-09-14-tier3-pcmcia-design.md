@@ -189,7 +189,7 @@ Put the card at **`CARD_START = 0x02000000`, 32 MB, ending at 0x03FFFFFF.**
 `psx/rtl/sdram.sv` addresses a chip with `{BA[1:0], A[12:0], col[9:0]}` = 25 word bits =
 **64 MB per chip**, with `addr[26]` selecting the second chip. `0x03FFFFFF` is entirely
 inside **chip 0**, so this needs **no** second-chip support — only an SDRAM module of
-**64 MB or larger**. Ricky's DE10-Nano has the 128 MB module, so this is satisfied today;
+**64 MB or larger**. illegalmp3's DE10-Nano has the 128 MB module, so this is satisfied today;
 the core should read `sdram_sz` (already wired, `emu.sv:665`) and refuse to enable the card
 on a 32 MB module rather than silently wrapping (which is exactly the failure that moved
 the onboard flash down to 0x01000000 in the first place — see the comment at `emu.sv:869`).

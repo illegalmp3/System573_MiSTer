@@ -1,6 +1,6 @@
 # The flash saver captured every slot's SD stream — a save during the attract loop wrote CD sectors into the .sav (PCCARD2)
 
-**2026-09-28.** Ricky, after the timekeeper-persistence build: a manual OSD "Save Flash"
+**2026-09-28.** illegalmp3, after the timekeeper-persistence build: a manual OSD "Save Flash"
 while ddrextrm ran, then a power cycle → PCCARD2 error and the game demands a reinstall.
 Reproduced deliberately (tests 1–3 below). Root cause is in `s573_flash_saver` and predates
 today's work; the timekeeper feature only made him take a manual save at the one moment

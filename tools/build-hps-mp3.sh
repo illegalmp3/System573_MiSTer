@@ -5,7 +5,7 @@
 #
 # Runs in a Linux environment with the project dir mounted: originally the
 # aarch64 Ubuntu VM on the Mac; since 2026-09-18 the WSL Ubuntu on the Windows PC
-# (x86_64), driven by tools/win/jobrunner.ps1 with DOCS=/mnt/c/Users/ricky/Documents.
+# (x86_64), driven by tools/win/jobrunner.ps1 with DOCS=<Documents, the folder holding the project>.
 # ARM publishes both aarch64- and x86_64-hosted builds of arm-none-linux-gnueabihf,
 # which is the triple Main's own Makefile expects. tools/wsl/fetch-firmware-inputs.sh
 # downloads the three inputs below into $DOCS when the environment has network.

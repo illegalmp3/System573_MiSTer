@@ -32,7 +32,7 @@ $queue = Join-Path $Root "local\jobs\queue"
 $done  = Join-Path $Root "local\jobs\done"
 New-Item -ItemType Directory -Force -Path $queue, $done | Out-Null
 
-# the project dir as WSL sees it: C:\Users\ricky\... -> /mnt/c/Users/ricky/...
+# the project dir as WSL sees it: C:\Users\<you>\... -> /mnt/c/Users/<you>/...
 function To-WslPath([string]$p) {
   $p = (Resolve-Path $p).Path
   $drive = $p.Substring(0,1).ToLower()

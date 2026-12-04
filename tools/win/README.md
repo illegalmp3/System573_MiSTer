@@ -23,7 +23,7 @@ wsl -d Ubuntu-24.04 -u root -- uname -a
 In an ordinary PowerShell window, leave this running:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\Users\ricky\Documents\System573_MiSTer\tools\win\jobrunner.ps1
+powershell -ExecutionPolicy Bypass -File %USERPROFILE%\Documents\System573_MiSTer\tools\win\jobrunner.ps1
 ```
 
 It executes job files that appear in `local\jobs\queue\` in name order

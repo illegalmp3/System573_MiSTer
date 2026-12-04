@@ -112,8 +112,10 @@ has three downloads: the core zip (laid out like the SD card), `s573_stage.py`, 
    name. Without it the core runs, silently. Hyper Bishi Bashi Champ and Gacha Gachamp
    do not need it.
 5. **First boot of a CD title installs it to flash:** set OSD **573 Boot Device** =
-   CD-ROM, launch, let the game install, and **wait for the "Flash saved" message**
-   before switching off. Then set **573 Boot Device** = Flash ROM and launch again.
+   CD-ROM, launch, and let the game install. **When the game says the installation
+   is complete, do not reset the core or switch off yet: wait for the OSD's "Flash
+   saved" message.** The install is kept only once that message has appeared. Then
+   set **573 Boot Device** = Flash ROM and launch again.
 
    **Dancing Stage featuring Dreams Come True** converts a DDR 3rd Mix cassette, and
    its installer asks for a different cassette at each restart. Keep **573 Boot Device**
@@ -122,7 +124,8 @@ has three downloads: the core zip (laid out like the SD card), `s573_stage.py`, 
    cassette, set **573 Cassette** = Install; when it shows **GC910 JC / Dreams Come
    True**, set Game; then Reset. On the SuperStation One the order was Game (copy to
    flash), Install (authenticate), Game (attract). Answer no (いいえ) if it offers to
-   uninstall. Afterwards Cassette = Auto works.
+   uninstall. When it is done, wait for the OSD's **"Flash saved"** message before the
+   last Reset or switching off. Afterwards Cassette = Auto works.
 
 Upgrading from v0.1.x (which replaced `/media/fat/MiSTer`): put the stock `MiSTer`
 back (run the updater), then do step 4.

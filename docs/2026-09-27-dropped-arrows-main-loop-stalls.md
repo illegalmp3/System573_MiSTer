@@ -1,6 +1,6 @@
 # ddrextrm: occasional dropped arrows — Main's loop stalls, and a press-width guard
 
-**2026-09-27.** After the i-cache fix Ricky first thought the dropped-input report (#1) had
+**2026-09-27.** After the i-cache fix illegalmp3 first thought the dropped-input report (#1) had
 gone with it, then saw it again: occasional, random arrows not registering in gameplay,
 on two different keyboards.
 

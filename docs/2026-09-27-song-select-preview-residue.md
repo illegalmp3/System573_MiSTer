@@ -1,6 +1,6 @@
 # ddrextrm song select: the previous preview plays briefly on the next song
 
-**2026-09-27.** Reported by Ricky the same day the i-cache fix landed: scrolling quickly
+**2026-09-27.** Reported by illegalmp3 the same day the i-cache fix landed: scrolling quickly
 through Select Music, the preview of the *previously* highlighted song sometimes plays for a
 moment when the next song is highlighted, then the correct preview takes over (issue #7);
 pops while scrolling (#6) are the same event heard from the other side.

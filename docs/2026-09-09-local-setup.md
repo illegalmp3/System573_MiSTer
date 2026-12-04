@@ -52,7 +52,7 @@ tree.
 `_incoming/` holds the original zip, the patch and the tarball used to build
 this folder. It is git-ignored (via `.git/info/exclude`) and safe to delete.
 
-Git identity is set repo-locally to Ricky / the iCloud address. `CLAUDE.md` in
+Git identity is set repo-locally to illegalmp3's identity. `CLAUDE.md` in
 this project says to commit as the Fabricore identity and push to
 `fabricore-eng` — that is the upstream project's convention, so change
 `git config user.name/user.email` before pushing anywhere public.

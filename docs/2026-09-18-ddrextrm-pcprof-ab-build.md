@@ -69,7 +69,7 @@ moves the "one past the range" boundary to 0x6F.
 ## The build
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File C:\Users\ricky\Documents\System573_MiSTer\tools\build-573.ps1 -Root C:\Users\ricky\Documents\System573_MiSTer -Crt
+powershell -ExecutionPolicy Bypass -File %USERPROFILE%\Documents\System573_MiSTer\tools\build-573.ps1 -Root %USERPROFILE%\Documents\System573_MiSTer -Crt
 ```
 
 Expected cost over the 09-14 Tier-3 build (35,965 ALM / 98.7 % LABs): 0029+0030

@@ -184,6 +184,6 @@ and the `80073800` (DecDCTvlc) share to drop from 25 % to ~10 %; `mdec_mb` shoul
 
 ## 7. SuperStation One result (2026-09-27, 17:17 PT)
 
-Ricky, with the deployed rbf: **"DDR Extreme now displays 60 fps arrows and full speed video."**
+illegalmp3, with the deployed rbf: **"DDR Extreme now displays 60 fps arrows and full speed video."**
 Tier-3 issues #1–#3 (arrow frame rate, video speed) closed by this change. The
 `s573mp3.log` on the card holds the confirming `FRAMES=`/`pcprof:` lines for the record.

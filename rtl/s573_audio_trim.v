@@ -11,7 +11,7 @@
 // a listener preference, NOT a hardware model: position 0 is the 1:1 sum the core
 // has always had.
 //
-// 2026-11-01 (Ricky, after testing the 3 dB-step version): 0..+6 dB in 1 dB steps,
+// 2026-11-01 (illegalmp3, after testing the 3 dB-step version): 0..+6 dB in 1 dB steps,
 // music only (the SPU-reduction positions are gone). sel = n -> n dB, gain Q12
 // round(4096 * 10^(n/20)); 7 = passthrough. Floor, saturating at the 16-bit rails
 // (the 2026-07-31 notes measured masters reaching +1.2 dBFS at unity, so the top

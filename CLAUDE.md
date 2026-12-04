@@ -6,7 +6,7 @@ Read `docs/STATUS.md` first: what runs, what is open, how things are built.
 
 ## The setup (there is no build host and no ssh)
 
-* The working copy is on a Windows PC: `C:\Users\ricky\Documents\System573_MiSTer`.
+* The working copy is on a Windows PC: `%USERPROFILE%\Documents\System573_MiSTer`.
 * **Jobs**: `tools/win/jobrunner.ps1` runs files dropped in `local/jobs/queue/`
   in name order (`.cmd` -> Windows, `.sh` -> WSL Ubuntu as root, from the project
   root) and leaves `NAME.log` / `NAME.rc` in `local/jobs/done/`. Builds, sims and

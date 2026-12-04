@@ -207,7 +207,7 @@ container: the unpacked program matches), `sim/tb_s573_jvs_mcu.v`,
 
 ## 8. Survey: every DDR / Dancing Stage disc uploads the same program
 
-Ricky's MAME set (T7 `bemaniMAME/roms/Dance Dance Revolution`, 40 CHDs), scanned
+illegalmp3's MAME set (T7 `bemaniMAME/roms/Dance Dance Revolution`, 40 CHDs), scanned
 2026-10-23 for every upload container (record header `00 01 c0 00 00 00 00 b0`):
 ISO root files (GAME.DAT, PSX.EXE, CARD.DAT, GE8xx*.DAT ...) of every disc, plus
 the whole data track of the four 2048-byte-sector CHDs that have no raw ISO view.

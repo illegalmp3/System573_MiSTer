@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_snapshot_zip.py -- zip the project tree for hand-off, without the regenerable or
 huge parts: Quartus db/ + incremental_db/, sim build dirs, the game dumps (*.chd, romset
-*.zip under dumps/ -- Ricky's own files), local/t7 (copies of his .sav), local/sd-stage.
+*.zip under dumps/ -- illegalmp3's own files), local/t7 (copies of his .sav), local/sd-stage.
 Keeps .git, docs, rtl, sim sources, tools, psx (vendored + patches), out/ (deploys,
 sav backups), local/ logs + job history, output_files/*.rbf + *.rpt.
 

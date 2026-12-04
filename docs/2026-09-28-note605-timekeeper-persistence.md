@@ -1,6 +1,6 @@
 # ddrextrm: NOTE 605 "RTC-RAMをクリアしました" on every boot — the timekeeper was never saved
 
-**2026-09-28.** Ricky: every ddrextrm boot stops on a blue NOTE 605 screen — "RTC-RAM
+**2026-09-28.** illegalmp3: every ddrextrm boot stops on a blue NOTE 605 screen — "RTC-RAM
 cleared; when the demo starts press TEST, enter test mode and redo the settings; press
 TEST to continue". His guess: the game's NVRAM is cleared each start. Correct.
 
@@ -88,7 +88,7 @@ slot-4 `.sav`, which the flash saver already restores at boot.
 
 ## Job 130 black screen (the first build of this)
 
-Ricky: "ddrextrm no longer boots" — Main's "Region Unknown → USA", then black, OSD alive.
+illegalmp3: "ddrextrm no longer boots" — Main's "Region Unknown → USA", then black, OSD alive.
 `emu.sv` drove every wire of the new extra-block mux except **`xtra_wr_ack`**; Quartus tied
 the undriven net to 0 (`Warning (10030)`, one line among ~20,000), the boot LOAD reached the
 cassette block, waited in `LO_X_WAIT` for an ack that never came, `busy` stayed high, and

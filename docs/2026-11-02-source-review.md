@@ -100,7 +100,7 @@ change in the build.
 
 * **README.md** rewritten: what the core is, what runs, how to install, what is
   emulated how (pointing to `docs/EMULATION.md`), and a link to Fabricore's README
-  instead of carrying its bring-up history inline. Ricky's own note is kept as he
+  instead of carrying its bring-up history inline. illegalmp3's own note is kept as he
   wrote it.
 * **docs/MEMORY_MAP.md** rewritten from psx-spx. It contradicted the code: it called
   `0x1f400000` bit 8 an "H8 response clock" and `0x1f400004` bits 4-7 an "H8

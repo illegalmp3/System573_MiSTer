@@ -322,7 +322,7 @@ wire reset_or = RESET | buttons[1] | status[0] | bios_download | exe_download | 
 //  XXXX XXXXXX XXXXXX XXXXX  XX XX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 
 // ───────────────────────── 573: NO SAVESTATES ─────────────────────────
-// Removed 2026-11-06 (they had been gated off since 2026-09; Ricky asked for them
+// Removed 2026-11-06 (they had been gated off since 2026-09; illegalmp3 asked for them
 // out): the savestate UI, its "Savestates" button, the OSD entries, the DBG_AUTOSS
 // capture tool and the CONF_STR savestate DDR region. The 573 half of the machine
 // has no savestate hooks and part of it lives on the HPS (MP3 service), so a

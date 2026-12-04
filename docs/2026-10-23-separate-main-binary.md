@@ -52,7 +52,7 @@ bare `.rbf` (name `PSX`) gets neither -- it already got no MP3 (the service's ow
 
 No firmware change: the binary is the same build under another name.
 
-## Hardware check (Ricky's console currently runs the fork AS `/media/fat/MiSTer`)
+## Hardware check (illegalmp3's console currently runs the fork AS `/media/fat/MiSTer`)
 
 1. On the PC with the SD card in: copy `MiSTer` (the current fork) to
    `MiSTer_System573`, then copy `MiSTer.orig` over `MiSTer` -- or run
@@ -67,7 +67,7 @@ No firmware change: the binary is the same build under another name.
 
 ## Base: the newest STABLE Main release, not master (added the same day)
 
-Ricky's requirement: the console runs the latest stable Main, and `MiSTer_System573` is
+illegalmp3's requirement: the console runs the latest stable Main, and `MiSTer_System573` is
 built on that same release.
 
 * Stable releases are the binaries Sorgelig commits to `Main_MiSTer/releases/`. Newest
@@ -131,7 +131,7 @@ built on that same release.
 
 Only the two steps: `MiSTer_System573` next to their `MiSTer`, and the
 `[System573]` / `main=MiSTer_System573` section in the INI they boot with. The
-deploy stage's stock-Main, menu and Linux updates are for Ricky's console only.
+deploy stage's stock-Main, menu and Linux updates are for illegalmp3's console only.
 
 * `main=` is read by stock Main since commit e61b111 (2024-03-25, "Add INI option
   Main for custom binary"); the first stable release carrying it is

@@ -16,7 +16,7 @@ volume matrix as the data sheet defines it; ddr4m's own dB table matches the dat
 sheet bit for bit. Bit 6 question answered for DDR: Konami mutes the MP3 through
 the volume matrix and clears bit 6 at the same moment, so bit 6 adds nothing audible
 to DDR once F9 is in (see F9). DrumMania 2ndMIX CHDs (912*) received, not analysed:
-DDR first, at Ricky's direction.
+DDR first, at illegalmp3's direction.
 
 Update 3 (same day, ddr4m CHDs `a33aaa02` / `a33jaa02`, S5): Konami's own drivers read
 out of the disc. F7 (X76F041 re-addressed read) closes O2 and turns `tb_573in1_cart`

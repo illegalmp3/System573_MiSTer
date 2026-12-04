@@ -1,6 +1,6 @@
 # The console would not boot: a toolchain ABI pin, measured
 
-**Date:** 2026-09-11 · **Board:** Ricky's MiSTer console · **Symptom:** with the
+**Date:** 2026-09-11 · **Board:** illegalmp3's MiSTer console · **Symptom:** with the
 freshly built `MiSTer` binary in place, the console never came up. Reverted to the
 July binary that shipped with it.
 

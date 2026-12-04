@@ -179,7 +179,7 @@ cached KSEG0 BIOS mirror (`0x9FC00000`) — decoded as a `jal` to an unmapped ad
 > Audio-underrun watch item CLOSED without a change: across the ten 09-27/28 session logs
 > (~300 stream epochs) the `underrun=` counter moves only at stream starts (the DAC ticks
 > before the first PCM lands) and at song ends after "window exhausted -- ring drained";
-> never inside a playing epoch. Those are silence either way. Ricky hears no dropouts.
+> never inside a playing epoch. Those are silence either way. illegalmp3 hears no dropouts.
 
 With both applied, the BIOS in the NVC sim **advances ~80 ms past the old 220.6 ms
 crash** through normal init (a large ROM→RAM copy) to 300 ms with **zero AdEL /

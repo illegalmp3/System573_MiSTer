@@ -1,4 +1,4 @@
-# DDR Solo Bass Mix is playable — a full credit, three songs, on Ricky's MiSTer
+# DDR Solo Bass Mix is playable — a full credit, three songs, on illegalmp3's MiSTer
 
 **Date:** 2026-09-12 · **Firmware:** `976f5548` (played), `8bf5dcd1` (deployed after, with
 the two follow-ups below) · **Bitstream:** the 2026-09-10 CRT build, unchanged

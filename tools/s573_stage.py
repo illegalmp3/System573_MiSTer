@@ -3460,7 +3460,8 @@ def main():
             say("    " + line)
     say("")
     say(f"Done: {len(ready) - len(failed)} staged, {len(failed)} failed, {len(missing)} missing files.")
-    say("After an install, wait for the \"Flash saved\" message before switching the MiSTer off.")
+    say("When a game says its installation is complete, do not reset the core or switch off yet:")
+    say("wait for the OSD's \"Flash saved\" message -- the install is kept only once it appears.")
     return 1 if failed else 0
 
 

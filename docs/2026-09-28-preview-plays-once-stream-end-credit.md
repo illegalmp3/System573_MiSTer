@@ -1,6 +1,6 @@
 # ddrextrm: the song-select preview plays once — the game never sees the stream end
 
-**2026-09-28.** Ricky: the preview music for each song on Select Music plays once, where it
+**2026-09-28.** illegalmp3: the preview music for each song on Select Music plays once, where it
 should repeat until the "___ Stage" screen.
 
 ## What the log says
