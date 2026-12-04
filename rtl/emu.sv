@@ -823,6 +823,23 @@ s573_prof_pc u_prof_pc (
    .cnt_samples(pcprof_samples), .cnt_ram_hi(pcprof_ram_hi),
    .cnt_bios(pcprof_bios), .cnt_other(pcprof_other)
 );
+// ---- SIO1's cable: the far end, carried to the HPS (s573_sio1_link.v) ----
+wire        sio1_dtr, sio1_rts, sio1_tx_stb, sio1_rx_valid, sio1_rx_take;
+wire [7:0]  sio1_tx_byte, sio1_rx_byte;
+wire        sio1_stb;
+wire [9:0]  sio1_idx;
+wire [15:0] sio1_din, sio1_dout;
+wire        sio1_attached;
+
+s573_sio1_link u_sio1_link (
+	.clk(clk_1x), .rst(reset),
+	.tx_stb(sio1_tx_stb), .tx_byte(sio1_tx_byte),
+	.rx_valid(sio1_rx_valid), .rx_byte(sio1_rx_byte), .rx_take(sio1_rx_take),
+	.dtr(sio1_dtr), .rts(sio1_rts),
+	.stb(sio1_stb), .idx(sio1_idx), .din(sio1_din), .dout(sio1_dout),
+	.attached(sio1_attached)
+);
+
 // ---- the White I/O card reader (s573_wio.v inside system573_top) ----
 wire        wio_stb;
 wire [9:0]  wio_idx;
@@ -875,6 +892,7 @@ s573_hps_ext hps_ext
 	.sec_trace_addr(sec_trace_addr), .sec_trace_data(sec_trace_data), .sec_trace_count(sec_trace_count),
 	.stage_trace_addr(stage_trace_addr), .stage_trace_data(stage_trace_data), .stage_trace_count(stage_trace_count),
 	.wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout(wio_dout),
+	.sio1_stb(sio1_stb), .sio1_idx(sio1_idx), .sio1_din(sio1_din), .sio1_dout(sio1_dout),
 	// CMD_573_SNAC words 0..7 (s573_hps_ext): {1, on, conn2, conn1, 000, wide=1, waits lo8},
 	// {id2, id1}, {polls2 lo8, polls1 lo8}, btn1, btn2, polls1, polls2, waits (16-bit)
 	.snac_dbg({snac_waits, snac_polls2, snac_polls1, snac_btn2, snac_btn1,
@@ -1428,6 +1446,17 @@ psx
    .exp1_dataRead(exp1_dataRead),
    .exp1_wait(exp1_wait),
    .exp_irq10(exp_irq10),
+   // System 573 SIO1 -> the cartridge's RS-232 "network" port (psx_patches/0036).
+   // The serial-port cartridges tie /RTS to /CTS (psx-spx "Serial port cartridges"),
+   // so SIO1 sees its own RTS as CTS.
+   .sio1_cts_in(sio1_rts),
+   .sio1_dtr_out(sio1_dtr),
+   .sio1_rts_out(sio1_rts),
+   .sio1_tx_stb(sio1_tx_stb),
+   .sio1_tx_byte(sio1_tx_byte),
+   .sio1_rx_valid(sio1_rx_valid),
+   .sio1_rx_byte(sio1_rx_byte),
+   .sio1_rx_take(sio1_rx_take),
    // System 573 ATAPI on DMA ch5 (psx_patches/0023)
    .atapi_dmaRequest(atapi_dma_req),
    .DMA_ATA_readEna(atapi_dma_rd),

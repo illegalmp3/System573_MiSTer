@@ -159,7 +159,12 @@ PATCHES=( "$ROOT/psx_patches/0001-s573-exp1-widening.patch" \
           # load_state to 0), so the bus never carried data; the constant lets synthesis drop
           # every module's ss_out read mux (~2,900 LEs, 2026-10-23 map report). The reset
           # sequencer (reset_out, ss_reset, the resetMode zeroing walk) is untouched.
-          "$ROOT/psx_patches/0034-s573-savestate-readback-off.patch" )
+          "$ROOT/psx_patches/0034-s573-savestate-readback-off.patch" \
+          # 0036 = SIO1 as a working serial port (rtl/sio.vhd, psx_top, psx_mister): the PS1's
+          # SIO1 per psx-spx, carried at the byte level to sio1_* ports for the 573's
+          # cartridge "network" port -- the Multisession Unit's cable. RED/GREEN:
+          # sim/nvc/run_sio1_uart.sh. docs/2026-12-03-multisession-unit.md
+          "$ROOT/psx_patches/0036-s573-sio1-uart.patch" )
           # 0035 (per-voice SPU attenuation for "573 Announcer/Crowd") RETIRED 2026-11-01 ->
           # psx_patches/retired/: the time-based song window let a stray crowd cheer through
           # near some song ends; set aside for a different approach. docs/2026-10-30-music-

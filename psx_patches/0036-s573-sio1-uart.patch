@@ -1,0 +1,539 @@
+System 573: SIO1 as a working serial port (psx_patches/0036)
+
+Upstream's sio.vhd is a register stub. On the 573, SIO1 runs through the security
+cartridge to its RS-232 "network" port -- the Multisession Unit's cable (psx-spx
+konamisystem573.md). This makes it the PS1's real SIO1 (psx-spx
+serialinterfacessio.md): TX with the CTS gate and SR.0/SR.2 timing, the 8-deep RX
+FIFO with preview and overrun, the baud timer and frame times, IRQ8. The line is
+carried at the byte level to new psx_top / psx_mister ports (sio1_*), which the 573
+fabric connects to rtl/s573_sio1_link.v. Keeps 0024's DSR presence.
+Bench: sim/nvc/run_sio1_uart.sh (RED on the stub with --red, GREEN with this patch).
+
+--- a/rtl/sio.vhd
++++ b/rtl/sio.vhd
+@@ -1,15 +1,48 @@
+ library IEEE;
+-use IEEE.std_logic_1164.all;  
+-use IEEE.numeric_std.all; 
++use IEEE.std_logic_1164.all;
++use IEEE.numeric_std.all;
+ 
++-- System 573 (psx_patches/0036): SIO1 as a working serial port.
++--
++-- Upstream's sio.vhd is a register stub (STAT fixed at 0x0005, no data path, no
++-- IRQ). On the System 573, SIO1 is wired to the security cartridge slot and, on
++-- the serial-port cartridges (GX883-PWB(D), GE949-PWB(D)A), out through an
++-- isolated RS-232 transceiver to the cartridge's "network" port -- the cable to
++-- the Multisession Unit (psx-spx konamisystem573.md, "Serial port cartridges",
++-- "Multisession unit"). DrumMania 4th Mix and later open it at 115200 Bd, 8N1,
++-- with the RX interrupt on and an interrupt-driven transmitter.
++--
++-- Registers, bit for bit, from psx-spx serialinterfacessio.md:
++--   +0 DR   write: TX byte. read: RX FIFO (8 deep); bits 0-7 oldest entry,
++--           8-31 preview the 2nd-4th. Empty: the last byte twice more, then 00.
++--   +4 SR   0 TXRDY, 1 RXRDY, 2 TXU (idle), 3 PERROR, 4 OE, 5 FE, 6 RX level,
++--           7 DSR, 8 CTS, 9 IRQ (sticky), 11-31 baud timer.
++--   +8 MR   0-1 reload factor (SIO1: 0 = stop, 1 = x1, 2 = x16, 3 = x64),
++--           2-3 char length 5..8, 4 parity on, 5 parity even, 6-7 stop bits.
++--   +A CR   0 TXEN, 1 DTR, 2 RXEN (0 clears the FIFO), 3 BRK, 4 ack (W),
++--           5 RTS, 6 reset (W), 8-9 RX IRQ level 1/2/4/8, 10 TXIEN, 11 RXIEN,
++--           12 DSRIEN.
++--   +E BR   reload; SIO1 bit time = MAX((BR*factor) AND NOT 1, factor) cycles
++--           of 33.8688 MHz.
++--
++-- The line itself is abstracted at the byte level: a TX byte leaves on tx_stb
++-- when its stop bit ends, and an RX byte from the far end (rx_valid/rx_take)
++-- occupies the receiver for one full frame time at this port's own bit rate
++-- before it reaches the FIFO. What software can see -- FIFO levels, the ready
++-- flags, the IRQ, how long a byte takes -- is the same as on the wire; parity
++-- and framing errors cannot occur and PERROR/FE stay 0. Bytes that arrive while
++-- the receiver is off (RXEN = 0 or factor 0) are taken and lost, as on a wire.
++--
++-- Not modelled: 16/32-bit DR reads pop one entry (the hardware pops 1 / 4; the
++-- Konami driver reads bytes); BRK; the internal register at +C.
+ entity sio is
+-   port 
++   port
+    (
+       clk1x                : in  std_logic;
+       ce                   : in  std_logic;
+-      reset                : in  std_logic; 
+-      
+-      bus_addr             : in  unsigned(3 downto 0); 
++      reset                : in  std_logic;
++
++      bus_addr             : in  unsigned(3 downto 0);
+       bus_dataWrite        : in  std_logic_vector(31 downto 0);
+       bus_read             : in  std_logic;
+       bus_write            : in  std_logic;
+@@ -24,6 +57,17 @@
+       -- psx_top.vhd's instantiation compiles unchanged.
+       dsr_in               : in  std_logic := '1';
+ 
++      -- System 573 (psx_patches/0036): the port's far end, byte level.
++      cts_in               : in  std_logic := '1';   -- CTS input level (1 = on)
++      dtr_out              : out std_logic;          -- CR.1
++      rts_out              : out std_logic;          -- CR.5
++      tx_stb               : out std_logic;          -- one cycle: tx_byte has left
++      tx_byte              : out std_logic_vector(7 downto 0);
++      rx_valid             : in  std_logic := '0';   -- the far end has a byte to send
++      rx_byte              : in  std_logic_vector(7 downto 0) := (others => '0');
++      rx_take              : out std_logic;          -- one cycle: rx_byte is on the wire
++      irq                  : out std_logic;          -- SR.9 -> IRQ8
++
+       loading_savestate    : in  std_logic;
+       SS_reset             : in  std_logic;
+       SS_DataWrite         : in  std_logic_vector(31 downto 0);
+@@ -36,83 +80,322 @@
+ 
+ architecture arch of sio is
+ 
+-   signal SIO_STAT : std_logic_vector(31 downto 0);
+    signal SIO_MODE : std_logic_vector( 7 downto 0);
+    signal SIO_CTRL : std_logic_vector(15 downto 0);
+    signal SIO_BAUD : std_logic_vector(15 downto 0);
+-   
++
++   -- status flags
++   signal sr_txrdy   : std_logic;   -- SR.0 before the CTS gate
++   signal sr_txu     : std_logic;   -- SR.2 before the CTS gate
++   signal sr_oe      : std_logic;
++   signal sr_irq     : std_logic;
++
++   -- baud timer: decrements at 33 MHz; reload = (BR*factor)/2, so it underflows
++   -- twice per bit. half_tick marks each underflow.
++   signal btimer     : unsigned(21 downto 0);
++   signal half_tick  : std_logic;
++
++   -- transmitter
++   signal tx_pend    : std_logic;                     -- a byte is waiting in DR
++   signal tx_hold    : std_logic_vector(7 downto 0);
++   signal txen_l     : std_logic;                     -- TXEN latched at the DR write
++   signal tx_busy    : std_logic;
++   signal tx_shift   : std_logic_vector(7 downto 0);
++   signal tx_half    : unsigned(5 downto 0);          -- half-bit periods left in the frame
++
++   -- receiver (byte level)
++   signal rx_busy    : std_logic;
++   signal rx_shift   : std_logic_vector(7 downto 0);
++   signal rx_half    : unsigned(5 downto 0);
++
++   -- RX FIFO, 8 x 8
++   type t_fifo is array(0 to 7) of std_logic_vector(7 downto 0);
++   signal fifo       : t_fifo;
++   signal fifo_cnt   : unsigned(3 downto 0);          -- 0..8
++   signal last_rd    : std_logic_vector(7 downto 0);
++   signal empty_rd   : unsigned(1 downto 0);          -- reads of an empty FIFO so far
++
++   signal factor_ok  : std_logic;
++   signal chmask     : std_logic_vector(7 downto 0);
++   signal frame_half : unsigned(5 downto 0);
++   signal rx_level   : unsigned(3 downto 0);
++   signal stat       : std_logic_vector(31 downto 0);
++
+    -- savestates
+-   type t_ssarray is array(0 to 7) of std_logic_vector(31 downto 0); 
+-   signal ss_out : t_ssarray := (others => (others => '0')); 
+-  
+-begin 
++   type t_ssarray is array(0 to 7) of std_logic_vector(31 downto 0);
++   signal ss_out : t_ssarray := (others => (others => '0'));
++
++begin
++
++   factor_ok <= '0' when SIO_MODE(1 downto 0) = "00" else '1';
+ 
+-   ss_out(0)              <= SIO_STAT;
++   with SIO_MODE(3 downto 2) select chmask <=
++      x"1F" when "00",
++      x"3F" when "01",
++      x"7F" when "10",
++      x"FF" when others;
++
++   -- frame length in half-bit periods: 2*(start + data + parity) + stop
++   -- (stop 1 / 1.5 / 2 bits = 2 / 3 / 4 halves; the reserved 0 taken as 1 bit)
++   process (SIO_MODE)
++      variable n : unsigned(5 downto 0);
++   begin
++      n := to_unsigned(2 * (1 + 5), 6) + (unsigned(SIO_MODE(3 downto 2)) & '0');
++      if (SIO_MODE(4) = '1') then n := n + 2; end if;
++      case SIO_MODE(7 downto 6) is
++         when "10"   => n := n + 3;
++         when "11"   => n := n + 4;
++         when others => n := n + 2;
++      end case;
++      frame_half <= n;
++   end process;
++
++   with SIO_CTRL(9 downto 8) select rx_level <=
++      to_unsigned(1, 4) when "00",
++      to_unsigned(2, 4) when "01",
++      to_unsigned(4, 4) when "10",
++      to_unsigned(8, 4) when others;
++
++   stat(0)            <= sr_txrdy and cts_in;
++   stat(1)            <= '1' when fifo_cnt /= 0 else '0';
++   stat(2)            <= sr_txu and cts_in;
++   stat(3)            <= '0';
++   stat(4)            <= sr_oe;
++   stat(5)            <= '0';
++   stat(6)            <= '0';
++   stat(7)            <= dsr_in;
++   stat(8)            <= cts_in;
++   stat(9)            <= sr_irq;
++   stat(10)           <= '0';
++   stat(31 downto 11) <= std_logic_vector(btimer(20 downto 0));
++
++   dtr_out <= SIO_CTRL(1);
++   rts_out <= SIO_CTRL(5);
++   irq     <= sr_irq;
++
++   ss_out(0)              <= stat;
+    ss_out(1)( 7 downto 0) <= SIO_MODE;
+    ss_out(2)(15 downto 0) <= SIO_CTRL;
+    ss_out(3)(15 downto 0) <= SIO_BAUD;
+ 
+    process (clk1x)
++      variable product  : unsigned(21 downto 0);
++      variable period   : unsigned(21 downto 0);
++      variable push     : std_logic;
++      variable push_b   : std_logic_vector(7 downto 0);
++      variable pop      : std_logic;
++      variable cnt      : unsigned(3 downto 0);
++      variable start_tx : std_logic;
++      variable txen_now : std_logic;
+    begin
+       if rising_edge(clk1x) then
+-      
++
++         tx_stb  <= '0';
++         rx_take <= '0';
++
+          if (reset = '1' and loading_savestate = '0') then
+-         
+-            SIO_STAT <= x"00000005";
++
+             SIO_MODE <= x"00";
+             SIO_CTRL <= x"0000";
+             SIO_BAUD <= x"00DC";
+-            
++            sr_txrdy <= '1';
++            sr_txu   <= '1';
++            sr_oe    <= '0';
++            sr_irq   <= '0';
++            btimer   <= (others => '0');
++            half_tick <= '0';
++            tx_pend  <= '0';
++            txen_l   <= '0';
++            tx_busy  <= '0';
++            rx_busy  <= '0';
++            fifo_cnt <= (others => '0');
++            last_rd  <= x"00";
++            empty_rd <= "00";
++            bus_dataRead <= (others => '0');
++
+          elsif (SS_wren = '1') then
+-         
+-            if (to_integer(SS_Adr) = 0) then SIO_STAT <= SS_DataWrite;              end if;
++
+             if (to_integer(SS_Adr) = 1) then SIO_MODE <= SS_DataWrite( 7 downto 0); end if;
+             if (to_integer(SS_Adr) = 2) then SIO_CTRL <= SS_DataWrite(15 downto 0); end if;
+             if (to_integer(SS_Adr) = 3) then SIO_BAUD <= SS_DataWrite(15 downto 0); end if;
+-            
++
+          elsif (ce = '1') then
+-         
++
+             bus_dataRead <= (others => '0');
+ 
+-            -- bus read
++            ---------------------------------------------------------------- baud timer
++            case SIO_MODE(1 downto 0) is
++               when "01"   => product := resize(unsigned(SIO_BAUD), 22);
++               when "10"   => product := resize(unsigned(SIO_BAUD) & "0000", 22);
++               when "11"   => product := resize(unsigned(SIO_BAUD) & "000000", 22);
++               when others => product := (others => '0');
++            end case;
++            period := product(21 downto 1) & '0';                  -- AND NOT 1
++            half_tick <= '0';
++            if (factor_ok = '1') then
++               if (btimer <= 1) then
++                  -- reload with half the bit time (the timer elapses twice per bit),
++                  -- never less than factor/2 (psx-spx: MAX(..., factor))
++                  if (period(21 downto 1) = 0) then
++                     btimer <= to_unsigned(1, 22);
++                  else
++                     btimer <= '0' & period(21 downto 1);
++                  end if;
++                  half_tick <= '1';
++               else
++                  btimer <= btimer - 1;
++               end if;
++            end if;
++
++            ---------------------------------------------------------------- transmitter
++            if (half_tick = '1' and tx_busy = '1') then
++               if (tx_half <= 1) then
++                  tx_busy  <= '0';
++                  tx_stb   <= '1';
++                  tx_byte  <= tx_shift and chmask;
++               else
++                  tx_half <= tx_half - 1;
++               end if;
++            end if;
++
++            start_tx := '0';
++            txen_now := SIO_CTRL(0) or txen_l;
++            if (tx_pend = '1' and cts_in = '1' and txen_now = '1' and factor_ok = '1' and
++                (tx_busy = '0' or (half_tick = '1' and tx_half <= 1))) then
++               start_tx := '1';
++               tx_busy  <= '1';
++               tx_shift <= tx_hold;
++               tx_half  <= frame_half;
++               tx_pend  <= '0';
++               sr_txrdy <= '1';                 -- SR.0 sets when the transfer starts
++            elsif (tx_busy = '1' and half_tick = '1' and tx_half <= 1 and tx_pend = '0') then
++               sr_txu   <= '1';                 -- SR.2 sets after the last stop bit
++            end if;
++
++            ---------------------------------------------------------------- receiver
++            push   := '0';
++            push_b := (others => '0');
++            if (rx_busy = '1') then
++               if (half_tick = '1') then
++                  if (rx_half <= 1) then
++                     rx_busy <= '0';
++                     push    := '1';
++                     push_b  := rx_shift and chmask;
++                  else
++                     rx_half <= rx_half - 1;
++                  end if;
++               end if;
++            elsif (rx_valid = '1') then
++               rx_take <= '1';
++               if (SIO_CTRL(2) = '1' and factor_ok = '1') then
++                  rx_busy  <= '1';
++                  rx_shift <= rx_byte;
++                  rx_half  <= frame_half;
++               end if;                          -- else: lost, as on a dead receiver
++            end if;
++
++            ---------------------------------------------------------------- bus
++            pop := '0';
+             if (bus_read = '1') then
+                case (bus_addr(3 downto 1) & '0') is
+-                  -- System 573 (psx_patches/0024): OR DSR into bit 7 AT READBACK so
+-                  -- the CTRL bit22 soft-reset below and savestate loads (both re-force
+-                  -- SIO_STAT to x"00000005") can never clear the presence level.
+-                  when x"4" => bus_dataRead <= SIO_STAT(31 downto 8) & (SIO_STAT(7) or dsr_in) & SIO_STAT(6 downto 0);
++                  when x"0" =>
++                     if (fifo_cnt /= 0) then
++                        bus_dataRead <= fifo(3) & fifo(2) & fifo(1) & fifo(0);
++                        last_rd  <= fifo(0);
++                        empty_rd <= "00";
++                        pop := '1';
++                     elsif (empty_rd /= "10") then
++                        bus_dataRead <= x"000000" & last_rd;
++                        empty_rd <= empty_rd + 1;
++                     else
++                        bus_dataRead <= (others => '0');
++                     end if;
++                  when x"4" => bus_dataRead <= stat;
+                   when x"8" => bus_dataRead <= SIO_CTRL & x"00" & SIO_MODE;
+-                  when x"A" => bus_dataRead <= x"0000" & SIO_CTRL;                    
+-                  when x"E" => bus_dataRead <= x"0000" & SIO_BAUD;  
++                  when x"A" => bus_dataRead <= x"0000" & SIO_CTRL;
++                  when x"E" => bus_dataRead <= x"0000" & SIO_BAUD;
+                   when others => bus_dataRead <= (others => '1');
+                end case;
+             end if;
+ 
+-            -- bus write
++            -- FIFO update (pop then push; a full FIFO overwrites its last entry)
++            cnt := fifo_cnt;
++            if (pop = '1') then
++               for i in 0 to 6 loop
++                  fifo(i) <= fifo(i + 1);
++               end loop;
++               cnt := cnt - 1;
++            end if;
++            if (push = '1') then
++               if (cnt = 8) then
++                  fifo(7) <= push_b;
++                  sr_oe   <= '1';
++               else
++                  fifo(to_integer(cnt(2 downto 0))) <= push_b;
++                  cnt := cnt + 1;
++               end if;
++            end if;
++            fifo_cnt <= cnt;
++
+             if (bus_write = '1') then
+                case (bus_addr(3 downto 0)) is
++                  when x"0" =>
++                     tx_hold  <= bus_dataWrite(7 downto 0);
++                     tx_pend  <= '1';
++                     txen_l   <= SIO_CTRL(0);
++                     sr_txrdy <= '0';
++                     sr_txu   <= '0';
++
+                   when x"8" =>
+                      if (bus_writeMask(1 downto 0) /= "00") then
+                         SIO_MODE <= bus_dataWrite(7 downto 0);
+                      elsif (bus_writeMask(3 downto 2) /= "00") then
+                         SIO_CTRL <= "000" & bus_dataWrite(28 downto 23) & "0" & bus_dataWrite(21) & "0" & bus_dataWrite(19 downto 16);
+-                        if (bus_dataWrite(22) = '1') then -- reset
+-                           SIO_STAT <= x"00000005";
++                        if (bus_dataWrite(18) = '0') then      -- RXEN off clears the FIFO
++                           fifo_cnt <= (others => '0');
++                           rx_busy  <= '0';
++                        end if;
++                        if (bus_dataWrite(20) = '1') then      -- acknowledge
++                           sr_oe  <= '0';
++                           sr_irq <= '0';
++                        end if;
++                        if (bus_dataWrite(22) = '1') then      -- reset
+                            SIO_MODE <= x"00";
+                            SIO_CTRL <= x"0000";
+                            SIO_BAUD <= x"00DC";
+-                        end if; 
++                           sr_txrdy <= '1';
++                           sr_txu   <= '1';
++                           sr_oe    <= '0';
++                           sr_irq   <= '0';
++                           tx_pend  <= '0';
++                           txen_l   <= '0';
++                           tx_busy  <= '0';
++                           rx_busy  <= '0';
++                           fifo_cnt <= (others => '0');
++                        end if;
+                      end if;
+-                     
++
+                   when x"C" =>
+                      if (bus_writeMask(3 downto 2) /= "00") then
+                         SIO_BAUD <= bus_dataWrite(31 downto 16);
++                        btimer   <= (others => '0');           -- reload on write
+                      end if;
+-                  
++
+                   when others => null;
+                end case;
+             end if;
+ 
++            ---------------------------------------------------------------- IRQ (sticky)
++            if ((SIO_CTRL(10) = '1' and (sr_txrdy = '1' or sr_txu = '1') and cts_in = '1') or
++                (SIO_CTRL(11) = '1' and fifo_cnt >= rx_level) or
++                (SIO_CTRL(12) = '1' and dsr_in = '1')) then
++               if not (bus_write = '1' and bus_addr(3 downto 0) = x"8" and
++                       bus_writeMask(3 downto 2) /= "00" and
++                       (bus_dataWrite(20) = '1' or bus_dataWrite(22) = '1')) then
++                  sr_irq <= '1';
++               end if;
++            end if;
++
+          end if;
+       end if;
+    end process;
+@@ -120,21 +403,16 @@
+ --##############################################################
+ --############################### savestates
+ --##############################################################
+-   
++
+    process (clk1x)
+    begin
+       if (rising_edge(clk1x)) then
+-         
++
+          if (SS_rden = '1') then
+             SS_DataRead <= ss_out(to_integer(SS_Adr));
+          end if;
+-      
++
+       end if;
+    end process;
+ 
+ end architecture;
+-
+-
+-
+-
+-
+--- a/rtl/psx_top.vhd
++++ b/rtl/psx_top.vhd
+@@ -82,6 +82,15 @@
+       exp1_wait             : in  std_logic;   -- System 573 flash line-fill stall
+       exp1_reqsize          : out unsigned(1 downto 0);  -- System 573 CPU load width -> EXP1 slave byte-align
+       exp_irq10             : in  std_logic;
++      -- System 573 (psx_patches/0036): SIO1's far end, byte level (sio.vhd)
++      sio1_cts_in           : in  std_logic := '1';
++      sio1_dtr_out          : out std_logic;
++      sio1_rts_out          : out std_logic;
++      sio1_tx_stb           : out std_logic;
++      sio1_tx_byte          : out std_logic_vector(7 downto 0);
++      sio1_rx_valid         : in  std_logic := '0';
++      sio1_rx_byte          : in  std_logic_vector(7 downto 0) := (others => '0');
++      sio1_rx_take          : out std_logic;
+       -- System 573 ATAPI CD-ROM on DMA channel 5 (psx_patches/0023): 16-bit
+       -- device->RAM read trio, threaded to dma.vhd (mirrors the SPU ch4 trio).
+       atapi_dmaRequest      : in  std_logic;
+@@ -1224,6 +1233,16 @@
+       bus_write            => bus_sio_write,    
+       bus_writeMask        => bus_sio_writeMask,
+       bus_dataRead         => bus_sio_dataRead,
++
++      cts_in               => sio1_cts_in,     -- System 573 (psx_patches/0036)
++      dtr_out              => sio1_dtr_out,
++      rts_out              => sio1_rts_out,
++      tx_stb               => sio1_tx_stb,
++      tx_byte              => sio1_tx_byte,
++      rx_valid             => sio1_rx_valid,
++      rx_byte              => sio1_rx_byte,
++      rx_take              => sio1_rx_take,
++      irq                  => irq_SIO,
+       
+       loading_savestate    => loading_savestate,
+       SS_reset             => SS_reset,
+@@ -1234,7 +1253,7 @@
+       SS_DataRead          => SS_DataRead_SIO
+    );
+    
+-   irq_SIO       <= '0'; -- todo
++   -- irq_SIO: driven by sio (System 573, psx_patches/0036)
+    irq_LIGHTPEN  <= '1' when
+                     (exp_irq10 = '1') or  -- System 573 ATAPI INTRQ -> PS1 IRQ10
+                     (irq10Snac = '1' and snacport1 = '1') or
+--- a/rtl/psx_mister.vhd
++++ b/rtl/psx_mister.vhd
+@@ -78,6 +78,15 @@
+       exp1_wait             : in  std_logic;   -- System 573 flash line-fill stall
+       exp1_reqsize          : out std_logic_vector(1 downto 0);  -- System 573 CPU load width -> EXP1 slave byte-align
+       exp_irq10             : in  std_logic;
++      -- System 573 SIO1 far end (psx_patches/0036; pass-through)
++      sio1_cts_in           : in  std_logic := '1';
++      sio1_dtr_out          : out std_logic;
++      sio1_rts_out          : out std_logic;
++      sio1_tx_stb           : out std_logic;
++      sio1_tx_byte          : out std_logic_vector(7 downto 0);
++      sio1_rx_valid         : in  std_logic := '0';
++      sio1_rx_byte          : in  std_logic_vector(7 downto 0) := (others => '0');
++      sio1_rx_take          : out std_logic;
+       -- System 573 ATAPI CD-ROM on DMA channel 5 (psx_patches/0023; pass-through)
+       atapi_dmaRequest      : in  std_logic;
+       DMA_ATA_readEna       : out std_logic;
+@@ -401,6 +410,14 @@
+       exp1_wait             => exp1_wait,
+       exp1_reqsize          => exp1_reqsize_u,
+       exp_irq10             => exp_irq10,
++      sio1_cts_in           => sio1_cts_in,     -- psx_patches/0036
++      sio1_dtr_out          => sio1_dtr_out,
++      sio1_rts_out          => sio1_rts_out,
++      sio1_tx_stb           => sio1_tx_stb,
++      sio1_tx_byte          => sio1_tx_byte,
++      sio1_rx_valid         => sio1_rx_valid,
++      sio1_rx_byte          => sio1_rx_byte,
++      sio1_rx_take          => sio1_rx_take,
+       atapi_dmaRequest      => atapi_dmaRequest,   -- 573 ATAPI ch5 (psx_patches/0023)
+       DMA_ATA_readEna       => DMA_ATA_readEna,
+       DMA_ATA_read          => DMA_ATA_read,

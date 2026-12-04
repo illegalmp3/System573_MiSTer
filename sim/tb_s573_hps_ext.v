@@ -79,6 +79,16 @@ module tb_s573_hps_ext;
     wire [9:0]  wio_idx;
     wire [15:0] wio_din;
     integer     wio_n = 0;
+    wire        sio1_stb;
+    wire [9:0]  sio1_idx;
+    wire [15:0] sio1_din;
+    integer     sio1_n = 0;
+    reg  [9:0]  sio1_log_idx [0:7];
+    reg  [15:0] sio1_log_din [0:7];
+    always @(posedge clk) if (sio1_stb) begin
+        if (sio1_n < 8) begin sio1_log_idx[sio1_n] = sio1_idx; sio1_log_din[sio1_n] = sio1_din; end
+        sio1_n = sio1_n + 1;
+    end
     reg  [9:0]  wio_log_idx [0:7];
     reg  [15:0] wio_log_din [0:7];
     always @(posedge clk) if (wio_stb) begin
@@ -98,6 +108,7 @@ module tb_s573_hps_ext;
         .pcprof_addr(pc_addr), .pcprof_data(pc_data), .pcprof_samples(pc_samples),
         .pcprof_ram_hi(pc_ram_hi), .pcprof_bios(pc_bios), .pcprof_other(pc_other),
         .wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout({8'hA5, wio_idx[7:0]}),
+        .sio1_stb(sio1_stb), .sio1_idx(sio1_idx), .sio1_din(sio1_din), .sio1_dout({8'h5C, sio1_idx[7:0]}),
         .snac_dbg(snac_dbg),
         .ctrl_flags(ctrl_flags), .dec_frame_sync(dec_frame_sync),
         .dec_frame_idle(dec_frame_idle), .evt_ovf(evt_ovf)
@@ -219,8 +230,8 @@ module tb_s573_hps_ext;
         chk(dut_en == 0,            "P2 foreign 0x14 data word: dout_en stays low");
         spi_end;
         spi_begin;
-        spi_word(16'h0066, r0);     // one below CMD_573_SNAC (the new bottom)
-        chk(dut_en == 0,            "P2 boundary 0x66: not claimed");
+        spi_word(16'h0065, r0);     // one below CMD_573_SIO1 (the new bottom)
+        chk(dut_en == 0,            "P2 boundary 0x65: not claimed");
         spi_end;
         spi_begin;
         spi_word(16'h0070, r0);     // one above CMD_573_WIO (the new top)
@@ -730,6 +741,23 @@ module tb_s573_hps_ext;
         wio_n = 0;
         spi_begin; spi_word(16'h0067, r0); spi_end;
         chk(wio_n == 0, "P14 SNAC: the reader is not strobed");
+
+        // ---------- P15: CMD_573_SIO1 (0x66) -- SIO1's cable (s573_sio1_link) ----------
+        sio1_n = 0; wio_n = 0;
+        spi_begin;
+        spi_word(16'h0066, r0); chk(dut_en == 1 && r0 == 16'h5C00, "P15 SIO1 word0: the link's answer to idx 0 (dout_en)");
+        spi_word(16'h8001, r1); chk(r1 == 16'h5C01, "P15 SIO1 word1: answer to idx 1");
+        spi_word(16'h80C0, r2); chk(r2 == 16'h5C02, "P15 SIO1 word2: answer to idx 2");
+        spi_end;
+        chk(sio1_n == 3, "P15 SIO1: three strobes reached the link");
+        chk(sio1_log_idx[0] == 0 && sio1_log_din[0] == 16'h0066, "P15 SIO1: strobe 0 = the command word");
+        chk(sio1_log_idx[1] == 1 && sio1_log_din[1] == 16'h8001, "P15 SIO1: strobe 1, idx 1");
+        chk(sio1_log_idx[2] == 2 && sio1_log_din[2] == 16'h80C0, "P15 SIO1: strobe 2, idx 2");
+        chk(wio_n == 0, "P15 SIO1: the card reader is not strobed");
+        sio1_n = 0;
+        spi_begin; spi_word(16'h006F, r0); spi_word(16'h0000, r1); spi_end;
+        naked_strobe(16'h0066);
+        chk(sio1_n == 0, "P15 SIO1: no strobe for WIO or a strobe outside a transaction");
 
         if (errors == 0) $display("RESULT: PASS (s573_hps_ext)");
         else             $display("RESULT: FAIL (s573_hps_ext, %0d errors)", errors);
