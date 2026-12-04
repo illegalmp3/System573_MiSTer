@@ -71,9 +71,9 @@ working beside it. A pad and a real memory card share a port's cable, as on a PS
 Hardware: a user's PS1 DDR mat read correctly through a full session (every square,
 Left+Right / Up+Down together); on the SuperStation One a PS1 pad and a real card on
 port 1 together, 245 card reads + 14 writes with 0 errors (session 12, after two
-cable-sharing fixes). Known: while the reader reads 16-20 card frames in one go (at a
-credit's start) the pad drops out for ~0.3 s (4 times in session 16, never during a
-song). docs/2026-11-27-snac-pads.md.
+cable-sharing fixes). The pad no longer drops out while the reader reads 16-20 card
+frames at a credit's start (d14b978, d20886f; sessions 17 and 18: no drop-out, 0 card
+errors). docs/2026-11-27-snac-pads.md.
 
 ## How the hardware is emulated
 

@@ -184,8 +184,7 @@ the user port. The mapping (DDR and DDR Solo games only for now):
 The arrows are only arrows: on a real DDR cabinet the panels do not move the menus.
 Tested with a third-party PS1 DDR mat, with a PS1 pad in DDR Solo 2000, and with a PS1
 pad plus a real memory card in DDR Extreme; a second pad on port 2 is not tested on
-hardware yet. Known: while the game reads a real card at the start of a credit, the pad
-does not respond for about 0.3 s. Details:
+hardware yet. Details:
 [`docs/2026-11-27-snac-pads.md`](docs/2026-11-27-snac-pads.md).
 
 ### Music level
