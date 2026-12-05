@@ -43,11 +43,19 @@
  *   68            (audio reset)      (0x800023f8) -> 69 ok   (0x8000245c)
  *   and 47 <ok> when a track ends (0x80001e04).
  *   "ok" is 1 when the request was taken, 0 when refused. The audio requests
- *   (40-4a, 68) go to the unit's audio task (0x80005f6c / 0x8000691c), which
- *   takes them unless its queue is full; the mixer ones write the unit's FPGA
- *   and always succeed. No audio is played here, so no track ever ends (no 47)
- *   and every play position is 0. DrumMania 10th Mix sends 58 60 62 4c 50 4a
- *   right after it registers and waits for the answers (game 0x80062e18..).
+ *   (40, 42 via 0x80005f6c; 44, 4a via 0x8000691c) go to the unit's audio task,
+ *   which takes them unless its queue is full, and which reports each one done
+ *   to the event task (0x80006b28 -> 0x80000f64: ctx+0x19ac+0x3c = 1, +0x40 =
+ *   status, 0 = done; a done 40 sets +0x2c "playing", a done 42 clears it); the
+ *   next 16 ms tick turns that into 47 01 (47 00 on an error). The game counts a
+ *   request finished only on that 47 (its 41/43/45/4b handlers act on refusals
+ *   alone; game 0x80065f58..0x80066154), so DrumMania 10th Mix's BGM loader
+ *   (0x8010653c, "PLEASE WAIT A MOMENT.") waits for it. No audio is played
+ *   here: every request is done at once with status 0, and every play position
+ *   is 0. The mixer requests (50-62) write the unit's FPGA and always succeed;
+ *   68 is done in the handler (0x80005878) with no event. DrumMania 10th Mix
+ *   sends 58 60 62 4c 50 4a right after it registers and waits for the
+ *   answers (game 0x80062e18..).
  * Released under the GNU GPL v2. */
 #include "s573_msu.h"
 #include <string.h>
@@ -184,6 +192,17 @@ static int stream_rx(msu_t *m, msu_client_t *c, const uint8_t *p, int n)
 /* the messages the stream delivered (0x80004fb8 on ctx+0x4c, registered only).
  * A message not complete yet stays for the next segment; one the unit does not
  * answer is logged and, like the unit's dispatcher, blocks what follows. */
+/* the audio task's "done" for the request just taken, status 0, as the event
+ * task records it (0x80000fcc): +0x3c = 1, +0x40 = status; done play -> playing,
+ * done stop -> not playing. The next tick sends the 47. */
+static void audio_done(msu_client_t *c)
+{
+    c->sp.ev = 1;
+    c->sp.ev_status = 0;
+    if (c->sp.last_cmd == 1) c->sp.playing = 1;
+    else if (c->sp.last_cmd == 2) c->sp.playing = 0;
+}
+
 static void stream_dispatch(msu_t *m, msu_client_t *c)
 {
     static const uint8_t size[0x69] = {          /* bytes each session request takes */
@@ -208,6 +227,7 @@ static void stream_dispatch(msu_t *m, msu_client_t *c)
             L = q[1] > 0x40 ? 0x40 : q[1];
             memcpy(c->sp.name, q + 2, (size_t)L); c->sp.name[L] = 0;
             c->sp.st41 = 1; c->sp.last_cmd = 1; c->sp.playing = 0;   /* 0x800017d0.. */
+            audio_done(c);
             m->session_msgs++;
             break;
         }
@@ -217,10 +237,10 @@ static void stream_dispatch(msu_t *m, msu_client_t *c)
             if (left < used) return;
             m->session_msgs++;
             switch (q[0]) {
-            case 0x42: c->sp.st43 = 1; c->sp.last_cmd = 2; break;               /* 0x80005e58 */
+            case 0x42: c->sp.st43 = 1; c->sp.last_cmd = 2; audio_done(c); break; /* 0x80005e58 */
             case 0x44: c->sp.volume = q[1] > 0x7f ? 0x7f : q[1];                 /* 0x80005eb8 */
-                       c->sp.st45 = 1; c->sp.last_cmd = 3; break;
-            case 0x4a: c->sp.st4b = 1; c->sp.last_cmd = 4; break;               /* 0x80005e8c */
+                       c->sp.st45 = 1; c->sp.last_cmd = 3; audio_done(c); break;
+            case 0x4a: c->sp.st4b = 1; c->sp.last_cmd = 4; audio_done(c); break; /* 0x80005e8c */
             case 0x48: case 0x4c:                                               /* 0x80001b98 / 0x80001c68 */
                 c->sp.interval = q[1] >> 2;
                 c->sp.watch    = q[1] & 3;

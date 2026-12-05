@@ -232,8 +232,8 @@ of support/s573/s573_msu.c. 40/42/44/4a/68 go to the unit's audio task
 unit's FPGA mixer (0x8000d1b0..) and always succeed; 48/4c set a play-position
 report every (x >> 2) ticks of the unit's 16 ms service tick (task 0x80000f38
 posts it; 0x8000095c runs it), sent straight in a frame as 46 00 pos[4] / 4e
-pos[3]. A file name in 40 is kept and logged; no audio is played, so no track ends
-(no 47) and every position is 0. 00 is a one-byte filler (0x800016c0). The
+pos[3]. A file name in 40 is kept and logged; no audio is played and every position
+is 0 (the 47 that reports a request done: next section). 00 is a one-byte filler (0x800016c0). The
 answers to DrumMania 10th Mix's setup: `4d 01 51 01 59 01 61 01 63 01`, then
 `4b 01` (one 4d for the four 4c: the flag is set four times before the pass).
 Host test: session 22's three frames in, those answers out byte for byte; RED with
@@ -244,3 +244,30 @@ Not modelled yet: the D7 / baud switch. Our link hands the unit every byte the 5
 sends, at any baud and either D7; on the real cabinet the 38400 Bd card-reader
 traffic never reaches the unit. The unit drops it as a bad frame, so it costs
 nothing so far.
+
+## DrumMania 10th Mix's BGM loader, and the 47 (2026-12-05, session 24)
+
+With the session-play answers in, DrumMania 10th Mix still stopped on "PLEASE
+WAIT A MOMENT.". That string is in the game nine times; this one is the BGM
+loader mode (0x8010653c; init 0x801066a0 plays sound 7). It waits for the client
+to be ready (0x8005d854, ctx+0x5d7), asks its load worker (0x80087964, queue at
+0x802e3b68) for JA10.DAT, and waits until the worker counts it done. The worker
+sends each request (40 name / 42 / 44 / 4a) and waits for ctx+0x9cc. The game's
+41/43/45/4b handlers set it only on a refusal (status 0); a finished request is
+reported only by 47 (0x800660b0: 9cc = 1, 9cd = 1 when 47 01). Session 24: the
+worker's 4a 00 was answered 4b 01 and nothing more -- the hang.
+
+The unit (GXA25PWB.EBF): 40 and 42 go to the audio task through 0x80005f6c, 44
+and 4a through 0x8000691c; the audio task reports each one done to the event
+task (0x80006b28 posts {0, client, x, status}); the event task (0x80000f64,
+0x80000fcc) sets ctx+0x19ac+0x3c = 1 and +0x40 = status, and on status 0 marks
+the track playing after a 40 and not playing after a 42; the 16 ms tick turns
++0x3c into the 47 (0x80000a4c, 0x80001e04: 47 01 when status 0). s573_msu.c
+now reports each audio request done with status 0 at once (no audio here).
+
+Reference run (tools/mame-msu): MAME 0.264 runs drmn10m with its SIO1 driver
+bridged to msu_bridge (our unit server on MAME's clock). Without the 47 (run 6)
+it reproduces session 24 exactly -- the same frames, the same retransmissions,
+the loader parked in state 2 with the worker waiting after 4a 00. With the 47
+(run 7) the loader finishes at 172.4 s and the game goes on to attract (hit
+chart, demo play) with the link alive (pings each second, no errors).
