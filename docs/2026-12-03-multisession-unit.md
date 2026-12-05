@@ -197,3 +197,50 @@ answers go into the stream, so the unit's reply here is one frame:
 The log is quieter: a run of identical frames is one line plus a count, the cable
 line is said once (session 20 lost 27,920 log lines to the per-byte dump and the
 repeated "cable attached" while the core held reset).
+
+## DrumMania 5th Mix runs; DrumMania 10th Mix waits (2026-12-05, sessions 21-22)
+
+DrumMania 5th Mix boots to attract and plays; its test-mode Multisession Unit
+check reads hardware, ROM drive connection, ROM drive and software all OK.
+
+DrumMania 10th Mix (GCD40JAA) stops on "PLEASE WAIT A MOMENT.". What the game does
+there (its program from drmn10m.sav offset 0x60800, load 0x80010000):
+
+* Its serial port is shared ("swuart", 0x80072c44): device 1 = the unit
+  (115200 Bd, cartridge D7 = 0 through ioctl 'R' -> 0x1f6a0000 bit 7),
+  device 2 = SWUART_DEVICE_EXTIO, the e-AMUSEMENT card reader unit (38400 Bd,
+  D7 = 1). The switch takes 3 timer ticks and needs no answer.
+* The boot check's "DEVICE 7" row is that card reader (0x8008b820; the check
+  table's rows are labelled by position, 0x8013ab94): NOT FOUND is a warning.
+  The check is skipped when 0x80055ddc is non-zero.
+* "PLEASE WAIT A MOMENT." (0x800bc230 state 4, 0x800be798): sound start-up,
+  then, with e-AMUSEMENT on, the card reader again on device 2 (session 22: 388
+  bytes of its traffic reached our unit -- one frame dropped as bad -- and it gave
+  up after ~155 s), then back to device 1 and on.
+* Then the unit's client registers and sends, in the stream, the session-play
+  setup `58 00 60 00 62 00 4c 00 4c 01 4c 02 4c 03 50 00 00 01` and `4a 00`, and
+  waits for the answers (its handlers for 4b 4d 4e 51 59 61 63 69:
+  0x80062e18..0x80062ea4). DrumMania 5th Mix sends the same and does not wait.
+  Session 22: unanswered (type 58 blocked the unit's dispatcher), 10 s summaries
+  until the power went off.
+
+The unit's session-play service (GXA25PWB.EBF): request handlers at 0x80012e10,
+answers from the per-pass table at 0x80012e78, state at ctx+0x19ac (0x48 bytes),
+ctx+0x19f4 (0x10) and ctx+0x1a10. The requests and answers are listed at the top
+of support/s573/s573_msu.c. 40/42/44/4a/68 go to the unit's audio task
+(0x80005f6c / 0x8000691c, taken unless its queue is full); 50/58/60/62 write the
+unit's FPGA mixer (0x8000d1b0..) and always succeed; 48/4c set a play-position
+report every (x >> 2) ticks of the unit's 16 ms service tick (task 0x80000f38
+posts it; 0x8000095c runs it), sent straight in a frame as 46 00 pos[4] / 4e
+pos[3]. A file name in 40 is kept and logged; no audio is played, so no track ends
+(no 47) and every position is 0. 00 is a one-byte filler (0x800016c0). The
+answers to DrumMania 10th Mix's setup: `4d 01 51 01 59 01 61 01 63 01`, then
+`4b 01` (one 4d for the four 4c: the flag is set four times before the pass).
+Host test: session 22's three frames in, those answers out byte for byte; RED with
+the session cases cut from the dispatcher reproduces session 22's "type 58 in the
+stream not answered (18 bytes: 58 00 60 00 ...)".
+
+Not modelled yet: the D7 / baud switch. Our link hands the unit every byte the 573
+sends, at any baud and either D7; on the real cabinet the 38400 Bd card-reader
+traffic never reaches the unit. The unit drops it as a bad frame, so it costs
+nothing so far.

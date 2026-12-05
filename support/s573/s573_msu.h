@@ -2,7 +2,7 @@
  *
  * The unit (Konami GXA25-PWB(A)) runs GXA25PWB.EBF from its own disc. Everything
  * here is read out of that program (b05jba02, load 0x80000000) and of the game
- * (DrumMania 5th Mix, 0x80010000); docs/2026-12-03-multisession-unit.md has the
+ * (DrumMania 5th and 10th Mix, 0x80010000); docs/2026-12-03-multisession-unit.md has the
  * addresses. Pure C, no I/O: s573msu.cpp feeds it the bytes the 573 sends on SIO1
  * and sends the frames it returns.
  * Released under the GNU GPL v2. */
@@ -49,6 +49,23 @@ typedef struct {
     msu_stream_t st;
     msu_q_t  stx;                /* ctx+0x3c: what the unit has to send on the stream */
     msu_q_t  srx;                /* ctx+0x4c: what the stream delivered, for the handlers */
+    /* session play, the backing track the unit plays for this cabinet
+     * (ctx+0x19ac, cleared by 0x800016d0). A reply state is 0 (none owed),
+     * 1 (done) or 2 (refused); the reply carries 1 for done, 0 otherwise. */
+    struct {
+        int      st41, st43, st45, st4b, st49, st4d;   /* +0x00 .. +0x14 */
+        int      pos_due, end_due;                     /* +0x18, +0x1c */
+        int      chan;                                 /* +0x20: the audio channel, 0x13 */
+        int      interval, watch;                      /* +0x24 (16 ms ticks), +0x28 (client index) */
+        int      playing;                              /* +0x2c */
+        uint32_t pos;                                  /* +0x30: the play position reported */
+        int      count, via4c;                         /* +0x34, +0x38 */
+        int      ev, ev_status, last_cmd;              /* +0x3c, +0x40, +0x44 */
+        int      volume;
+        char     name[0x41];                           /* the 40 message's file name */
+    } sp;
+    int      st51, st59, st61, st63;   /* ctx+0x19f4 .. +0x1a00: the mixer (0x8000d1b0..) */
+    int      st69;                     /* ctx+0x1a10 */
 } msu_client_t;
 
 typedef struct {
@@ -62,6 +79,7 @@ typedef struct {
     uint8_t  last_in[64]; int last_in_len;   /* the last frame taken, decoded, with header and FCS */
     /* counters for the log */
     uint32_t frames_in, frames_bad, frames_out, unknown, retransmits, timeouts;
+    uint32_t session_msgs;       /* session-play requests (0x40-0x68) taken */
     uint8_t  last_unknown;
 } msu_t;
 
@@ -78,6 +96,13 @@ int  msu_rx_byte(msu_t *m, uint8_t b);
  * 0x80000bb8): every owed reply, in the unit's order, in one frame. Writes the
  * SLIP-encoded frame to out and returns its length (0: nothing to send). */
 int  msu_poll(msu_t *m, int id, uint8_t *out, int out_max);
+
+/* The unit's 16 ms tick (task 0x80000f38 posts it; 0x8000095c): drops a
+ * cabinet silent for 10 s, counts down the play-position reports. Call it
+ * every MSU_TICK_MS, then msu_poll for every client (the unit runs a pass
+ * after every event). */
+#define MSU_TICK_MS 16
+void msu_tick(msu_t *m);
 
 /* the frame layer, for the tests */
 uint16_t msu_fcs16(uint16_t fcs, const uint8_t *p, size_t n);

@@ -68,7 +68,7 @@ static int      carry_n;
 static int      fitted;                    /* this title's cabinet has a unit */
 static int      lines_seen = -1;
 static uint32_t total_bytes, logged_bytes, win_bytes, win_frames_in, win_frames_out;
-static uint64_t next_summary_ms, decide_after_ms;
+static uint64_t next_summary_ms, decide_after_ms, next_tick_ms;
 static msu_t    unit;
 
 /* a run of identical frames is one line: "(x N)" when the run ends */
@@ -139,6 +139,7 @@ void s573msu_poll(void)
                 decide();
                 msu_init(&unit);
                 msu_set_time(&unit, (uint32_t)now);
+                next_tick_ms = now + MSU_TICK_MS;
                 carry_n = 0;
             }
         }
@@ -197,10 +198,23 @@ void s573msu_poll(void)
         }
     }
 
-    /* the unit's service loop: a pass for each of its four ports; only port 0
-     * (client 1) has a cabinet, the others' frames go nowhere */
+    /* the unit's service loop: its 16 ms tick when due (GXA25PWB.EBF task
+     * 0x80000f38; a late poll runs the ticks it missed, at most 8), then a pass
+     * for each of its four ports; only port 0 (client 1) has a cabinet, the
+     * others' frames go nowhere */
     if (decided && fitted && (s & ST_ATTACHED)) {
         msu_set_time(&unit, (uint32_t)now);
+        if (now >= next_tick_ms) {
+            int k = 0;
+            if (now - next_tick_ms > 8 * MSU_TICK_MS) next_tick_ms = now - 8 * MSU_TICK_MS;
+            while (now >= next_tick_ms && k++ < 8) {
+                const char *nt;
+                msu_tick(&unit);
+                nt = msu_note();
+                if (nt[0] && strcmp(nt, last_note)) { s573_logf("s573msu: %s\n", nt); snprintf(last_note, sizeof last_note, "%s", nt); }
+                next_tick_ms += MSU_TICK_MS;
+            }
+        }
         for (id = 1; id <= MSU_CLIENTS; id++) {
             int k = msu_poll(&unit, id, id == 1 ? down : raw, id == 1 ? (int)sizeof down : (int)sizeof raw);
             const char *nt = msu_note();
@@ -224,10 +238,10 @@ void s573msu_poll(void)
     if (now >= next_summary_ms) {
         if (win_bytes || win_frames_out)
             s573_logf("s573msu: 10 s: %u bytes from the 573 (%u frames to the unit), %u frames back; "
-                      "session %u bytes, %u bad frames, %u unanswered (last type %02x), "
-                      "%u resends, %u stream timeouts%s\n",
+                      "session %u bytes, %u bad frames, %u session-play requests answered, "
+                      "%u unanswered (last type %02x), %u resends, %u stream timeouts%s\n",
                       win_bytes, win_frames_in, win_frames_out, total_bytes, unit.frames_bad,
-                      unit.unknown, unit.last_unknown, unit.retransmits, unit.timeouts,
+                      unit.session_msgs, unit.unknown, unit.last_unknown, unit.retransmits, unit.timeouts,
                       logged_bytes >= LOG_BUDGET ? "; full logging stopped at 512 KB" : "");
         win_bytes = win_frames_in = win_frames_out = 0;
         next_summary_ms = now + 10000;
