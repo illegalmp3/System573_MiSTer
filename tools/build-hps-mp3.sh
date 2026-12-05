@@ -136,6 +136,7 @@ stage_graft() {
         "$PROJ/support/s573/s573_logdir.c" "$PROJ/support/s573/s573_logdir.h" \
         "$PROJ/support/s573/s573wio.cpp" \
         "$PROJ/support/s573/s573msu.cpp" \
+        "$PROJ/support/s573/s573_msu.c" "$PROJ/support/s573/s573_msu.h" \
         "$PROJ/support/s573/s573_wio.c" "$PROJ/support/s573/s573_wio.h" \
         "$PROJ/support/s573/s573_wio_cpu.c" "$PROJ/support/s573/s573_wio_cpu.h" \
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \

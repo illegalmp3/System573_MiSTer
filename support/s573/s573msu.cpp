@@ -1,16 +1,20 @@
 /* -----------------------------------------------------------------------------
- * s573msu.cpp - SIO1's cable: the Multisession Unit side (first stage: a monitor)
+ * s573msu.cpp - the Multisession Unit at the other end of SIO1's cable
  *
  * DrumMania 4th Mix and later talk to a Multisession Unit (Konami GXA25-PWB(A))
  * over SIO1, which the 573 brings out through the security cartridge's RS-232
  * "network" port (psx-spx konamisystem573.md). The fabric carries the line at the
  * byte level (rtl/s573_sio1_link.v, psx_patches/0036) to CMD_573_SIO1 (0x66).
  *
- * This first stage plugs nothing in: the cable stays unattached, exactly as a
- * cabinet with no unit, and every byte the game sends is written to the session
- * log -- raw, and split into SLIP frames (the unit's software is built from
- * slipdrv.c / dgram.c / packet.c). What the game sends at boot settles the
- * framing and the first request before the unit's side is written.
+ * The unit's server is s573_msu.c, read out of the unit's own program. This file
+ * plugs it in: for the titles whose MAME machine has the unit (k573msu in the
+ * drmn4m / drmn9m / drmn10m machine configs) the cable is attached and every byte
+ * the game sends goes to the server; whatever the server owes goes back down.
+ * For every other title the cable stays unplugged and this is only a line
+ * monitor, as in stage 1.
+ *
+ * Everything is in the session log: each frame each way for the first 512 KB,
+ * then a summary every 10 s; every message the server does not answer, always.
  *
  * Docs: docs/2026-12-03-multisession-unit.md.  Released under the GNU GPL v2.
  * ---------------------------------------------------------------------------- */
@@ -19,12 +23,11 @@
 #include <stdint.h>
 #include <time.h>
 
-#ifdef S573_HOST_TEST
-#include "tests/host_main_stubs.h"
-#else
 #include "../../spi.h"
 #include "../../user_io.h"
-#endif
+#include "../../menu.h"      /* GetIdx_S: the CD image Main mounted */
+
+#include "s573_msu.h"
 
 extern void s573_logf(const char *fmt, ...);
 
@@ -40,6 +43,15 @@ extern void s573_logf(const char *fmt, ...);
 #define MAX_PER_POLL   512                 /* words; ~44 ms of line at 115200 Bd */
 #define LOG_BUDGET     (512u * 1024u)      /* bytes of traffic logged in full per session */
 
+/* MAME ksys573.cpp: KONAMI_573_MULTI_SESSION_UNIT in drmn4m / drmn9m / drmn10m.
+ * Only the sets that will not run without it (the MAME cheat files' "Skip
+ * Multisession Unit Error"): the Percussion Freaks sets that run today are left
+ * as they are. */
+static const char *const unit_titles[] = {
+    "drmn4m", "drmn5m", "drmn6m", "drmn7m", "drmn7ma", "drmn8m",
+    "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m", 0
+};
+
 static uint64_t mono_ms(void)
 {
     struct timespec ts;
@@ -48,59 +60,71 @@ static uint64_t mono_ms(void)
 }
 
 static int      old_rtl;                   /* the fabric never answered: no SIO1 link */
-static int      lines_seen = -1;           /* last DTR/RTS pair logged */
-static uint32_t total_bytes, total_frames, logged_bytes, ovf_count;
-static uint32_t win_bytes, win_frames;
-static uint64_t next_summary_ms;
+static int      decided;                   /* the title has been looked at */
+static char     cd_seen[1024];             /* the CD path it was decided for */
+static uint8_t  carry[MAX_PER_POLL];       /* bytes from the 573 that came up while we sent */
+static int      carry_n;
+static int      fitted;                    /* this title's cabinet has a unit */
+static int      lines_seen = -1;
+static uint32_t total_bytes, logged_bytes, win_bytes, win_frames_in, win_frames_out;
+static uint64_t next_summary_ms, decide_after_ms;
+static msu_t    unit;
 
-/* SLIP (RFC 1055): END 0xC0, ESC 0xDB, ESC_END 0xDC, ESC_ESC 0xDD */
-static uint8_t  fr[2048];
-static int      fr_len, fr_esc, fr_long;
-
-static void hex_line(const char *what, const uint8_t *p, int n, int shown_max)
+static void hex_line(const char *what, const uint8_t *p, int n)
 {
-    char line[3 * 1024 + 128];
-    int k = 0, i, show = n < shown_max ? n : shown_max;
-    k += snprintf(line + k, sizeof line - k, "s573msu: %s %d:", what, n);
-    for (i = 0; i < show && k < (int)sizeof line - 8; i++)
-        k += snprintf(line + k, sizeof line - k, " %02x", p[i]);
-    if (show < n) snprintf(line + k, sizeof line - k, " ...");
+    char line[3 * 1100 + 64];
+    int k, i;
+    if (logged_bytes >= LOG_BUDGET) return;
+    k = snprintf(line, sizeof line, "s573msu: %s %d:", what, n);
+    for (i = 0; i < n && k < (int)sizeof line - 8; i++) k += snprintf(line + k, sizeof line - k, " %02x", p[i]);
     s573_logf("%s\n", line);
+    logged_bytes += (uint32_t)n;
 }
 
-static void frame_end(void)
+static void decide(void)
 {
-    if (fr_len == 0 && !fr_long) return;   /* back-to-back ENDs: nothing between */
-    total_frames++; win_frames++;
-    if (logged_bytes < LOG_BUDGET) {
-        hex_line(fr_long ? "frame(cut)" : "frame", fr, fr_len, 1024);
-        logged_bytes += (uint32_t)fr_len;
-    }
-    fr_len = 0; fr_esc = 0; fr_long = 0;
-}
-
-static void slip_byte(uint8_t b)
-{
-    if (b == 0xC0) { frame_end(); return; }
-    if (fr_esc) {
-        fr_esc = 0;
-        if (b == 0xDC) b = 0xC0;
-        else if (b == 0xDD) b = 0xDB;
-    } else if (b == 0xDB) {
-        fr_esc = 1;
-        return;
-    }
-    if (fr_len < (int)sizeof fr) fr[fr_len++] = b; else fr_long = 1;
+    const char *cd = GetIdx_S(1), *b, *e;
+    char stem[64];
+    size_t n;
+    int i;
+    decided = 1;
+    fitted = 0;
+    if (!cd || !*cd) { s573_logf("s573msu: no CD mounted -- no unit\n"); return; }
+    b = strrchr(cd, '/'); b = b ? b + 1 : cd;
+    e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
+    if (n >= sizeof stem) n = sizeof stem - 1;
+    memcpy(stem, b, n); stem[n] = 0;
+    for (i = 0; unit_titles[i]; i++) if (!strcmp(stem, unit_titles[i])) fitted = 1;
+    s573_logf("s573msu: %s: %s\n", stem, fitted ? "Multisession Unit fitted (cable attached)" : "no unit (line monitor only)");
 }
 
 void s573msu_poll(void)
 {
     uint16_t s, w;
     uint8_t  raw[MAX_PER_POLL];
-    int      n, i, got = 0;
-    uint64_t now;
+    static uint8_t down[3 * 2048];
+    int      n, i, got = 0, nd = 0, id;
+    uint64_t now = mono_ms();
 
     if (old_rtl) return;
+
+    /* which title: once Main has mounted the CD (or after 10 s for a flash-only
+     * one), and again whenever a launcher mounts another (Main keeps running
+     * across core loads, so this state would otherwise carry over) */
+    {
+        const char *cd = GetIdx_S(1);
+        if (!cd) cd = "";
+        if (decided && strcmp(cd, cd_seen) != 0) { decided = 0; decide_after_ms = 0; }
+        if (!decided) {
+            if (!decide_after_ms) decide_after_ms = now + 10000;
+            if (*cd || now >= decide_after_ms) {
+                snprintf(cd_seen, sizeof cd_seen, "%s", cd);
+                decide();
+                msu_init(&unit);
+                carry_n = 0;
+            }
+        }
+    }
 
     s = spi_uio_cmd_cont(CMD_573_SIO1);
     if (!(s & ST_PRESENT)) {
@@ -111,40 +135,74 @@ void s573msu_poll(void)
     }
     n = s & ST_UP_CNT;
     if (n > MAX_PER_POLL) n = MAX_PER_POLL;
-    /* word1: clear the sticky flags once they have been seen; never attach here */
-    spi_w((s & (ST_UP_OVF | ST_DN_OVF)) ? 0x8002 : 0x0000);
-    for (i = 0; i < n; i++) {
+    /* word1: plug the cable in (or keep it in) for a unit title; clear seen flags */
+    {
+        uint16_t w1 = 0;
+        int want = decided && fitted;
+        if (want != !!(s & ST_ATTACHED) || (s & (ST_UP_OVF | ST_DN_OVF)))
+            w1 = (uint16_t)(0x8000 | ((s & (ST_UP_OVF | ST_DN_OVF)) ? 2 : 0) | (want ? 1 : 0));
+        spi_w(w1);
+        if (want && !(s & ST_ATTACHED)) s573_logf("s573msu: cable attached\n");
+    }
+    memcpy(raw, carry, (size_t)carry_n);      /* what came up during the last send first */
+    got = carry_n; carry_n = 0;
+    for (i = 0; i < n && got < MAX_PER_POLL; i++) {
         w = spi_w(0x0000);
         if (!(w & 0x8000)) break;
         raw[got++] = (uint8_t)w;
     }
     DisableIO();
 
-    if (s & ST_UP_OVF) {
-        ovf_count++;
-        s573_logf("s573msu: *** the fabric's SIO1 FIFO overflowed -- bytes lost ***\n");
-    }
+    if (s & ST_UP_OVF) s573_logf("s573msu: *** the fabric's SIO1 FIFO overflowed -- bytes lost ***\n");
+    if (s & ST_DN_OVF) s573_logf("s573msu: *** the fabric's down FIFO overflowed -- bytes lost ***\n");
     {
-        int l = (s >> 12) & 3;             /* {DTR, RTS} */
+        int l = (s >> 12) & 3;
         if (l != lines_seen) {
-            s573_logf("s573msu: SIO1 DTR=%d RTS=%d (unit: not attached)\n", (l >> 1) & 1, l & 1);
+            s573_logf("s573msu: SIO1 DTR=%d RTS=%d\n", (l >> 1) & 1, l & 1);
             lines_seen = l;
         }
     }
 
     if (got) {
         total_bytes += (uint32_t)got; win_bytes += (uint32_t)got;
-        if (logged_bytes < LOG_BUDGET) hex_line("tx", raw, got, 1024);
-        for (i = 0; i < got; i++) slip_byte(raw[i]);
+        hex_line("573->", raw, got);
+        for (i = 0; i < got; i++) {
+            int took = msu_rx_byte(&unit, raw[i]);
+            const char *nt = msu_note();
+            if (took) win_frames_in++;
+            if (nt[0]) s573_logf("s573msu: %s\n", nt);
+        }
     }
 
-    now = mono_ms();
+    /* the unit's service loop: a pass for each of its four ports; only port 0
+     * (client 1) has a cabinet, the others' frames go nowhere */
+    if (decided && fitted && (s & ST_ATTACHED)) {
+        for (id = 1; id <= MSU_CLIENTS; id++) {
+            int k = msu_poll(&unit, id, id == 1 ? down : raw, id == 1 ? (int)sizeof down : (int)sizeof raw);
+            if (id == 1) nd = k;
+        }
+        if (nd) {
+            win_frames_out++;
+            hex_line("unit->", down, nd);
+            spi_uio_cmd_cont(CMD_573_SIO1);
+            spi_w(0x0000);
+            /* every word of the command also pops a byte the 573 sent: keep those */
+            for (i = 0; i < nd; i++) {
+                w = spi_w((uint16_t)(0x8000 | down[i]));
+                if ((w & 0x8000) && carry_n < MAX_PER_POLL) carry[carry_n++] = (uint8_t)w;
+            }
+            DisableIO();
+        }
+    }
+
     if (now >= next_summary_ms) {
-        if (win_bytes)
-            s573_logf("s573msu: 10 s: %u bytes, %u SLIP frames (session %u bytes, %u frames%s)\n",
-                      win_bytes, win_frames, total_bytes, total_frames,
-                      logged_bytes >= LOG_BUDGET ? ", full logging stopped at 512 KB" : "");
-        win_bytes = win_frames = 0;
+        if (win_bytes || win_frames_out)
+            s573_logf("s573msu: 10 s: %u bytes from the 573 (%u frames to the unit), %u frames back; "
+                      "session %u bytes, %u bad frames, %u unanswered (last type %02x)%s\n",
+                      win_bytes, win_frames_in, win_frames_out, total_bytes, unit.frames_bad,
+                      unit.unknown, unit.last_unknown,
+                      logged_bytes >= LOG_BUDGET ? "; full logging stopped at 512 KB" : "");
+        win_bytes = win_frames_in = win_frames_out = 0;
         next_summary_ms = now + 10000;
     }
 }

@@ -120,11 +120,54 @@ savestate entity, which still fits at ~470 ALMs with SS_ENABLE off (jobs 806/807
 as 6 of 10 seeds did for the SNAC builds; seed 5 met every corner (setup +0.100,
 hold +0.078 ns, job 811) and is the one on the card (job 814, read back).
 
-## Stage 1 on the test machine (to do)
+## Stage 1 on the test machine (2026-12-04, session 19)
 
-Card (job 814): `Konami_System_573.rbf` = msu seed 5 (md5 6e84d827...), `MiSTer_System573`
-= job 803/804 firmware (md5 bd33c04f...); the previous pair kept as `*.prev-20261203a`.
-Boot DrumMania 5th Mix (drmn5m, already installed in its .sav) to the "Multisession
-unit not found" screen and run Test mode -> Network options -> Multisession unit check.
-The session log's `s573msu:` lines are the capture this stage exists for: the DTR/RTS
-levels the game sets, and every byte it sends (raw and as SLIP frames).
+DrumMania 5th Mix, booted from its flash install, left at "Multisession unit not
+found", then Test mode -> Multisession unit check. The monitor saw:
+- SIO1 opened 71.3 s into the session: DTR = 1, RTS = 1 (so CTS = 1 through the
+  cartridge's RTS-CTS loop).
+- One kind of frame, once a second, 438 of them, no other traffic:
+  `C0 | 00 01 | 02 0A 'G' 'E' 'A' '2' '5' 'J' 'A' 'A' X1 01 | FCS-lo FCS-hi | C0`
+  with X = 1, 2, .. F, 0 (a sequence nibble). The FCS is PPP's FCS-16 (RFC 1662):
+  every frame has the residue 0xf0b8.
+- Game side: 0x80091ee4 builds it -- type 02, length 0A, sprintf("%5sJAA", "GEA25")
+  (0x5da selects GEA25 / GCA26 / GCA12, the session families), (0x9a0 << 4) |
+  0x9a4, 1. 0x8009aac4 adds the header: byte 0 = 0, byte 1 = (own id << 5) |
+  destination mask; before the unit assigns an id that is 00 01 (to the unit).
+
+## Stage 2: the unit's server (s573_msu.c), from GXA25PWB.EBF
+
+The unit's main loop (0x80000ab4) takes one datagram from a cabinet port, finds the
+client (ids 1..4 = the unit's ports 0..3), and hands each message to the handler for
+its type (table 0x80012de8). A client that has not registered is heard only for 02
+and 20. A second loop (0x80000bb8) runs every reply generator (table 0x80012e78)
+for each client and sends what they produce as one frame per client (flushing early
+when the 0x40-byte buffer fills).
+
+| in | handler | reply | generator |
+|---|---|---|---|
+| 02 len id | 0x80001238: a changed id resets the client (0x80000cec) and adds it to the members (0x80000e54: mask, generation +1, every client told) | 03 <client id> | 0x80001328 |
+| 04 a b | 0x800014b0: queue (5 deep) | 05 b <client a's id, b bytes> | 0x80001568 |
+| 06 len data | 0x8000110c | 07 len data (echo) | 0x80001194 |
+| 1e | 0x80001048 | 1f | 0x80001098 |
+| 20 | 0x8000250c | 21 04 <status, 32-bit LE>, 0 = good | 0x80002518 |
+| -- | -- | 01 <generation << 4 | members>, four times per change | 0x800013d4 |
+
+The frame header the unit sends: 0, (0 << 5) | (1 << client id) (0x80003240). The
+game's sequence nibble makes every second's 02 a changed id, so every second the
+cabinet is re-registered, the generation moves on, and four 01 notices follow --
+the keep-alive. The game's 01 handler (0x80094e68) re-arms a timer per member only
+when the generation nibble changes (60 ticks for itself, 90 for others); its
+03 handler (0x80094f4c) takes the client id as its own (0x8009abb8).
+
+Not answered yet, logged with their bytes: 0x40-0x68 (session play, the backing
+tracks) and the default handler's types. One cabinet alone should not need them;
+the next log says.
+
+Firmware only: `s573msu.cpp` attaches the cable for the sets whose MAME machine has
+the unit and that MAME has to cheat past (drmn4m..drmn10m, pcnfrk4m), by the CD
+image's name; other titles keep the plain monitor. Host test `make -C
+support/s573/tests msu`: the captured frames in, the replies byte for byte (expected
+values computed separately from RFC 1055 / RFC 1662); MSU_TEST_RED (no unit) fails.
+Not modelled yet: the unit's self-check (status is reported good) and its disc --
+the real unit reads `GXA25PWB.EBF` and `VER001.DAT` from the multisession disc.

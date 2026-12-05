@@ -6,7 +6,7 @@ MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_TAIL_STRICT S573_MUT_NO_WP_GATE S573_MUT_HOLD_SKIP S573_MUT_KEEP_TAIL \
            S573_MUT_SNAC_BYTES S573_MUT_SNAC_NARROW
 
-all: test test_logdir ctl
+all: test test_logdir ctl msu
 	./test
 	./test_logdir
 
@@ -112,3 +112,15 @@ clean:
 	rm -f test test_logdir test_ctl test_ctlsvc ctl_c.o test_S573_MUT_* test_S573_CTL_MUT_* test_S573_CTLSVC_MUT_* sim_loader test_wio_board test_wio_service test_wio_service_red wio_c.o wio_cpu_c.o wio_card_c.o
 
 .PHONY: all mutate loader clean wio wio-red
+
+# The Multisession Unit's server (s573_msu.c), against the frames DrumMania 5th Mix
+# sent on the test machine. msu-red: the same test with stage 1's behaviour (no
+# unit answering) must fail.
+test_msu: test_s573_msu.c ../s573_msu.c ../s573_msu.h
+	$(CC) $(CFLAGS) test_s573_msu.c ../s573_msu.c -o $@
+
+msu: test_msu
+	./test_msu
+	@$(CC) $(CFLAGS) -DMSU_TEST_RED test_s573_msu.c ../s573_msu.c -o test_msu_red; \
+	if ./test_msu_red >/dev/null 2>&1; then echo "MSU_TEST_RED: *** STILL PASSES ***"; rm -f test_msu_red; exit 1; \
+	else echo "MSU_TEST_RED: RED (good)"; rm -f test_msu_red; fi
