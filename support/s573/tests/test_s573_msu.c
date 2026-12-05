@@ -58,7 +58,9 @@ int main(void)
     static const uint8_t reg2[] = { 0xc0, 0x00,0x01, 0x02,0x0a, 'G','E','A','2','5','J','A','A', 0x21,0x01, 0xa7,0x9e, 0xc0 };
     /* frames built the game's way */
     static const uint8_t chk[]  = { 0xc0, 0x00,0x01, 0x20, 0x16,0xfe, 0xc0 };
-    static const uint8_t q04[]  = { 0xc0, 0x00,0x21, 0x04,0x01,0x0a, 0x7c,0x89, 0xc0 };
+    static const uint8_t seg[]  = { 0xc0, 0x00,0x21, 0xff,0x00,0x00,0x0c, 0x04,0x01,0x0a, 0x04,0x02,0x0a, 0x04,0x03,0x0a, 0x04,0x04,0x0a, 0x9d,0x6c, 0xc0 };
+    static const uint8_t ack[]  = { 0xc0, 0x00,0x21, 0xff,0x0c,0x30,0x00, 0x89,0x4a, 0xc0 };
+    static const uint8_t empty[]= { 0xc0, 0x00,0x21, 0xcc,0x3f, 0xc0 };
     static const uint8_t ping[] = { 0xc0, 0x00,0x21, 0x1e, 0xd8,0x05, 0xc0 };
     static const uint8_t unk[]  = { 0xc0, 0x00,0x21, 0x40,0x01,0x02, 0x23,0x60, 0xc0 };
     static const uint8_t bad[]  = { 0xc0, 0x00,0x01, 0x02,0x0a, 'G','E','A','2','5','J','A','A', 0x11,0x01, 0x05,0x29, 0xc0 };
@@ -67,12 +69,13 @@ int main(void)
     static const uint8_t r_nt1[]   = { 0xc0,0x00,0x02,0x01,0x11,0xb6,0x51,0xc0 };
     static const uint8_t r_reg2[]  = { 0xc0,0x00,0x02,0x03,0x01,0x01,0x21,0x45,0xb7,0xc0 };
     static const uint8_t r_chk[]   = { 0xc0,0x00,0x02,0x21,0x04,0x00,0x00,0x00,0x00,0x93,0x18,0xc0 };
-    static const uint8_t r_q04[]   = { 0xc0,0x00,0x02,0x05,0x0a,'G','E','A','2','5','J','A','A',0x21,0x01,0xc8,0x12,0xc0 };
+    static const uint8_t r_q[] = { 0xc0, 0x00, 0x02, 0xff, 0x00, 0x0c, 0x30, 0x05, 0x0a, 0x47, 0x45, 0x41, 0x32, 0x35, 0x4a, 0x41, 0x41, 0x21, 0x01, 0x05, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xa6, 0x2a, 0xc0 };
     static const uint8_t r_ping[]  = { 0xc0,0x00,0x02,0x1f,0x0a,0x1d,0xc0 };
     uint8_t out[2048];
     int n, i, nt;
 
     msu_init(&m);
+    msu_set_time(&m, 0);
     printf("-- the FCS: the captured frame checks out (RFC 1662 residue 0xf0b8)\n");
     CHECK(msu_fcs16(0xffff, reg1 + 1, sizeof reg1 - 2) == 0xf0b8, "residue 0xf0b8 over the game's frame");
 
@@ -103,10 +106,38 @@ int main(void)
     CHECK(same(out, n, r_reg2, sizeof r_reg2), "-> 03 01 + 01 21 (gen 2)");
     for (i = 0; i < 3; i++) pass(out);
 
-    printf("-- registered: whose id is cabinet 1?\n");
-    CHECK(feed(q04, sizeof q04) == 1, "04 01 0a is taken");
+    printf("-- registered: the game asks for cabinets 1-4 on the stream (frame from session 20)\n");
+    CHECK(feed(seg, sizeof seg) == 1, "ff 00 00 0c 04 01 0a 04 02 0a 04 03 0a 04 04 0a is taken");
+    msu_set_time(&m, 1000);
     n = pass(out); hex("sent", out, n);
-    CHECK(same(out, n, r_q04, sizeof r_q04), "-> 05 0a GEA25JAA 21 01 (the stored registration)");
+    CHECK(same(out, n, r_q, sizeof r_q), "-> ff 00 0c 30 + 05 0a <cabinet 1's id> + three 05 0a <nobody>");
+    n = pass(out);
+    CHECK(n == 0, "nothing more until the segment is acknowledged or times out");
+    printf("-- no acknowledgement within the unit's 50 ms (RTO 400 / 8): the segment goes again\n");
+    msu_set_time(&m, 1050);
+    n = pass(out);
+    CHECK(n == 0, "at 50 ms: not yet");
+    msu_set_time(&m, 1051);
+    n = pass(out); hex("sent", out, n);
+    CHECK(same(out, n, r_q, sizeof r_q), "at 51 ms: the same segment again (go back to the oldest)");
+    CHECK(m.retransmits == 1, "one retransmission counted");
+    printf("-- the game acknowledges all 0x30 bytes\n");
+    msu_set_time(&m, 1060);
+    CHECK(feed(ack, sizeof ack) == 1, "ff 0c 30 00 is taken");
+    n = pass(out);
+    CHECK(n == 0, "an acknowledgement alone is not answered");
+    msu_set_time(&m, 2000);
+    n = pass(out);
+    CHECK(n == 0, "and nothing is resent later");
+    CHECK(m.c[0].st.rto == 400, "RTT 9 ms: the RTO stays at its 400 floor (%d)", (int)m.c[0].st.rto);
+    printf("-- the same segment again (the game resending): already delivered, not answered twice\n");
+    CHECK(feed(seg, sizeof seg) == 1, "duplicate taken");
+    n = pass(out);
+    CHECK(n == 0, "no second set of answers");
+    printf("-- the game's empty frames (55 a second in session 20)\n");
+    CHECK(feed(empty, sizeof empty) == 1, "00 21 + FCS taken");
+    n = pass(out);
+    CHECK(n == 0, "not answered");
 
     printf("-- ping\n");
     CHECK(feed(ping, sizeof ping) == 1, "1e is taken");
@@ -118,10 +149,10 @@ int main(void)
     n = pass(out);
     CHECK(n == 0, "no answer to it");
 
-    printf("-- a type this unit does not answer yet\n");
+    printf("-- a type this unit does not answer yet, straight in a frame\n");
     CHECK(feed(unk, sizeof unk) == 1, "frame taken");
     printf("      note: %s\n", msu_note());
-    CHECK(strstr(msu_note(), "type 40 not answered") != NULL, "logged as not answered");
+    CHECK(strstr(msu_note(), "type 40 in a frame not answered") != NULL, "logged as not answered");
     n = pass(out);
     CHECK(n == 0, "no answer");
 

@@ -19,8 +19,14 @@
  *   06 len data     echo (0x8000110c) -> 07 len data
  *   1e              ping (0x80001048) -> 1f
  *   20              unit check (0x8000250c) -> 21 04 <status, 32-bit LE>
- *   and, unasked, 01 <gen<<4 | members>, four times after every membership
+ *   ff seq ack len data[len]  a segment of the reliable stream (0x800027a0 /
+ *                   0x80002a04): once registered, the cabinet's requests (04, the
+ *                   session play) and the unit's answers to them (05) travel in it
+ *   and, unasked, 01 <gen<<4 | changed>, four times after every membership
  *   change (0x800013d4).
+ * Which way each answer goes (ctx sockets): 03, 07, 1f, 21 and 01 straight in the
+ * frame (+0x1c), 05 into the stream (+0x3c); 02, 06, 1e, 20 and ff are read
+ * straight from the frame (+0x2c), 04 from what the stream delivered (+0x4c).
  * The other types the unit knows (0x40-0x68: session play, the backing tracks)
  * are logged, not answered: one cabinet alone does not use them (to be confirmed
  * by the log).
@@ -42,13 +48,40 @@ uint16_t msu_fcs16(uint16_t f, const uint8_t *p, size_t n)
     return f;
 }
 
+/* the unit's byte queues */
+static int  q_avail(const msu_q_t *q) { return q->end - q->rd; }
+static int  q_write(msu_q_t *q, const uint8_t *p, int n)
+{
+    if (q->rd) { memmove(q->b, q->b + q->rd, (size_t)(q->end - q->rd)); q->end -= q->rd; q->rd = 0; }
+    if (n > (int)sizeof q->b - q->end) n = (int)sizeof q->b - q->end;
+    memcpy(q->b + q->end, p, (size_t)n);
+    q->end += n;
+    return n;
+}
+static void q_skip(msu_q_t *q, int n) { if (n > q_avail(q)) n = q_avail(q); q->rd += n; }
+
+static int32_t clamp_rto(int32_t v) { return v > 8000 ? 8000 : v < 400 ? 400 : v; }
+
+/* 0x800026d8 with the arguments 0x80000cec gives it: sequence numbers from 0,
+ * windows 0x40, srtt 0, rttvar 8 */
+static void stream_init(msu_stream_t *t)
+{
+    memset(t, 0, sizeof *t);
+    t->peer_win = 0x40;
+    t->rttvar = 8;
+    t->rto = clamp_rto(t->srtt + 4 * t->rttvar);
+}
+
 /* 0x80000cec: a client starts over (sockets flushed, every reply state cleared,
- * its id entry zeroed); its membership notice restarts from the current state */
+ * its id entry zeroed, its stream restarted); its membership notice restarts
+ * from the current state */
 static void client_reset(msu_t *m, msu_client_t *c)
 {
     memset(c, 0, sizeof *c);
+    c->last_heard = m->now;
     c->nt_pending = m->members;          /* 0x80001390 */
     c->nt_gen     = m->gen - 1;
+    stream_init(&c->st);
 }
 
 /* 0x80000e54: client id joins -- a new generation, every client told */
@@ -71,27 +104,105 @@ void msu_init(msu_t *m)
     m->status = 0;   /* 0x800005cc sets 1 or 2 only when a self-check fails */
 }
 
+static void note_unknown(msu_t *m, const char *where, const uint8_t *q, int left)
+{
+    int i, o;
+    m->unknown++;
+    m->last_unknown = q[0];
+    o = snprintf(note, sizeof note, "msu: type %02x %s not answered (%d bytes:", q[0], where, left);
+    for (i = 0; i < left && i < 48 && o < (int)sizeof note - 4; i++) o += snprintf(note + o, sizeof note - o, " %02x", q[i]);
+    snprintf(note + o, sizeof note - o, ")");
+}
+
+/* 0x800027a0: a stream segment; returns the bytes it takes from the frame, 0 if
+ * it is incomplete */
+static int stream_rx(msu_t *m, msu_client_t *c, const uint8_t *p, int n)
+{
+    msu_stream_t *t = &c->st;
+    int seq, ack, len, tot, d;
+    if (n < 4) return 0;
+    seq = p[1]; ack = p[2]; len = p[3];
+    tot = 4 + len;
+    if (len > 0x40) return tot > n ? n : tot;
+    if ((int8_t)(uint8_t)(ack - t->snd_nxt) > 0) return tot > n ? n : tot;   /* acks what was never sent */
+    d = (int8_t)(uint8_t)(ack - t->snd_una);
+    if (d > 0) {                                     /* new data acknowledged */
+        int sampled = 0;
+        uint32_t ts = 0;
+        q_skip(&c->stx, d);
+        t->snd_una = (uint8_t)ack;
+        while (t->n > 0 && (int8_t)(uint8_t)(ack - t->ring[t->head].end) >= 0) {
+            sampled = 1;
+            ts = t->ring[t->head].t;
+            t->n--;
+            t->head = (t->head + 1) & 7;
+        }
+        if (sampled) {
+            int32_t delta = (int32_t)(m->now - ts) - t->srtt;
+            t->srtt += delta >> 3;
+            if (delta < 0) delta = -delta;
+            t->rttvar += (delta - t->rttvar) >> 2;
+            t->rto = clamp_rto(t->srtt + t->rttvar * 4);
+            t->retries = 0;
+        }
+    }
+    if (len == 0) return tot;
+    if (n < tot) return 0;
+    if ((int8_t)(uint8_t)(seq - t->rcv_nxt) > 0) return tot;               /* a gap: wait for the resend */
+    if ((int8_t)(uint8_t)(seq + len - t->rcv_nxt) <= 0) return tot;        /* all seen before */
+    {
+        int off = (uint8_t)(t->rcv_nxt - seq), take = len - off;
+        int room = (int)sizeof c->srx.b - q_avail(&c->srx);
+        if (take > room) take = room;
+        q_write(&c->srx, p + 4 + off, take);
+        t->ack_due = 1;
+        t->rcv_nxt = (uint8_t)(t->rcv_nxt + take);
+    }
+    return tot;
+}
+
+/* the messages the stream delivered (0x80004fb8 on ctx+0x4c, registered only).
+ * A message not complete yet stays for the next segment; one the unit does not
+ * answer is logged and, like the unit's dispatcher, blocks what follows. */
+static void stream_dispatch(msu_t *m, msu_client_t *c)
+{
+    while (q_avail(&c->srx) > 0) {
+        const uint8_t *q = c->srx.b + c->srx.rd;
+        int left = q_avail(&c->srx);
+        if (q[0] == 0x04) {                          /* 0x800014b0: whose id? */
+            if (left < 3) return;
+            if (c->q04_n >= 5) c->q04_ovf++;
+            else { c->q04[c->q04_n].a = q[1]; c->q04[c->q04_n].b = q[2]; c->q04_n++; }
+            q_skip(&c->srx, 3);
+            continue;
+        }
+        note_unknown(m, "in the stream", q, left);
+        return;
+    }
+}
+
 /* the messages of one frame from client id (0x80000ab4 + the handler table at
- * 0x80012de8); returns 0 when it stopped at a type it does not answer */
-static int handle(msu_t *m, int id, const uint8_t *p, int n)
+ * 0x80012de8); a message the unit does not answer ends the frame */
+static void handle(msu_t *m, int id, const uint8_t *p, int n)
 {
     msu_client_t *c = &m->c[id - 1];
     int k = 0, used;
-    char *w = note; size_t room = sizeof note;
-    w[0] = 0;
+    note[0] = 0;
 
+    if (n <= 0) { if (c->registered) c->last_heard = m->now; return; }   /* an empty frame */
     /* an unregistered client is heard only for 02 and 20 (0x80000b2c) */
-    if (!c->registered && n > 0 && p[0] != 0x02 && p[0] != 0x20) {
-        snprintf(w, room, "msu: type %02x from unregistered client %d ignored", p[0], id);
-        return 1;
+    if (!c->registered && p[0] != 0x02 && p[0] != 0x20) {
+        snprintf(note, sizeof note, "msu: type %02x from unregistered client %d ignored", p[0], id);
+        return;
     }
+    if (c->registered && p[0] != 0x02) c->last_heard = m->now;
     while (k < n) {
         const uint8_t *q = p + k;
         int left = n - k;
         switch (q[0]) {
-        case 0x02: {                                 /* register */
+        case 0x02: {                                 /* register (0x80001238) */
             int L;
-            if (left < 2 || 2 + q[1] > left) return 1;
+            if (left < 2 || 2 + q[1] > left) return;
             L = q[1];
             used = 2 + L;
             if (!(c->registered && memcmp(c->id, q + 2, (size_t)L) == 0)) {
@@ -101,20 +212,13 @@ static int handle(msu_t *m, int id, const uint8_t *p, int n)
                 memcpy(c->id, q + 2, (size_t)L);
                 c->registered = 1;
             }
+            c->last_heard = m->now;
             c->reply03 = 1;
             break;
         }
-        case 0x04:                                   /* whose id? */
-            if (left < 3) return 1;
-            used = 3;
-            if (c->q04_n >= 5) { c->q04_ovf++; break; }
-            c->q04[c->q04_n].a = q[1];
-            c->q04[c->q04_n].b = q[2];
-            c->q04_n++;
-            break;
-        case 0x06: {                                 /* echo */
+        case 0x06: {                                 /* echo (0x8000110c) */
             int L;
-            if (left < 2 || 2 + q[1] > left) return 1;
+            if (left < 2 || 2 + q[1] > left) return;
             used = 2 + q[1];
             L = q[1] > 0x3e ? 0x3e : q[1];
             memcpy(c->echo, q + 2, (size_t)L);
@@ -122,21 +226,19 @@ static int handle(msu_t *m, int id, const uint8_t *p, int n)
             c->reply07 = 1;
             break;
         }
-        case 0x1e: used = 1; c->reply1f = 1; break;  /* ping */
-        case 0x20: used = 1; c->reply21 = 1; break;  /* unit check */
+        case 0x1e: used = 1; c->reply1f = 1; break;  /* ping (0x80001048) */
+        case 0x20: used = 1; c->reply21 = 1; break;  /* unit check (0x8000250c) */
+        case 0xff:                                   /* stream segment (0x80002658) */
+            used = stream_rx(m, c, q, left);
+            if (used <= 0) return;
+            break;
         default:
-            m->unknown++;
-            m->last_unknown = q[0];
-            {
-                int i, o = snprintf(w, room, "msu: type %02x not answered (%d bytes:", q[0], left);
-                for (i = 0; i < left && i < 48 && o < (int)room - 4; i++) o += snprintf(w + o, room - o, " %02x", q[i]);
-                snprintf(w + o, room - o, ")");
-            }
-            return 0;
+            note_unknown(m, "in a frame", q, left);
+            return;
         }
         k += used;
     }
-    return 1;
+    if (c->registered) stream_dispatch(m, c);
 }
 
 int msu_rx_byte(msu_t *m, uint8_t b)
@@ -175,6 +277,7 @@ int msu_rx_byte(msu_t *m, uint8_t b)
         return 0;
     }
     m->frames_in++;
+    memcpy(m->last_in, f, (size_t)n); m->last_in_len = n;
     handle(m, 1, f + 2, n - 4);
     return 1;
 }
@@ -215,6 +318,45 @@ static void put(pass_t *s, const uint8_t *p, int n)
     s->n += n;
 }
 
+/* 0x80002a04: the stream's sender, last in the pass; -9 = the cabinet is gone */
+static int stream_tx(msu_t *m, msu_client_t *c, pass_t *s)
+{
+    msu_stream_t *t = &c->st;
+    int room, unsent, win, n;
+    uint8_t h[4];
+
+    if (t->n > 0 && (int32_t)(m->now - (t->ring[t->head].t + (uint32_t)(t->rto >> 3))) > 0) {
+        if (++t->retries >= 10) { m->timeouts++; return -9; }
+        t->rto = t->rto * 2 > 8000 ? 8000 : t->rto * 2;
+        t->head = t->tail = t->n = 0;
+        t->snd_nxt = t->snd_una;                     /* go back and resend */
+        m->retransmits++;
+    }
+    room = (int)sizeof s->b - s->n;
+    if (room < 4) { flush(s); room = (int)sizeof s->b; }
+    room -= 4;
+    unsent = q_avail(&c->stx) - (uint8_t)(t->snd_nxt - t->snd_una);
+    n = unsent < room ? unsent : room;
+    win = (uint8_t)(t->snd_una + t->peer_win - t->snd_nxt);
+    if (win < n) n = win;
+    if (n <= 0) n = 0;
+    else if (t->n < 8) {
+        t->ring[t->tail].t = m->now;
+        t->ring[t->tail].end = (uint8_t)(t->snd_nxt + n);
+        t->tail = (t->tail + 1) & 7;
+        t->n++;
+    } else n = 0;
+    if (n == 0 && !t->ack_due) return 0;
+    t->ack_due = 0;
+    h[0] = 0xff; h[1] = t->snd_nxt; h[2] = t->rcv_nxt; h[3] = (uint8_t)n;
+    put(s, h, 4);
+    if (n) {
+        put(s, c->stx.b + c->stx.rd + (uint8_t)(t->snd_nxt - t->snd_una), n);
+        t->snd_nxt = (uint8_t)(t->snd_nxt + n);
+    }
+    return 0;
+}
+
 int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
 {
     msu_client_t *c = &m->c[id - 1];
@@ -224,6 +366,14 @@ int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
 
     memset(&s, 0, sizeof s);
     s.out = out; s.out_max = out_max; s.id = id; s.m = m;
+    note[0] = 0;
+
+    /* 0x80000994: a registered cabinet silent for over 10 s is dropped */
+    if (c->registered && m->now - c->last_heard >= 10001) {
+        snprintf(note, sizeof note, "msu: client %d silent for 10 s -- dropped", id);
+        client_reset(m, c);
+        member_add(m, id);
+    }
 
     if (c->reply21) {                                /* 0x80002518 */
         uint32_t st = c->registered ? 0 : m->status; /* ctx+0x1a08: cleared by a client reset */
@@ -235,7 +385,7 @@ int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
         r[0] = 0x03; r[1] = (uint8_t)id;
         put(&s, r, 2); c->reply03 = 0;
     }
-    if (c->q04_n || c->q04_ovf) {                    /* 0x80001568 */
+    if (c->q04_n || c->q04_ovf) {                    /* 0x80001568: into the stream */
         for (;;) {
             while (c->q04_n > 0) {
                 int a = c->q04[0].a, L = 0;
@@ -246,7 +396,8 @@ int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
                     if (a >= 1) memcpy(r + 2, m->c[a - 1].id, (size_t)L);
                     else memset(r + 2, 0, (size_t)L);   /* id 0: the unit, never registered */
                 }
-                put(&s, r, 2 + L);
+                if ((int)sizeof c->stx.b - q_avail(&c->stx) < 2 + L) goto q04_full;
+                q_write(&c->stx, r, 2 + L);
                 for (i = 1; i < c->q04_n; i++) c->q04[i - 1] = c->q04[i];
                 c->q04_n--;
             }
@@ -255,6 +406,7 @@ int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
             break;
         }
     }
+q04_full:
     if (c->reply1f) {                                /* 0x80001098 */
         r[0] = 0x1f; put(&s, r, 1); c->reply1f = 0;
     }
@@ -280,6 +432,12 @@ int msu_poll(msu_t *m, int id, uint8_t *out, int out_max)
                 if (clear >= 4) m->members = 0;
             }
         }
+    }
+    if (c->registered && stream_tx(m, c, &s) == -9) {   /* 0x80002674; -9: 0x80000c2c */
+        snprintf(note, sizeof note, "msu: client %d's stream timed out 10 times -- dropped", id);
+        flush(&s);
+        client_reset(m, c);
+        member_add(m, id);
     }
     flush(&s);
     return s.out_n;

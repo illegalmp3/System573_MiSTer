@@ -17,9 +17,27 @@ extern "C" {
 #define MSU_CLIENTS   4          /* the unit's four cabinet ports, ids 1..4 */
 #define MSU_FRAME_MAX 1100       /* a SLIP-encoded frame, worst case */
 
+/* a byte queue as the unit's sockets are (0x80004810: buffer, size, end, read) */
+typedef struct { uint8_t b[0x800]; int end, rd; } msu_q_t;
+
+/* the reliable byte stream between the unit and a cabinet (ctx+0x1928;
+ * init 0x800026d8, receive 0x800027a0, send 0x80002a04). TCP-like: 8-bit
+ * sequence numbers, a 0x40-byte window, up to 8 segments in flight, RTO from a
+ * smoothed RTT, go-back-N on a timeout, the client dropped after 10 timeouts. */
+typedef struct {
+    uint8_t  snd_una, snd_nxt, peer_win, rcv_nxt;   /* +0x10, +0x11, +0x12, +0x14 */
+    int      ack_due;                               /* +0x18 */
+    int32_t  srtt, rttvar, rto;                     /* +0x20, +0x24, +0x28 */
+    int      retries;                               /* +0x2c */
+    struct { uint32_t t; uint8_t end; } ring[8];    /* +0x3c */
+    int      head, tail, n;                         /* +0x34, +0x30, +0x38 */
+    int      dead;                                  /* the -9 callback fired */
+} msu_stream_t;
+
 typedef struct {
     /* per client (index id-1) -- GXA25PWB.EBF context, stride 0x1a1c */
     int      registered;         /* ctx+0x14 */
+    uint32_t last_heard;         /* ctx+0x18 */
     uint8_t  id[32];             /* table gp+0x6870 + id*32: the 02 message's payload */
     int      reply03;            /* ctx+0x189c: a 03 is owed */
     int      reply21;            /* ctx+0x1a04: a 21 is owed */
@@ -28,21 +46,29 @@ typedef struct {
     uint8_t  echo[0x3e]; int echo_len;
     struct { int a, b; } q04[5]; int q04_n; int q04_ovf;   /* ctx+0x18a0.. */
     uint32_t nt_pending, nt_gen; int nt_sent;              /* ctx+0x191c, +0x1920, +0x1924 */
+    msu_stream_t st;
+    msu_q_t  stx;                /* ctx+0x3c: what the unit has to send on the stream */
+    msu_q_t  srx;                /* ctx+0x4c: what the stream delivered, for the handlers */
 } msu_client_t;
 
 typedef struct {
     msu_client_t c[MSU_CLIENTS];
+    uint32_t now;                /* gp-0x7ec0: the unit's 1 ms tick (timer 0, CPRA 0x4073) */
     uint32_t gen;                /* gp+0x6f14 */
     uint32_t members;            /* gp+0x6f18 */
     uint32_t status;             /* gp-0x7fc0: the unit's self-check result, 0 = good */
     /* receive side: SLIP decoder */
     uint8_t  rx[2048]; int rx_len, rx_esc, rx_long;
+    uint8_t  last_in[64]; int last_in_len;   /* the last frame taken, decoded, with header and FCS */
     /* counters for the log */
-    uint32_t frames_in, frames_bad, frames_out, unknown;
+    uint32_t frames_in, frames_bad, frames_out, unknown, retransmits, timeouts;
     uint8_t  last_unknown;
 } msu_t;
 
 void msu_init(msu_t *m);
+
+/* the unit's clock, in ms; set it before msu_rx_byte / msu_poll */
+static inline void msu_set_time(msu_t *m, uint32_t ms) { m->now = ms; }
 
 /* One byte from the 573. Returns 1 when it completed a frame that the unit took
  * (good FCS, addressed to the unit); the messages in it have been handled. */

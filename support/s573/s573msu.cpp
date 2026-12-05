@@ -13,8 +13,9 @@
  * For every other title the cable stays unplugged and this is only a line
  * monitor, as in stage 1.
  *
- * Everything is in the session log: each frame each way for the first 512 KB,
- * then a summary every 10 s; every message the server does not answer, always.
+ * The session log gets every frame each way, decoded, for the first 512 KB --
+ * a run of identical frames as one line and a count -- then a summary every
+ * 10 s; and every message the server does not answer (each new one once).
  *
  * Docs: docs/2026-12-03-multisession-unit.md.  Released under the GNU GPL v2.
  * ---------------------------------------------------------------------------- */
@@ -70,6 +71,22 @@ static uint32_t total_bytes, logged_bytes, win_bytes, win_frames_in, win_frames_
 static uint64_t next_summary_ms, decide_after_ms;
 static msu_t    unit;
 
+/* a run of identical frames is one line: "(x N)" when the run ends */
+typedef struct { uint8_t f[MSU_FRAME_MAX]; int n; uint32_t rep; } run_t;
+static run_t run_in, run_out;
+static char last_note[512];
+
+static void hex_line(const char *what, const uint8_t *p, int n);
+
+static void frame_line(run_t *r, const char *what, const uint8_t *p, int n)
+{
+    if (n == r->n && !memcmp(p, r->f, (size_t)n)) { r->rep++; return; }
+    if (r->rep) { s573_logf("s573msu: %s (the frame before x %u more)\n", what, r->rep); r->rep = 0; }
+    if (n > (int)sizeof r->f) n = (int)sizeof r->f;
+    memcpy(r->f, p, (size_t)n); r->n = n;
+    hex_line(what, p, n);
+}
+
 static void hex_line(const char *what, const uint8_t *p, int n)
 {
     char line[3 * 1100 + 64];
@@ -121,6 +138,7 @@ void s573msu_poll(void)
                 snprintf(cd_seen, sizeof cd_seen, "%s", cd);
                 decide();
                 msu_init(&unit);
+                msu_set_time(&unit, (uint32_t)now);
                 carry_n = 0;
             }
         }
@@ -142,7 +160,12 @@ void s573msu_poll(void)
         if (want != !!(s & ST_ATTACHED) || (s & (ST_UP_OVF | ST_DN_OVF)))
             w1 = (uint16_t)(0x8000 | ((s & (ST_UP_OVF | ST_DN_OVF)) ? 2 : 0) | (want ? 1 : 0));
         spi_w(w1);
-        if (want && !(s & ST_ATTACHED)) s573_logf("s573msu: cable attached\n");
+        {
+            static int said = -1;              /* the core holds reset for a while: say it once */
+            int is = !!(s & ST_ATTACHED);
+            if (want && is != said) s573_logf("s573msu: cable %s\n", is ? "attached" : "being attached");
+            said = is;
+        }
     }
     memcpy(raw, carry, (size_t)carry_n);      /* what came up during the last send first */
     got = carry_n; carry_n = 0;
@@ -165,25 +188,28 @@ void s573msu_poll(void)
 
     if (got) {
         total_bytes += (uint32_t)got; win_bytes += (uint32_t)got;
-        hex_line("573->", raw, got);
+        msu_set_time(&unit, (uint32_t)now);
         for (i = 0; i < got; i++) {
             int took = msu_rx_byte(&unit, raw[i]);
             const char *nt = msu_note();
-            if (took) win_frames_in++;
-            if (nt[0]) s573_logf("s573msu: %s\n", nt);
+            if (took) { win_frames_in++; frame_line(&run_in, "573->", unit.last_in, unit.last_in_len); }
+            if (nt[0] && strcmp(nt, last_note)) { s573_logf("s573msu: %s\n", nt); snprintf(last_note, sizeof last_note, "%s", nt); }
         }
     }
 
     /* the unit's service loop: a pass for each of its four ports; only port 0
      * (client 1) has a cabinet, the others' frames go nowhere */
     if (decided && fitted && (s & ST_ATTACHED)) {
+        msu_set_time(&unit, (uint32_t)now);
         for (id = 1; id <= MSU_CLIENTS; id++) {
             int k = msu_poll(&unit, id, id == 1 ? down : raw, id == 1 ? (int)sizeof down : (int)sizeof raw);
+            const char *nt = msu_note();
             if (id == 1) nd = k;
+            if (nt[0] && strcmp(nt, last_note)) { s573_logf("s573msu: %s\n", nt); snprintf(last_note, sizeof last_note, "%s", nt); }
         }
         if (nd) {
             win_frames_out++;
-            hex_line("unit->", down, nd);
+            frame_line(&run_out, "unit->", down, nd);
             spi_uio_cmd_cont(CMD_573_SIO1);
             spi_w(0x0000);
             /* every word of the command also pops a byte the 573 sent: keep those */
@@ -198,9 +224,10 @@ void s573msu_poll(void)
     if (now >= next_summary_ms) {
         if (win_bytes || win_frames_out)
             s573_logf("s573msu: 10 s: %u bytes from the 573 (%u frames to the unit), %u frames back; "
-                      "session %u bytes, %u bad frames, %u unanswered (last type %02x)%s\n",
+                      "session %u bytes, %u bad frames, %u unanswered (last type %02x), "
+                      "%u resends, %u stream timeouts%s\n",
                       win_bytes, win_frames_in, win_frames_out, total_bytes, unit.frames_bad,
-                      unit.unknown, unit.last_unknown,
+                      unit.unknown, unit.last_unknown, unit.retransmits, unit.timeouts,
                       logged_bytes >= LOG_BUDGET ? "; full logging stopped at 512 KB" : "");
         win_bytes = win_frames_in = win_frames_out = 0;
         next_summary_ms = now + 10000;

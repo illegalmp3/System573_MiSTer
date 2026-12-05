@@ -171,3 +171,29 @@ support/s573/tests msu`: the captured frames in, the replies byte for byte (expe
 values computed separately from RFC 1055 / RFC 1662); MSU_TEST_RED (no unit) fails.
 Not modelled yet: the unit's self-check (status is reported good) and its disc --
 the real unit reads `GXA25PWB.EBF` and `VER001.DAT` from the multisession disc.
+
+## Stage 2 on the test machine (2026-12-05, session 20) and the stream
+
+Still "Multisession unit cannot be recognised. Check the unit's power and the
+communication cable." The log: the unit's 03 + 01 answers went out and the game took
+them -- its next frame came with sender 1 (header 00 21): it had its id. That frame
+was `ff 00 00 0c 04 01 0a 04 02 0a 04 03 0a 04 04 0a`, sent 323 times, unanswered:
+a segment of the unit's reliable stream (seq 0, ack 0, 12 bytes) carrying four 04
+requests (the id of cabinets 1-4). Stage 2 had no stream. Also seen: 13,783 empty
+frames (header + FCS, 00 21 cc 3f), ~55 a second -- the game's datagram flush with
+nothing in it; the unit takes them as a sign of life.
+
+The stream (GXA25PWB.EBF, ctx+0x1928): segment = ff, seq, ack, len, data. 8-bit
+sequence numbers, a 0x40-byte window, 8 segments in flight (ring at +0x3c), RTT
+smoothing (srtt += d>>3, rttvar += (|d|-rttvar)>>2), RTO = srtt + 4 rttvar clamped
+to 400..8000 and used >>3 -- 50 ms to 1 s at the unit's 1 ms tick (timer 0 compare
+0x4073 = 16,500 counts, set by the bootloader at 0xbfc00354 and again by the EBF at
+0x80010fc4); on a timeout RTO doubles and the sender goes back to the oldest
+unacknowledged byte; ten timeouts in a row drop the cabinet (-9 -> 0x80000c2c). A
+cabinet silent for over 10,000 ticks (10 s) is dropped too (0x80000994). The 05
+answers go into the stream, so the unit's reply here is one frame:
+`00 02 | ff 00 0c 30 | 05 0a <cabinet 1's registration> | 05 0a <10 x 00> x 3`.
+
+The log is quieter: a run of identical frames is one line plus a count, the cable
+line is said once (session 20 lost 27,920 log lines to the per-byte dump and the
+repeated "cable attached" while the core held reset).
