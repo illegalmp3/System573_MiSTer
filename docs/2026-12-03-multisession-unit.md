@@ -271,3 +271,9 @@ it reproduces session 24 exactly -- the same frames, the same retransmissions,
 the loader parked in state 2 with the worker waiting after 4a 00. With the 47
 (run 7) the loader finishes at 172.4 s and the game goes on to attract (hit
 chart, demo play) with the link alive (pings each second, no errors).
+
+On the test machine (2026-12-06, sessions 25-26, firmware msu5 md5 4b006782):
+DrumMania 10th Mix passes "PLEASE WAIT A MOMENT." in a few seconds and a full
+credit was played. Session 26: 45 session-play requests answered, 0 unanswered,
+0 stream timeouts over 730 s; the one bad frame is the card-reader probe at boot
+(388 bytes), as before. "DEVICE 7 NOT FOUND" remains: no card reader is emulated.

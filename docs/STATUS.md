@@ -1,6 +1,6 @@
 # System 573 core -- status
 
-The one live status page. Last updated 2026-11-29. The page this replaced (the
+The one live status page. Last updated 2026-12-06. The page this replaced (the
 2026-09-09 evidence ledger and dump hashes) is `docs/archive/STATUS-2026-09-09.md`.
 Dated notes in `docs/` are the record of how each thing was found; `docs/README.md`
 says which ones still describe the current tree.
@@ -29,6 +29,8 @@ composite/S-Video and a TV over HDMI, games on a USB SSD). "Credit" = a full cre
 | DDR 5th Mix | ddr5m | runs | 60 fps confirmed |
 | DDR Extreme | ddrextrm | credit | 60 fps arrows, full-speed background video, memory cards |
 | Dancing Stage feat. Dreams Come True | dsfdct | credit | install converts a 3rd Mix cassette (README, Installing); fresh launch OK |
+| DrumMania 5th Mix | drmn5m | credit | Multisession Unit emulated (firmware); test-mode unit check all OK (2026-12-05) |
+| DrumMania 10th Mix | drmn10m | credit | needs the unit's session-play answers and its 47 "done" (2026-12-06); boot check "DEVICE 7 NOT FOUND" = no e-AMUSEMENT card reader, a warning |
 
 Staged on the drive, not yet reported: ddr3mk, ddr3mka, ddr3mp, ddr4mps, ddr4ms,
 ddr4msj, dsem2. dsfdct: installed and a credit played (2026-11-10), and it boots to
