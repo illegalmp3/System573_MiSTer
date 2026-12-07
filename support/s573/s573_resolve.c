@@ -462,6 +462,13 @@ static int make_mode1(s573_rs_t *e, const char *disc, const char *chd_path, cons
         return 0;
     }
     if (h->hunkbytes % CD_FRAME) { chd_close(c); fail(e, "%s: hunk size is not whole CD frames", disc); return 0; }
+#ifndef S573_RS_MUT_NO_BUSY            /* test mutation: no notice before the long build */
+    if (e->busy) {
+        char msg[256];
+        snprintf(msg, sizeof msg, "Preparing the disc %s\n\nFirst launch only: about a minute.\nThe screen stays black meanwhile.", disc);
+        e->busy(msg);
+    }
+#endif
     per = (int)(h->hunkbytes / CD_FRAME);
     hunk = (uint8_t *)malloc(h->hunkbytes);
     out = (uint8_t *)malloc((size_t)per * CD_SECTOR);

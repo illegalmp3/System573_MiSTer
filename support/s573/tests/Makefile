@@ -140,7 +140,7 @@ RS_INC     = -I.. -I$(MAIN_TREE)/lib/miniz -I$(MAIN_TREE)/lib/libchdr/include -I
 RS_DFLAGS  = -DZSTD_DISABLE_ASM -D_7ZIP_ST -DHAVE_LROUND -DHAVE_STDINT_H -DHAVE_STDLIB_H -DHAVE_SYS_PARAM_H -DENABLE_64_BIT_WORDS=0 -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
 RS_LIBSRC  = $(MAIN_TREE)/lib/miniz/miniz.c $(wildcard $(MAIN_TREE)/lib/libchdr/*.c) $(wildcard $(MAIN_TREE)/lib/lzma/*.c) \
              $(wildcard $(MAIN_TREE)/lib/zstd/lib/common/*.c) $(wildcard $(MAIN_TREE)/lib/zstd/lib/decompress/*.c)
-RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY
+RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY S573_RS_MUT_NO_BUSY
 RS_QUICK   = --only ddr3mj,ddr4mj,ddrextrm,dsem,dsfdct --layouts parent,merged
 
 rs_libs.a: $(RS_LIBSRC)

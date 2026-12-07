@@ -6,12 +6,20 @@
 #include <string.h>
 #include "s573_resolve.h"
 
+static void busy(const char *msg)
+{
+    printf("BUSY\t1\t");
+    for (; *msg; msg++) putchar(*msg == '\n' ? ' ' : *msg);
+    putchar('\n');
+}
+
 int main(int argc, char **argv)
 {
     s573_rs_t e;
     int title, first = 3;
     if (argc < 4) { fprintf(stderr, "usage: %s GAMES TMP ITEM...\n", argv[0]); return 2; }
     memset(&e, 0, sizeof e);
+    e.busy = busy;
     snprintf(e.games, sizeof e.games, "%s", argv[1]);
     snprintf(e.tmp, sizeof e.tmp, "%s", argv[2]);
     if (!strcmp(argv[3], "--rom")) first = 7;

@@ -321,6 +321,12 @@ def main():
                 bad(f"{kind}/{t['set']}: launcher taken for title {rows.get('TITLE')}")
                 continue
             good = True
+            # the OSD notice: given before a MODE1 disc is built, never otherwise
+            built = any(t["files"][it]["make"] == "mode1" for it in items)
+            if built != ("BUSY" in rows):
+                bad(f"{kind}/{t['set']}: busy notice {'missing' if built else 'given'} "
+                    f"({'a MODE1 disc was built' if built else 'nothing long was done'})")
+                good = False
             for it in items:
                 rc, path = rows.get(it, (None, ""))
                 r = t["files"][it]
@@ -381,6 +387,8 @@ def main():
             bad(f"staged/{t['set']}: crashed")
             continue
         moved = [it for it in items_of(t) if rows.get(it, (None,))[0] != 0]
+        if "BUSY" in rows:
+            moved.append("(busy notice)")
         if moved:
             bad(f"staged/{t['set']}: the resolver touched staged items {moved}")
         else:

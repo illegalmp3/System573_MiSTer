@@ -37,6 +37,10 @@ typedef struct {
     char tmp[1024];     /* scratch folder for made files (created if missing)  */
     char err[512];      /* why the last call failed, for the OSD and the log   */
     char log[512];      /* what the last successful call did                   */
+    /* called just before a step that blocks for a long time (building a MODE1
+     * disc's raw bin: ~40 s on the console), so the user is told why the screen
+     * stays black; NULL = say nothing */
+    void (*busy)(const char *msg);
 } s573_rs_t;
 
 /* The title a launcher is for, from the file names its items load: the one whose
