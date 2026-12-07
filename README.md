@@ -79,7 +79,8 @@ hardware listed as absent below.
 You need a DE10-Nano with a 128 MB SDRAM board, and your own MAME romsets and CHDs
 for the titles. No game, BIOS, cassette or boot ROM data is in this repository or its
 downloads. The [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases)
-has the core zip, laid out like the SD card.
+has the core zip, laid out like the SD card. The staging script from earlier releases,
+`s573_stage.py`, is still on that page as an optional extra; you do not need it.
 
 1. **Core:** copy `_Console/Konami_System_573.rbf` to `_Console/` on the SD card.
 2. **Launchers:** copy the `.mgl` files to `_Arcade/`. Each is named
@@ -143,7 +144,7 @@ back (run the updater), then do step 4.
 |---|---|
 | 573 Boot Device | Flash ROM or CD-ROM (DIP switch 4 on the board) |
 | 573 Cassette | two-cassette titles: Auto (follows Boot Device), Game, Install |
-| 573 Controls | Auto (from the staged title), DDR, DDR Solo, DrumMania, Guitar Freaks |
+| 573 Controls | Auto (from the title being launched), DDR, DDR Solo, DrumMania, Guitar Freaks |
 | 573 PCMCIA Card | Auto, 32 MB in slot 2, 32 MB in slot 1 |
 | 573 Card Reader, P1/P2 Card, P1/P2 Card File | DDR memory card reader: Auto (fitted for the titles listed under *Memory cards* below), On, Off; card file or SNAC per player |
 | 573 MP3 Descramble | Default for every title except DDR Solo Bass Mix, which needs "DDR Solo Bass Mix" (on a board, the game's own FPGA bitstream decides this) |
