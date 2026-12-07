@@ -109,3 +109,28 @@ stager's cue/bin; with the 573 gate off (= stock Main) sector 150, the first dat
 sector, already differs (RED). A raw 2352 CHD (894jaa02) reads identically with the
 gate on and off. Both dsem.bin files played on the console match the CHD over all
 44,104 sectors (the older one carries 2 more, past the disc's end).
+
+## On the console (SuperStation One, 2026-12-06, sessions 41-50)
+
+Four titles' staged files were moved aside on the T7 and MAME files dropped in:
+
+* ddr4mj (`ddr4mj.zip` + `ddr4m/a33jaa02.chd`, no `ddr4m.zip`): booted from its
+  existing install to attract.
+* dsem (`dsem.zip` + `dsem/936eaa.chd`): with the first version, built `dsem.bin`
+  (41 s of black screen), installed, attract. With MODE1 read from the CHD (session
+  50): booted at once and played a full credit -- 26,482 sectors read from the CHD,
+  no read errors, no audio underruns.
+* ddrsbm (all files aside, save too -- a new user): save created, installed from the
+  disc in `ddrsbm/`, booted to attract.
+* drmn4m (`drmn4m.zip` + `pcnfrk4m/a25jaa02.chd`): attract, "Multisession Unit
+  fitted" for drmn4m and the unit's traffic in the log.
+* Untouched staged titles (ddrextrm, drmn5m, drmn6m): "every file is in the games
+  folder"; a credit of ddrextrm played.
+
+## Limits
+
+* `.7z` sets are not read (Main reads zip only). The stager has the same limit.
+* Only the games folder and folders directly inside it are searched.
+* A staged `dsem.cue`/`.bin` (stager users) is still used as it is.
+* MiSTer_System573 does this; launching without it (stock Main) needs staged files, as
+  before -- and gives no music, as before.
