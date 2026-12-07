@@ -79,38 +79,45 @@ hardware listed as absent below.
 You need a DE10-Nano with a 128 MB SDRAM board, and your own MAME romsets and CHDs
 for the titles. No game, BIOS, cassette or boot ROM data is in this repository or its
 downloads. The [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases)
-has three downloads: the core zip (laid out like the SD card), `s573_stage.py`, and
-`System573_blank_saves.zip`.
+has the core zip, laid out like the SD card.
 
 1. **Core:** copy `_Console/Konami_System_573.rbf` to `_Console/` on the SD card.
 2. **Launchers:** copy the `.mgl` files to `_Arcade/`. Each is named
    `<title> (<region>, <year>)` and loads one title ([`mgl/README.md`](mgl/README.md)
    maps them to MAME sets). Start games from a launcher, not from the bare `.rbf`.
-3. **Game files:** `s573_stage.py` (Python 3.8 or newer, nothing else) builds
-   `games/System573/` from your romsets:
-
-       python3 s573_stage.py <folder with your MAME roms> <SD card or USB drive>
-
-   It writes the BIOS, cassette image(s), disc and an empty save file for every title
-   it finds, plus `885a01.bin` (the memory card reader's boot ROM) for the DDR titles
-   that use the reader. Files are found by checksum, so non-merged, split and merged
-   sets all work. It never replaces an existing `.sav` (that holds the game's
-   install). `--list` shows what it found without writing. `System573_blank_saves.zip`
-   has the same empty saves for staging by hand -- don't extract it over saves you
-   already have.
-4. **Music (`MiSTer_System573`):** the Digital I/O titles' MP3 music is decoded on the
-   MiSTer's ARM side, by a separate Main binary that sits next to your stock `MiSTer`
-   (which is not replaced). Copy `MiSTer_System573` to the root of the SD card and add
-   to `MiSTer.ini` (and any `MiSTer_*.ini` you use):
+3. **`MiSTer_System573`:** a separate Main binary that sits next to your stock `MiSTer`
+   (which is not replaced). It loads your MAME files and plays the Digital I/O titles'
+   MP3 music. Copy `MiSTer_System573` to the root of the SD card and add to
+   `MiSTer.ini` (and any `MiSTer_*.ini` you use):
 
        [System573]
        main=MiSTer_System573
 
-   `python3 s573_stage.py --install-mp3 <SD card>` does both, with a one-time
-   `MiSTer.ini.bak573` backup. Needs a stock Main from MiSTer_20240505 or later (the
-   first with `main=`). The section must be named `System573`, the launchers' set
-   name. Without it the core runs, silently. Hyper Bishi Bashi Champ and Gacha Gachamp
-   do not need it.
+   Needs a stock Main from MiSTer_20240505 or later (the first with `main=`). The
+   section must be named `System573`, the launchers' set name.
+4. **Game files -- drag and drop your MAME files.** Copy each game's MAME zip and its
+   CHD folder, as MAME keeps them, into `games/System573/` (on the SD card or the USB
+   drive that holds your games):
+
+       games/System573/ddrextrm.zip
+       games/System573/ddrextrm/c36jaa02.chd
+       games/System573/ddr4mj.zip
+       games/System573/ddr4m/a33jaa02.chd      (a clone's disc may stay in its parent's folder)
+
+   Nothing to convert or rename, no script to run. Non-merged, split and merged sets all
+   work: with split or merged sets also copy `sys573.zip` (the BIOS) and, for the DDR
+   titles with a memory card reader, `k573mcr.zip`; a merged set keeps a clone's files
+   in the parent's zip. Files are matched the way MAME matches them (ROMs by checksum,
+   discs by the SHA1 inside the CHD), so names and folders need not be exact, and a
+   whole folder of sets can go in as one sub-folder. `.7z` sets are not read.
+   At each launch `MiSTer_System573` makes what the core needs from those files; the
+   first launch of a title also creates its save file (`<set>.sav`, which will hold
+   the game's install) next to them. If something is missing, the OSD names the file
+   and the zips it looked in.
+
+   *Already staged with `s573_stage.py`?* Nothing changes: files a launcher names that
+   are in `games/System573/` are used as they are. The stager still works and is still
+   available; it is no longer needed.
 5. **First boot of a CD title installs it to flash:** set OSD **573 Boot Device** =
    CD-ROM, launch, and let the game install. **When the game says the installation
    is complete, do not reset the core or switch off yet: wait for the OSD's "Flash
@@ -138,7 +145,7 @@ back (run the updater), then do step 4.
 | 573 Cassette | two-cassette titles: Auto (follows Boot Device), Game, Install |
 | 573 Controls | Auto (from the staged title), DDR, DDR Solo, DrumMania, Guitar Freaks |
 | 573 PCMCIA Card | Auto, 32 MB in slot 2, 32 MB in slot 1 |
-| 573 Card Reader, P1/P2 Card, P1/P2 Card File | DDR memory card reader: Auto (fitted for the titles listed under *Memory cards* below, as staged by `s573_stage.py`), On, Off; card file or SNAC per player |
+| 573 Card Reader, P1/P2 Card, P1/P2 Card File | DDR memory card reader: Auto (fitted for the titles listed under *Memory cards* below), On, Off; card file or SNAC per player |
 | 573 MP3 Descramble | Default for every title except DDR Solo Bass Mix, which needs "DDR Solo Bass Mix" (on a board, the game's own FPGA bitstream decides this) |
 | 573 Chart Offset | -16 .. +15 ms: moves the arrows against the music, for display or audio latency outside the FPGA |
 | 573 Music Level | 0 .. +6 dB on the music only; a listening preference, not a hardware setting |
@@ -160,9 +167,10 @@ Card files are raw 128 KB images (`.mcd`, `.mcr`, `.sav`) in `saves/System573/`;
 cards work on SNAC (port 1 = player 1). Titles: the sets whose MAME machine has the
 reader -- 3rd Mix (Japan, Asia, Korea, Plus), 4th Mix (Japan, Asia, Plus, Solo, Plus
 Solo), 5th Mix, DDRMAX, DDRMAX2, Extreme. *573 Card Reader* = Auto knows these from a
-tag `s573_stage.py` writes into each title's cassette file; titles staged by an
-earlier `s573_stage.py` (before 2026-11-06) carry no such tag, so Auto leaves the reader
-out until the stager is run again (or the option is set to On). Details:
+tag in each title's cassette file (made at launch from MAME files, or written by
+`s573_stage.py`); titles staged by an earlier `s573_stage.py` (before 2026-11-06) carry
+no such tag, so Auto leaves the reader out until the stager is run again (or the option
+is set to On). Details:
 [`docs/2026-10-26-white-io-reader.md`](docs/2026-10-26-white-io-reader.md).
 
 ### PS1 controllers on SNAC (DDR)
