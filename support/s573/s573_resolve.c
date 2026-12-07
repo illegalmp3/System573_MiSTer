@@ -11,9 +11,10 @@
  *          board (remarry)] + trailer (make_cas)
  *   fill   one byte repeated (make "fill")
  *   flash  29F016A ROMs interleaved into the onboard flash image (make_flash)
- *   chd    the disc CHD itself, found by its header SHA1 (copy_chd copies it);
- *          a MODE1/2048 one is built into <set>.bin + <set>.cue as mode1 is
- *   mode1  a MODE1/2048 CHD rebuilt as raw 2352-byte sectors + cue (make_mode1)
+ *   chd    the disc CHD itself, found by its header SHA1 (copy_chd copies it)
+ *   mode1  the stager rebuilds a MODE1/2048 CHD as raw 2352-byte sectors + cue
+ *          (make_mode1); here the CHD is used as it is and Main's CD read path
+ *          makes each raw sector as it is read (s573_mode1_head, the same recipe)
  *   sav    real zero bytes, an upgrade title's first 16 MB from its flash ROMs
  *          (make_sav)
  */
@@ -390,18 +391,20 @@ static int make_sav(s573_rs_t *e, int title, const s573_file_t *f, const char *p
 
 static uint8_t bcd(int n) { return (uint8_t)(((n / 10) << 4) | (n % 10)); }
 
-/* sync, BCD MSF header for LBA+150, mode 1, the user data, EDC/ECC left as
- * zeros -- the recipe of the dsem image proven on hardware since 2026-09-13 */
-static void mode1_sector(uint8_t *s, int lba, const uint8_t *user)
+/* A raw 2352-byte sector around the 2048 user bytes already at s+16: sync, BCD MSF
+ * header for `addr` (the absolute sector number: image sector n is n + 150), mode 1,
+ * EDC/ECC left as zeros -- the recipe of the dsem image proven on hardware since
+ * 2026-09-13 and of the stager's make_mode1/mode1_sector. Main's CD read path calls
+ * this (s573cdread.cpp) for every sector of a MODE1/2048 CHD, as it is read. */
+void s573_mode1_head(uint8_t *s, int addr)
 {
-    int a = lba + 150;
-    memset(s, 0, CD_SECTOR);
+    memset(s, 0, 16);
     memset(s + 1, 0xFF, 10);
-    s[12] = bcd(a / (60 * 75));
-    s[13] = bcd((a / 75) % 60);
-    s[14] = bcd(a % 75);
+    s[12] = bcd(addr / (60 * 75));
+    s[13] = bcd((addr / 75) % 60);
+    s[14] = bcd(addr % 75);
     s[15] = 1;
-    memcpy(s + 16, user, CD_DATA);
+    memset(s + 16 + CD_DATA, 0, CD_SECTOR - 16 - CD_DATA);
 }
 
 /* The disc's one MODE1/2048 track: its frame count, or 0 if the disc is anything
@@ -439,57 +442,6 @@ static int disc_mode1_frames(s573_rs_t *e, const char *disc, const char *chd_pat
     n = mode1_frames(e, c, disc);
     chd_close(c);
     return n;
-}
-
-/* Build <games>/<binname> (raw 2352-byte sectors) + the cue at cue_path from a
- * MODE1/2048 CHD -- the stager's make_mode1. */
-static int make_mode1(s573_rs_t *e, const char *disc, const char *chd_path, const char *binname,
-                      const char *bin_path, const char *cue_path)
-{
-    chd_file *c = NULL;
-    const chd_header *h;
-    char tmp[2100], cue[256];
-    int frames, per, lba = 0, ok = 1;
-    uint8_t *hunk = NULL, *out = NULL;
-    FILE *o = NULL;
-
-    if (chd_open(chd_path, CHD_OPEN_READ, NULL, &c) != CHDERR_NONE) { fail(e, "cannot open %s", chd_path); return 0; }
-    h = chd_get_header(c);
-    frames = mode1_frames(e, c, disc);
-    if (frames <= 0) {
-        chd_close(c);
-        if (!frames) fail(e, "%s: expected one MODE1 track", disc);
-        return 0;
-    }
-    if (h->hunkbytes % CD_FRAME) { chd_close(c); fail(e, "%s: hunk size is not whole CD frames", disc); return 0; }
-#ifndef S573_RS_MUT_NO_BUSY            /* test mutation: no notice before the long build */
-    if (e->busy) {
-        char msg[256];
-        snprintf(msg, sizeof msg, "Preparing the disc %s\n\nFirst launch only: about a minute.\nThe screen stays black meanwhile.", disc);
-        e->busy(msg);
-    }
-#endif
-    per = (int)(h->hunkbytes / CD_FRAME);
-    hunk = (uint8_t *)malloc(h->hunkbytes);
-    out = (uint8_t *)malloc((size_t)per * CD_SECTOR);
-    snprintf(tmp, sizeof tmp, "%s.part", bin_path);
-    if (!hunk || !out || !(o = fopen(tmp, "wb"))) {
-        free(hunk); free(out); chd_close(c); fail(e, "cannot write %s", tmp); return 0;
-    }
-    for (UINT32 n = 0; ok && n < h->totalhunks && lba < frames; n++) {
-        int k;
-        if (chd_read(c, n, hunk) != CHDERR_NONE) { fail(e, "%s: hunk %u does not read back (damaged CHD?)", disc, (unsigned)n); ok = 0; break; }
-        for (k = 0; k < per && lba < frames; k++, lba++) mode1_sector(out + (size_t)k * CD_SECTOR, lba, hunk + (size_t)k * CD_FRAME);
-        if (fwrite(out, CD_SECTOR, (size_t)k, o) != (size_t)k) { fail(e, "cannot write %s", tmp); ok = 0; }
-    }
-    if (ok && lba != frames) { fail(e, "%s: %d of %d sectors", disc, lba, frames); ok = 0; }
-    ok = !fflush(o) && ok;
-    if (ok) fsync(fileno(o));
-    ok = !fclose(o) && ok;
-    free(hunk); free(out); chd_close(c);
-    if (!ok || rename(tmp, bin_path)) { remove(tmp); if (ok) fail(e, "cannot write %s", bin_path); return 0; }
-    snprintf(cue, sizeof cue, "FILE \"%s\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n", binname);
-    return write_file(e, cue_path, (const uint8_t *)cue, strlen(cue), NULL, 0);
 }
 
 /* A cassette that has been through an install holds the ID of the machine it was
@@ -594,40 +546,21 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
         if (!(a = interleave(e, title, f->fill, f->size, f->parts, f->nparts))) break;
         ok = write_file(e, made, a, f->size, NULL, 0);
         break;
-    case MK_CHD: {
-        char bin[2048], cue[2048], binname[64];
+    case MK_CHD:
+    case MK_MODE1: {
+        /* The disc, where it lies. A MODE1/2048 CHD (dsem's 936eaa, dsfdct's
+         * 910jca02, ddrs2k's 905aaa02) stores 2048 bytes a sector; Main's CD read
+         * path builds the raw 2352-byte sector around them as each is read
+         * (graft step 11, s573cdread.cpp), so nothing is built or written here.
+         * A launcher that names <set>.cue (dsem, dsfdct) gets the CHD instead:
+         * Main opens a disc by its extension. */
         int frames;
-        struct stat st;
         if (!find_disc(e, title, f, made, sizeof made)) break;
         frames = disc_mode1_frames(e, f->disc, made);
         if (frames < 0) break;
-        if (!frames) {                                      /* a raw 2352-byte disc: served as it is */
-            note(e, "%s: the disc %s", name, made);
-            snprintf(out, outn, "%s", made);
-            return 1;
-        }
-        /* A MODE1/2048 CHD (ddrs2k's 905aaa02 in MAME's set): Main's CD reader serves
-         * raw 2352-byte sectors, so it gets the dsem treatment -- <set>.bin + <set>.cue
-         * built once into the games folder, reused while the bin is whole. */
-        snprintf(binname, sizeof binname, "%s.bin", s573_titles[title].set);
-        snprintf(bin, sizeof bin, "%s/%s", e->games, binname);
-        snprintf(cue, sizeof cue, "%s/%s.cue", e->games, s573_titles[title].set);
-        if (is_file(cue) && !stat(bin, &st) && st.st_size == (off_t)frames * CD_SECTOR) {
-            note(e, "%s: %s (built at an earlier launch from %s)", name, cue, made);
-        } else {
-            if (!make_mode1(e, f->disc, made, binname, bin, cue)) break;
-            note(e, "%s: built %s from the MODE1/2048 disc %s (once; kept in the games folder)", name, binname, made);
-        }
-        snprintf(out, outn, "%s", cue);
-        return 1;
-    }
-    case MK_MODE1: {
-        char chd[2048], bin[2048];
-        if (!find_disc(e, title, f, chd, sizeof chd)) break;
-        snprintf(bin, sizeof bin, "%s/%s", e->games, f->bin);
-        if (!make_mode1(e, f->disc, chd, f->bin, bin, staged)) break;
-        note(e, "%s: built %s from %s (once; kept in the games folder)", name, f->bin, chd);
-        snprintf(out, outn, "%s", staged);
+        if (f->make == MK_MODE1 && !frames) { fail(e, "%s: expected one MODE1 track", f->disc); break; }
+        note(e, frames ? "%s: the disc %s (MODE1/2048: raw sectors made as they are read)" : "%s: the disc %s", name, made);
+        snprintf(out, outn, "%s", made);
         return 1;
     }
     case MK_SAV:

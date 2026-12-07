@@ -270,8 +270,8 @@ def main():
                 missing.append(t)
                 continue
             # the stager refuses a MODE1/2048 disc a launcher loads as <set>.chd; the
-            # resolver builds it the way the stager builds dsem's (make_mode1), so the
-            # reference is the stager's own make_mode1 for this disc
+            # resolver serves it the way dsem's is served, so the reference is the
+            # stager's own make_mode1 for this disc (test_s573_cdread.py compares)
             t = json.loads(json.dumps(t))
             for it, r in t["files"].items():
                 if r["make"] == "chd":
@@ -321,12 +321,6 @@ def main():
                 bad(f"{kind}/{t['set']}: launcher taken for title {rows.get('TITLE')}")
                 continue
             good = True
-            # the OSD notice: given before a MODE1 disc is built, never otherwise
-            built = any(t["files"][it]["make"] == "mode1" for it in items)
-            if built != ("BUSY" in rows):
-                bad(f"{kind}/{t['set']}: busy notice {'missing' if built else 'given'} "
-                    f"({'a MODE1 disc was built' if built else 'nothing long was done'})")
-                good = False
             for it in items:
                 rc, path = rows.get(it, (None, ""))
                 r = t["files"][it]
@@ -340,13 +334,14 @@ def main():
                         bad(f"{kind}/{t['set']}: {it}: resolved to {path}, the stager would copy {rec[it]}")
                         good = False
                 elif r["make"] == "mode1":
-                    if path != os.path.join(games, t["set"] + ".cue"):
-                        bad(f"{kind}/{t['set']}: {it}: resolved to {path}, not the built cue")
+                    # used in place: the stager's raw bin is what Main's CD read path
+                    # must produce from this CHD, sector by sector -- test_s573_cdread.py
+                    if (S.chd_ident(path) or (0, ""))[1] != r["sha1"]:
+                        bad(f"{kind}/{t['set']}: {it}: resolved to {path}, not disc {r['disc']}")
                         good = False
-                    for n in (t["set"] + ".cue", r["bin"]):
-                        if not same(os.path.join(games, n), os.path.join(ref, n)):
-                            bad(f"{kind}/{t['set']}: {n} differs from the stager's")
-                            good = False
+                    if os.path.exists(os.path.join(games, r["bin"])):
+                        bad(f"{kind}/{t['set']}: {r['bin']} was written; nothing should be built")
+                        good = False
                 else:
                     if not same(path, os.path.join(ref, it)):
                         bad(f"{kind}/{t['set']}: {it} differs from the stager's ({path})")
@@ -387,8 +382,6 @@ def main():
             bad(f"staged/{t['set']}: crashed")
             continue
         moved = [it for it in items_of(t) if rows.get(it, (None,))[0] != 0]
-        if "BUSY" in rows:
-            moved.append("(busy notice)")
         if moved:
             bad(f"staged/{t['set']}: the resolver touched staged items {moved}")
         else:

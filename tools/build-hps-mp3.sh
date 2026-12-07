@@ -142,7 +142,7 @@ stage_graft() {
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \
         "$PROJ/support/s573/s573ctl.cpp" \
         "$PROJ/support/s573/s573_ctl.c" "$PROJ/support/s573/s573_ctl.h" \
-        "$PROJ/support/s573/s573resolve.cpp" \
+        "$PROJ/support/s573/s573resolve.cpp" "$PROJ/support/s573/s573cdread.cpp" \
         "$PROJ/support/s573/s573_resolve.c" "$PROJ/support/s573/s573_resolve.h" \
         "$PROJ/support/s573/s573_titles.inc" \
         "$MAIN/support/s573/"
@@ -356,6 +356,21 @@ def p10(t):
     return t.replace('extern void s573mp3_poll(void);\n',
                      'extern void s573mp3_poll(void);\nextern void s573_mgl_resolve(void);\n', 1)
 patch('user_io.cpp', 's573_mgl_resolve', p10)
+
+# 11. MODE1/2048 discs straight from the CHD (2026-12-06, support/s573/s573cdread.cpp):
+#     psx_read_cd() takes 2352 bytes from the start of a CHD frame, which for a
+#     2048-byte track is the user data where the sync and header belong. Its one
+#     mister_chd_read_sector() call goes through s573_chd_read_sector(), which for
+#     this core and a 2048-byte track wraps the sector as the stager's cue/bin holds
+#     it, and otherwise makes exactly the original call.
+def p11(t):
+    old = 'mister_chd_read_sector(toc.chd_f, (read_lba + toc.tracks[i].offset), 0, 0, CD_SECTOR_LEN, buffer, chd_hunkbuf, &chd_hunknum)'
+    if t.count(old) != 1:
+        sys.exit('psx.cpp: expected exactly one "%s"' % old)
+    t = t.replace(old, 's573_chd_read_sector(toc.chd_f, (read_lba + toc.tracks[i].offset), lba, toc.tracks[i].sector_size, buffer, chd_hunkbuf, &chd_hunknum)')
+    return after_includes(t, '\n/* support/s573/s573cdread.cpp: MODE1/2048 sectors made raw as they are read (System 573 only) */\n'
+        'extern chd_error s573_chd_read_sector(chd_file *chd, int frame, int addr, int sector_size, uint8_t *dst, uint8_t *hunkbuf, int *hunknum);\n')
+patch('support/psx/psx.cpp', 's573_chd_read_sector', p11)
 PYEOF
   say "graft OK"
 }

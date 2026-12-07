@@ -140,7 +140,7 @@ RS_INC     = -I.. -I$(MAIN_TREE)/lib/miniz -I$(MAIN_TREE)/lib/libchdr/include -I
 RS_DFLAGS  = -DZSTD_DISABLE_ASM -D_7ZIP_ST -DHAVE_LROUND -DHAVE_STDINT_H -DHAVE_STDLIB_H -DHAVE_SYS_PARAM_H -DENABLE_64_BIT_WORDS=0 -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
 RS_LIBSRC  = $(MAIN_TREE)/lib/miniz/miniz.c $(wildcard $(MAIN_TREE)/lib/libchdr/*.c) $(wildcard $(MAIN_TREE)/lib/lzma/*.c) \
              $(wildcard $(MAIN_TREE)/lib/zstd/lib/common/*.c) $(wildcard $(MAIN_TREE)/lib/zstd/lib/decompress/*.c)
-RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY S573_RS_MUT_NO_BUSY
+RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY
 RS_QUICK   = --only ddr3mj,ddr4mj,ddrextrm,dsem,dsfdct --layouts parent,merged
 
 rs_libs.a: $(RS_LIBSRC)
@@ -164,3 +164,15 @@ resolve-mutate: rs_libs.a
 	if [ $$rc -eq 0 ]; then echo "RESOLVE MUTATION CHECK: PASS"; else echo "RESOLVE MUTATION CHECK: FAIL"; fi; exit $$rc
 
 .PHONY: resolve resolve-mutate
+
+# MODE1/2048 discs from the CHD (s573cdread.cpp, graft step 11): Main's own
+# load_cue / load_chd / psx_read_cd, cut from the GRAFTED psx.cpp, must give the core
+# the same TOC and sectors from the CHD as from the stager's cue/bin; RED with the
+# 573 gate off (= stock Main). Needs a grafted Main tree and the discs:
+#   make cdread CD_PAIRS="--pair dsem REF/dsem.cue CHDS/936eaa.chd ..."
+CD_PAIRS ?=
+cdread: rs_libs.a
+	$(CC) -std=gnu99 -O2 -w $(RS_DFLAGS) $(RS_INC) -c ../s573_resolve.c -o rs_resolve.o
+	python3 test_s573_cdread.py --main $(MAIN_TREE) --libs rs_libs.a --resolve-obj rs_resolve.o --work $(RS_WORK)-cd $(CD_PAIRS)
+
+.PHONY: cdread

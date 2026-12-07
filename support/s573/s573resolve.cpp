@@ -47,16 +47,6 @@ static void line(const char *fmt, ...)
     printf("s573resolve: %s\n", rs_lines[rs_nlines - 1]);
 }
 
-/* Before a long build (a MODE1 disc's raw bin, ~40 s on the console): Main is
- * blocked for that long, so the OSD would not open and the screen stays black.
- * Info() draws at once (OSD_PrintInfo + InfoEnable + OsdUpdate, menu.cpp); its
- * timer starts now, so a short timeout ends the message as the build finishes. */
-static void busy(const char *msg)
-{
-    line("%s", msg);
-    Info(msg, 1000);
-}
-
 void s573_mgl_resolve(void)
 {
     mgl_struct *m = mgl_get();
@@ -77,7 +67,6 @@ void s573_mgl_resolve(void)
         return;
     }
     memset(&rs, 0, sizeof rs);
-    rs.busy = busy;
     snprintf(rs.games, sizeof rs.games, "%s", getFullPath(HomeDir()));
     snprintf(rs.tmp, sizeof rs.tmp, "/tmp/s573");
     for (int i = 0; i < m->count; i++) {
@@ -134,3 +123,4 @@ const char *s573_resolve_cd_set(const char *cd)
     b = strrchr(rs_cd, '/'); b = b ? b + 1 : rs_cd;
     return strcmp(a, b) ? NULL : s573_rs_title_set(rs_title);
 }
+

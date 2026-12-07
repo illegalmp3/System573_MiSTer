@@ -42,10 +42,15 @@ their flash ROMs). Where it goes:
 * the disc -- the CHD where it lies; nothing is copied
 * a missing `.sav` -- written into `games/System573/<set>.sav` once, as the stager
   would have; from then on it is a staged file and holds the install
-* MODE1/2048 discs (dsem, dsfdct, and ddrs2k's MAME disc) -- their raw `<set>.bin` +
-  `.cue` are built from the CHD into the games folder once (Main's CD reader serves
-  2352-byte sectors); afterwards they are reused. The first launch of those takes longer
-  (dsem: 3 s on the PC; the console is slower).
+* MODE1/2048 discs (MAME's for Dancing Stage Euro Mix, Dreams Come True and DDR Solo
+  2000) -- the CHD where it lies, like any other disc. Such a CHD stores 2048 bytes a
+  sector, and Main's CD read hands the core 2352; for this core,
+  `s573cdread.cpp` (graft step 11 in `psx_read_cd`) reads the 2048 bytes and wraps them
+  into the raw sector the stager's cue/bin holds (sync, MSF header = the sector number
+  the core asked for, mode 1, zero EDC/ECC -- the dsem recipe proven since 2026-09-13).
+  Nothing is built or written, and there is no wait. (The first version built a
+  100 MB bin at first launch: 41 s of black screen on the console, OSD frozen, and an
+  OSD notice drawn then could not be seen. Replaced the same evening.)
 * `885a01.bin` (card reader boot ROM) -- if it is not in the games folder,
   `s573wio.cpp` takes it out of the title's zips
 
@@ -92,13 +97,15 @@ Results (jobs 853, 854):
   does not write either).
 
 ddrs2k: MAME's disc for it (905aaa02) is MODE1/2048, which the stager refuses for a
-launcher that loads `<set>.chd`. The resolver gives it dsem's treatment -- `ddrs2k.bin`
-+ `ddrs2k.cue` built once into the games folder, and the launcher's disc item pointed
-at the cue -- held byte-equal to the stager's own `make_mode1` of that disc.
+launcher that loads `<set>.chd`; read straight from the CHD it works like dsem's.
 
-## Limits
-
-* `.7z` sets are not read (Main reads zip only). The stager has the same limit.
-* Only the games folder and folders directly inside it are searched.
-* MiSTer_System573 does this; launching without it (stock Main) needs staged files, as
-  before -- and gives no music, as before.
+MODE1/2048 sectors (`make cdread`, `test_s573_cdread.py`, job 868): Main's own
+`load_cue`, `load_chd`, `load_cd_image` and `psx_read_cd`, cut from the GRAFTED psx.cpp
+and built with Main's mister_chd.cpp and libchdr, load each disc as `psx_mount_cd` does
+and read every sector from 0 to past the end. For dsem (44,106 sectors), dsfdct
+(23,943) and ddrs2k (65,070) the TOC the core is sent (track count, disc end, track
+start/end/index 1/type) and every sector are identical from the CHD and from the
+stager's cue/bin; with the 573 gate off (= stock Main) sector 150, the first data
+sector, already differs (RED). A raw 2352 CHD (894jaa02) reads identically with the
+gate on and off. Both dsem.bin files played on the console match the CHD over all
+44,104 sectors (the older one carries 2 more, past the disc's end).
