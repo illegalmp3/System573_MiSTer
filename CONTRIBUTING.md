@@ -84,9 +84,9 @@ built by `tools/build-hps-mp3.sh` (Main_MiSTer + `support/s573/`).
 
 Testing on real hardware needs a MiSTer (DE10-Nano with a 128 MB SDRAM board) plus
 your own MAME romsets and CHDs, **which are not distributed with this repository**.
-`tools/s573_stage.py` builds the game files from them (see the README). The
+They go into `games/System573/` as MAME keeps them (see the README). The
 developer flow keeps MAME sets in `dumps/mame573/` (git-ignored), where the
-dump-fed benches and `tools/stage_573.py` look for them.
+dump-fed benches, `tools/stage_573.py` and the resolver tests look for them.
 
 Hardware changes are argued from the sources first (see
 [`docs/EMULATION.md`](docs/EMULATION.md) for their order), simulated, and only then

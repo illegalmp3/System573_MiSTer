@@ -7,9 +7,8 @@ files (any folder works -- Main lists `.mgl` files wherever it lists cores, and 
 which it expects under `games/System573/`, named by MAME romset (`ddr3mj.chd`,
 `ddr3mj.u1`, ...). Any of those that is not there, MiSTer_System573 makes at launch
 from the MAME files dropped into `games/System573/` (`<set>.zip` and the CHD folder;
-docs/2026-12-06-mame-staging.md). `tools/s573_stage.py` still writes them all ahead of
-time, for anyone who prefers that (`tools/stage_573.py`, the developer version, also
-writes these launchers).
+docs/2026-12-06-mame-staging.md). `tools/stage_573.py`, the developer tool, writes
+these launchers.
 
 File names are `<title> (<region>, <year>).mgl`, taken from the romset's `GAME()` line
 in MAME's `ksys573.cpp` by `tools/s573_names.py`: MAME's title without its version

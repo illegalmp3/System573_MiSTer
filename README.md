@@ -79,8 +79,7 @@ hardware listed as absent below.
 You need a DE10-Nano with a 128 MB SDRAM board, and your own MAME romsets and CHDs
 for the titles. No game, BIOS, cassette or boot ROM data is in this repository or its
 downloads. The [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases)
-has the core zip, laid out like the SD card. The staging script from earlier releases,
-`s573_stage.py`, is still on that page as an optional extra; you do not need it.
+has the core zip, laid out like the SD card.
 
 1. **Core:** copy `_Console/Konami_System_573.rbf` to `_Console/` on the SD card.
 2. **Launchers:** copy the `.mgl` files to `_Arcade/`. Each is named
@@ -116,9 +115,8 @@ has the core zip, laid out like the SD card. The staging script from earlier rel
    the game's install) next to them. If something is missing, the OSD names the file
    and the zips it looked in.
 
-   *Already staged with `s573_stage.py`?* Nothing changes: files a launcher names that
-   are in `games/System573/` are used as they are. The stager still works and is still
-   available; it is no longer needed.
+   Games set up for an earlier release keep working as they are: files a launcher names
+   that are already in `games/System573/` are used as they are.
 5. **First boot of a CD title installs it to flash:** set OSD **573 Boot Device** =
    CD-ROM, launch, and let the game install. **When the game says the installation
    is complete, do not reset the core or switch off yet: wait for the OSD's "Flash
@@ -168,10 +166,10 @@ Card files are raw 128 KB images (`.mcd`, `.mcr`, `.sav`) in `saves/System573/`;
 cards work on SNAC (port 1 = player 1). Titles: the sets whose MAME machine has the
 reader -- 3rd Mix (Japan, Asia, Korea, Plus), 4th Mix (Japan, Asia, Plus, Solo, Plus
 Solo), 5th Mix, DDRMAX, DDRMAX2, Extreme. *573 Card Reader* = Auto knows these from a
-tag in each title's cassette file (made at launch from MAME files, or written by
-`s573_stage.py`); titles staged by an earlier `s573_stage.py` (before 2026-11-06) carry
-no such tag, so Auto leaves the reader out until the stager is run again (or the option
-is set to On). Details:
+tag in each title's cassette file, made at launch from the MAME files. Cassette files
+set up for a release before 2026-11-06 carry no such tag, so Auto leaves the reader out
+for those titles: set the option to On, or move that title's old `.u6` / `.cas` file out
+of `games/System573/` (with its MAME zip there, it is made again at launch, tag included). Details:
 [`docs/2026-10-26-white-io-reader.md`](docs/2026-10-26-white-io-reader.md).
 
 ### PS1 controllers on SNAC (DDR)
