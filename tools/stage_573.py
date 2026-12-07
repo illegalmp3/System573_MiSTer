@@ -181,6 +181,30 @@ def save_layout(t):
     return sav_mb, zs01, (sav_mb << 20) + (1024 if zs01 else 0) + TIMEKEEPER_BYTES
 
 
+def flash_seed(romset, z):
+    """A new save's first 16 MB: the set's onboard flash as MAME preloads it, or None.
+
+    Upgrade titles (DrumMania 4th/6th/7th power-up, Guitar Freaks 5th/7th/8th power-up)
+    refuse to install unless the previous game is already in the onboard flash
+    (ERROR 194 "a different game is installed ... <previous mix> must be installed
+    beforehand"). MAME ships that previous install as the set's 29f016a ROMs
+    (gtrfrk7m: GCB06 = GF 6th Mix; gtrfrk8m: G*C08 JAA = GF 8th Mix). Same image and
+    lanes as the release stager (gen_s573_titles.py flash_lanes/regions, commit f923e59)."""
+    import gen_s573_titles as G
+    src = driver_text()
+    m = re.search(r"ROM_START\(\s*%s\s*\)(.*?)ROM_END" % re.escape(romset), src, re.S)
+    reg = G.regions(m.group(1)) if m else {}
+    names = set(z.namelist())
+    img = None
+    for tag, base, lane in G.flash_lanes(src):
+        if tag in reg and reg[tag] in names:
+            if img is None:
+                img = bytearray(b"\xff" * (16 << 20))
+            d = z.read(reg[tag])
+            img[base + lane:base + lane + 2 * len(d):2] = d
+    return img
+
+
 def chd_track(path):
     try:
         d = open(path, "rb").read()
@@ -443,15 +467,21 @@ def main():
             # truncate-extended file on the exFAT T7 is allocated but its data was
             # never written; writing the bytes is what the working saves have in common.
             blk = bytes(1 << 20)
+            with zipfile.ZipFile(zp) as z:
+                seed = flash_seed(a.romset, z)
             with open(sav, "wb") as f:
-                for _ in range(sav_mb):
+                if seed is not None:
+                    f.write(seed)
+                for _ in range(sav_mb - (16 if seed is not None else 0)):
                     f.write(blk)
                 if zs01:
                     f.write(bytes(1024))
                 f.write(bytes(TK_BYTES))
                 f.flush()
                 os.fsync(f.fileno())
-            print(f"   {a.romset}.sav created, {sav_bytes} B of zeroes (written, not truncated)")
+            print(f"   {a.romset}.sav created, {sav_bytes} B (written, not truncated)"
+                  + (": onboard flash preloaded from the set's 29f016a ROMs (upgrade title)"
+                     if seed is not None else " of zeroes"))
     print("\n   OSD: 573 PCMCIA Card = Auto | 573 Controls = Auto (both from the launcher's"
           " settings trailer) | Boot Device = CD-ROM to install, Flash ROM after")
     print("   Wait for the \"Flash saved\" toast after the install before cutting power.")
