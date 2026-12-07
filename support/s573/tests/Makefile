@@ -124,3 +124,43 @@ msu: test_msu
 	@$(CC) $(CFLAGS) -DMSU_TEST_RED test_s573_msu.c ../s573_msu.c -o test_msu_red; \
 	if ./test_msu_red >/dev/null 2>&1; then echo "MSU_TEST_RED: *** STILL PASSES ***"; rm -f test_msu_red; exit 1; \
 	else echo "MSU_TEST_RED: RED (good)"; rm -f test_msu_red; fi
+
+# ---------------------------------------------------------------------------
+# The launch-time resolver (s573_resolve.c): MiSTer_System573 makes the files a
+# launcher names out of the user's MAME zip + CHD folder when they are not staged.
+# test_s573_resolve.py holds it byte-equal to tools/s573_stage.py on every title,
+# in five drop-in layouts, and checks a stager user's folder is left untouched.
+#   make resolve [RS_ROMS="dir1 dir2"]    (needs Main's lib/ for miniz + libchdr)
+#   make resolve-mutate                   each mutation must turn the test RED
+MAIN_TREE ?= /root/s573build/Main_MiSTer
+RS_ROMS   ?= ../../../dumps/mame573
+RS_WORK   ?= /root/rs_work
+RS_LAYOUTS ?= asis,flat,parent,split,merged
+RS_INC     = -I.. -I$(MAIN_TREE)/lib/miniz -I$(MAIN_TREE)/lib/libchdr/include -I$(MAIN_TREE)/lib/lzma -I$(MAIN_TREE)/lib/zstd/lib
+RS_DFLAGS  = -DZSTD_DISABLE_ASM -D_7ZIP_ST -DHAVE_LROUND -DHAVE_STDINT_H -DHAVE_STDLIB_H -DHAVE_SYS_PARAM_H -DENABLE_64_BIT_WORDS=0 -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
+RS_LIBSRC  = $(MAIN_TREE)/lib/miniz/miniz.c $(wildcard $(MAIN_TREE)/lib/libchdr/*.c) $(wildcard $(MAIN_TREE)/lib/lzma/*.c) \
+             $(wildcard $(MAIN_TREE)/lib/zstd/lib/common/*.c) $(wildcard $(MAIN_TREE)/lib/zstd/lib/decompress/*.c)
+RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY
+RS_QUICK   = --only ddr3mj,ddr4mj,ddrextrm,dsem,dsfdct --layouts parent,merged
+
+rs_libs.a: $(RS_LIBSRC)
+	rm -rf rs_obj && mkdir -p rs_obj
+	cd rs_obj && $(CC) -O2 -w $(RS_DFLAGS) $(RS_INC) -c $(RS_LIBSRC)
+	ar rcs $@ rs_obj/*.o
+
+s573_rs_cli: s573_rs_cli.c ../s573_resolve.c ../s573_resolve.h ../s573_titles.inc rs_libs.a
+	$(CC) -std=gnu99 -O1 -g -Wall -Wextra $(RS_DFLAGS) $(RS_INC) s573_rs_cli.c ../s573_resolve.c rs_libs.a -lz -lm -o $@
+
+resolve: s573_rs_cli
+	python3 ../../../tools/gen_s573_resolve.py --check --driver ../../../dumps/mame573/ksys573.cpp
+	python3 test_s573_resolve.py --cli ./s573_rs_cli --work $(RS_WORK) --layouts $(RS_LAYOUTS) $(foreach r,$(RS_ROMS),--roms "$(r)")
+
+resolve-mutate: rs_libs.a
+	@rc=0; for m in $(RS_MUTS); do \
+	  $(CC) -std=gnu99 -O1 -w -D$$m $(RS_DFLAGS) $(RS_INC) s573_rs_cli.c ../s573_resolve.c rs_libs.a -lz -lm -o rs_$$m || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if python3 test_s573_resolve.py --cli ./rs_$$m --work $(RS_WORK)-mut $(RS_QUICK) $(foreach r,$(RS_ROMS),--roms "$(r)") >/dev/null 2>&1; then \
+	    echo "$$m: *** STILL PASSES - not tested ***"; rc=1; else echo "$$m: RED (good)"; fi; \
+	done; rm -f rs_S573_RS_MUT_*; \
+	if [ $$rc -eq 0 ]; then echo "RESOLVE MUTATION CHECK: PASS"; else echo "RESOLVE MUTATION CHECK: FAIL"; fi; exit $$rc
+
+.PHONY: resolve resolve-mutate

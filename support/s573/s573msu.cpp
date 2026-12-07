@@ -98,6 +98,8 @@ static void hex_line(const char *what, const uint8_t *p, int n)
     logged_bytes += (uint32_t)n;
 }
 
+extern const char *s573_resolve_cd_set(const char *cd);   /* s573resolve.cpp */
+
 static void decide(void)
 {
     const char *cd = GetIdx_S(1), *b, *e;
@@ -108,6 +110,9 @@ static void decide(void)
     fitted = 0;
     if (!cd || !*cd) { s573_logf("s573msu: no CD mounted -- no unit\n"); return; }
     b = strrchr(cd, '/'); b = b ? b + 1 : cd;
+    /* a disc found in the MAME romset folder is named for the disc (a25jaa02.chd),
+     * not the set: then the launcher's set, from the resolver (s573resolve.cpp) */
+    if (s573_resolve_cd_set(cd)) b = s573_resolve_cd_set(cd);
     e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
     if (n >= sizeof stem) n = sizeof stem - 1;
     memcpy(stem, b, n); stem[n] = 0;

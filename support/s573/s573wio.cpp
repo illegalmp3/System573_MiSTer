@@ -64,6 +64,11 @@ enum { OP_NOP = 0, OP_ATTACH = 1, OP_SENSE = 2, OP_CARDREG = 3, OP_LATCHCLR = 4,
 #define ST_DONE      0x0800
 
 #define BOOT_ROM_NAME   "885a01.bin"
+#ifdef S573_HOST_TEST
+static int s573_resolve_reader_rom(uint8_t *, uint32_t) { return 0; }   /* no resolver in the host test */
+#else
+extern int s573_resolve_reader_rom(uint8_t *buf, uint32_t size);   /* s573resolve.cpp */
+#endif
 #define BOOT_ROM_CRC    0xe22d093fu          /* MAME k573mcr.cpp ROM_LOAD */
 #define CARD_SLOT0      2                    /* OSD S2 = player 1, S3 = player 2 */
 #define JVS_BYTE_CYC    5729u                /* 10 bits at 115200 Bd, 66 MHz board clock */
@@ -706,6 +711,10 @@ static int load_boot_rom(void)
         s573_logf("s573wio: boot ROM %s (CRC-32 %08x)\n", getFullPath(path), BOOT_ROM_CRC);
         return 1;
     }
+    /* no 885a01.bin file: MAME keeps it in the game's zip (non-merged) or in
+     * k573mcr.zip -- the launch-time resolver looks there (s573resolve.cpp) */
+    if (s573_resolve_reader_rom(boot_rom, WIO_ROM_SIZE) && crc32_of(boot_rom, WIO_ROM_SIZE) == BOOT_ROM_CRC)
+        return 1;
     s573_logf("s573wio: *** no card reader boot ROM: put %s (from MAME's ddr3ma.zip etc.) next to the CD "
               "image or in games/System573 -- the reader stays absent ***\n", BOOT_ROM_NAME);
     free(boot_rom); boot_rom = 0;

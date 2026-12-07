@@ -142,6 +142,9 @@ stage_graft() {
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \
         "$PROJ/support/s573/s573ctl.cpp" \
         "$PROJ/support/s573/s573_ctl.c" "$PROJ/support/s573/s573_ctl.h" \
+        "$PROJ/support/s573/s573resolve.cpp" \
+        "$PROJ/support/s573/s573_resolve.c" "$PROJ/support/s573/s573_resolve.h" \
+        "$PROJ/support/s573/s573_titles.inc" \
         "$MAIN/support/s573/"
 
   # The two touch points in Main. Both are discovered, never assumed: if the
@@ -338,6 +341,21 @@ def p9(t):
                        '\t\tif (s573n) { snprintf(buf, bsize, "%s", s573n); return; }\n\t}\n') + t[m.end():]
     return after_includes(t, '\n/* support/s573/s573ctl.cpp */\nextern const char *s573_dir_name(int dir);\n')
 patch('menu.cpp', 's573_dir_name', p9)
+
+# 10. the launch-time resolver (2026-12-06, support/s573/s573resolve.cpp): right
+#     after Main parses a .mgl, before any item loads, each item whose file is not
+#     in games/System573 is pointed at one made from the user's MAME zip + CHD
+#     folder. A staged file is never touched. Gated on this core inside.
+def p10(t):
+    old = 'if (xml && isXmlName(xml) == 2) mgl_parse(xml);'
+    if t.count(old) != 1:
+        sys.exit('user_io.cpp: expected exactly one "%s"' % old)
+    t = t.replace(old, 'if (xml && isXmlName(xml) == 2) { mgl_parse(xml); s573_mgl_resolve(); }   // System 573: make missing files from the MAME romset (gated inside)')
+    if 'extern void s573mp3_poll(void);\n' not in t:
+        sys.exit('user_io.cpp: the s573mp3_poll declaration is missing (step 2 must run first)')
+    return t.replace('extern void s573mp3_poll(void);\n',
+                     'extern void s573mp3_poll(void);\nextern void s573_mgl_resolve(void);\n', 1)
+patch('user_io.cpp', 's573_mgl_resolve', p10)
 PYEOF
   say "graft OK"
 }

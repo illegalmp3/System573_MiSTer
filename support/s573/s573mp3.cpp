@@ -1467,6 +1467,7 @@ static void s573mp3_poll_body(void);
 extern void s573wio_poll(void);
 extern void s573msu_poll(void);
 extern void s573ctl_poll(void);
+extern void s573resolve_poll(void);         /* s573resolve.cpp */
 /* s573ctl.cpp asks before it opens a launcher file: the same gate as everything here */
 int s573_core_is_573(void)
 {
@@ -1572,6 +1573,8 @@ void s573mp3_poll(void)
     if (is_573()) s573msu_poll();
     /* the per-title control layout: button names and input map (s573ctl.cpp) */
     if (is_573()) s573ctl_poll();
+    /* the launch-time resolver's report (s573resolve.cpp): log + OSD, once */
+    if (is_573()) s573resolve_poll();
     ours_last_us = (uint32_t)(now_us() - w0);
     if (ours_last_us > ours_us_max) ours_us_max = ours_last_us;
     ours_us_sum += ours_last_us; ours_calls++;
