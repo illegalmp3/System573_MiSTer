@@ -105,6 +105,12 @@ Digital I/O readback values, comment and page corrections); it is in the current
 * Digital I/O MP3 registers follow MAME, not psx-spx's board measurements (feeder
   start/end word, 0xa0-0xa6 readback, key reload rules, 0xaa bit meanings, the LRCK
   sample counter): docs/2026-11-02-source-review.md D1, plan in EMULATION.md.
+* DrumMania / Guitar Freaks e-AMUSEMENT card reader (EXTIO, "DEVICE 7 NOT FOUND" at
+  boot) is not emulated: DM10 probes it for ~2.5 min at boot, then runs. It shares
+  SIO1 with the Multisession Unit (38400 Bd with cassette D7 = 1 vs 115200 Bd with
+  D7 = 0, DM10 swuart 0x80072c44); the link does not gate on D7 yet, so its probes
+  reach the unit and are dropped (docs/2026-12-03-multisession-unit.md). Parked
+  2026-12-06 by illegalmp3's choice; to be picked up later.
 * `sim`: s573_flash_erase aborts inside vvp in some runs and passes in others.
 * The build PC has killed Quartus with access violations in quartus_fit and
   quartus_sta (docs/2026-10-02-review-steps-2-3.md). Re-run a dead build before
