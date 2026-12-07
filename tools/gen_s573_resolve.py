@@ -11,10 +11,10 @@ games/System573, out of the user's MAME romset (zip + CHD folder). It must make
 exactly the bytes tools/s573_stage.py writes, so it works from the SAME table:
 s573_stage.py's generated TABLE (itself generated from MAME's ksys573.cpp and the
 shipped launchers by tools/gen_s573_titles.py, and checked by --check there). The
-one fact the stager's table does not carry is each set's MAME parent -- the stager
-searches every zip and CHD it is given, the resolver searches MAME's way (the set,
-then its parent, then the BIOS and device sets) -- and that comes from the GAME()
-lines of ksys573.cpp, the same file.
+two facts the stager's table does not carry come from ksys573.cpp, the same file:
+each set's MAME parent (the GAME() lines; the resolver searches MAME's way -- the
+set, then its parent, then the BIOS and device sets) and whether its machine config
+turns on the DDR Solo Bass Mix MP3 scheme (set_ddrsbm_fpga(true)).
 """
 import argparse, json, os, re, sys
 
@@ -55,6 +55,37 @@ def parents(driver):
     return out
 
 
+def ddrsbm_sets(driver):
+    """The sets whose machine config turns on the DDR Solo Bass Mix MP3 scheme:
+    ksys573.cpp GAME(year, set, parent, MACHINE, ...) where MACHINE's body -- or a
+    config it builds on, e.g. ddrsbm() calls k573d(config) -- calls
+    set_ddrsbm_fpga(true) (k573dio -> k573fpga is_ddrsbm_fpga: decrypt_ddrsbm,
+    key3 = 0, its own counter). MiSTer_System573 sends it to the core per title."""
+    src = open(driver, encoding="utf-8", errors="replace").read()
+    bodies = {}
+    for m in re.finditer(r'^void\s+ksys573_state::(\w+)\(machine_config\s*&config\)\s*\{', src, re.M):
+        depth, i = 1, m.end()
+        while depth and i < len(src):
+            depth += {"{": 1, "}": -1}.get(src[i], 0)
+            i += 1
+        bodies[m.group(1)] = src[m.end():i]
+
+    def on(name, seen=()):
+        b = bodies.get(name, "")
+        if re.search(r'set_ddrsbm_fpga\(\s*true\s*\)', b):
+            return True
+        return any(on(c, seen + (name,)) for c in re.findall(r'\b(\w+)\(config\)', b)
+                   if c not in seen and c != name)
+
+    out = set()
+    for m in re.finditer(r'^GAME\(\s*\d+\s*,\s*(\w+)\s*,\s*\w+\s*,\s*(\w+)\s*,', src, re.M):
+        if on(m.group(2)):
+            out.add(m.group(1))
+    if not bodies:
+        die("no machine configs found in the driver")
+    return out
+
+
 def c_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -62,6 +93,7 @@ def c_str(s):
 def generate(driver):
     T = stager_table()
     par = parents(driver)
+    sbm = ddrsbm_sets(driver)
     roms = sorted(T["roms"])
     ridx = {k: i for i, k in enumerate(roms)}
     L = []
@@ -158,7 +190,7 @@ def generate(driver):
             die(f"{sid}: parent chain {chain} longer than the resolver keeps")
         chain += ["0"] * (2 - len(chain))
         cp = ", ".join(c_str(c) if c != "0" else "0" for c in chain)
-        w(f'    {{ {c_str(sid)}, {{ {cp} }}, F_{sid}, {len(t["files"])} }},')
+        w(f'    {{ {c_str(sid)}, {{ {cp} }}, F_{sid}, {len(t["files"])}, {1 if sid in sbm else 0} }},')
     w("};")
     w(f"#define S573_NTITLES {len(titles)}")
     return "\n".join(L) + "\n"

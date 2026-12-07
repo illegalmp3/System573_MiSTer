@@ -10,7 +10,6 @@
     573 PCMCIA Card = Auto (32MB slot 2)
     573 Controls    = Auto (DDR Solo, from the launcher)
     573 Boot Device = CD-ROM to install, Flash ROM after
-    573 MP3 Descramble = DEFAULT
 
   Six items max: Main parses at most SIX file/reset items per .mgl
   (mra_loader.h mgl_item_struct item[6]) and silently drops the rest. This is

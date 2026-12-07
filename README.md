@@ -145,7 +145,6 @@ back (run the updater), then do step 4.
 | 573 Controls | Auto (from the title being launched), DDR, DDR Solo, DrumMania, Guitar Freaks |
 | 573 PCMCIA Card | Auto, 32 MB in slot 2, 32 MB in slot 1 |
 | 573 Card Reader, P1/P2 Card, P1/P2 Card File | DDR memory card reader: Auto (fitted for the titles listed under *Memory cards* below), On, Off; card file or SNAC per player |
-| 573 MP3 Descramble | Default for every title except DDR Solo Bass Mix, which needs "DDR Solo Bass Mix" (on a board, the game's own FPGA bitstream decides this) |
 | 573 Chart Offset | -16 .. +15 ms: moves the arrows against the music, for display or audio latency outside the FPGA |
 | 573 Music Level | 0 .. +6 dB on the music only; a listening preference, not a hardware setting |
 | Save to SDCard, Save Flash, Erase Flash Save, Auto Save Install | when the flash install is written back to the `.sav` |

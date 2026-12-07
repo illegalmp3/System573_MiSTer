@@ -320,6 +320,10 @@ def main():
             if rows.get("TITLE", (-1, ""))[1] != t["set"]:
                 bad(f"{kind}/{t['set']}: launcher taken for title {rows.get('TITLE')}")
                 continue
+            # the MP3 scheme: MAME's ksys573.cpp turns set_ddrsbm_fpga on for the
+            # ddrsbm machine only (DDR Solo Bass Mix)
+            if rows.get("DDRSBM", (None,))[0] != (1 if t["set"] == "ddrsbm" else 0):
+                bad(f"{kind}/{t['set']}: Solo Bass Mix MP3 scheme flag = {rows.get('DDRSBM')}")
             good = True
             for it in items:
                 rc, path = rows.get(it, (None, ""))

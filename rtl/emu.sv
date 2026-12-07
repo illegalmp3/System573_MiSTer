@@ -372,17 +372,11 @@ parameter CONF_STR = {
 `ifdef S573_DEVTOOLS
 	"O[94],573 Flash Debug,Off,On;",
 `endif
-	// The DIO board's MP3 descrambler is per-TITLE, not per-board: the game uploads
-	// its own bitstream to the board's Xilinx XCS40XL at boot, and the seven known
-	// Konami bitstreams differ CHIEFLY in the descramble algorithm. DDR Solo Bass Mix
-	// shipped the variant scheme. Getting it wrong descrambles the audio to noise
-	// while every decode counter still reads GREEN -- so it is explicit, not guessed.
-	// Bit 101 deliberately: everything up to 100 is allocated, and the gaps below are
-	// not safe (the legacy "RD"/"RH"/"RI" entries allocate base-36 bits 13/17/18).
-	// FUTURE auto-detect: CRC the bitstream the game streams to 0xf8 and map it --
-	// that is exactly how MAME distinguishes Konami's GN676 firmwares -- but it needs
-	// the CRC observed on hardware first, so the manual switch comes first.
-	"O[101],573 MP3 Descramble,Default,DDR Solo Bass Mix;",
+	// The DIO board's MP3 descrambler is per-TITLE: DDR Solo Bass Mix runs the
+	// variant scheme (MAME ksys573.cpp: only its machine calls set_ddrsbm_fpga(true)).
+	// It was the OSD option O[101] "573 MP3 Descramble" until 2026-12-07; now
+	// MiSTer_System573 sets it from the launched title, over the mailbox
+	// (mp3_ctrl_flags[0], see the cfg_ddrsbm connections). Status bit 101 is free.
 `ifdef S573_DEVTOOLS
 	"O[96:95],573 Dbg Field,ch4Q,expQ,cnt/sz,wrAddr;",
 `endif
@@ -847,6 +841,10 @@ wire [15:0] wio_din;
 wire [15:0] wio_dout;
 wire [6:0]  wio_user_out;
 
+// HPS-owned control flags (s573_hps_ext CMD_573_CTRL word2): bit0 = cfg_ddrsbm, the
+// title's MP3 descramble scheme, set by MiSTer_System573 (cleared by a core reset
+// until its next exchange); bit1 = mp3_drain_en.
+wire [15:0] mp3_ctrl_flags;
 s573_hps_ext hps_ext
 (
 	.clk_sys(clk_1x),
@@ -870,7 +868,7 @@ s573_hps_ext hps_ext
 	.mp3_key1(dio_key1),
 	.mp3_key2(dio_key2),
 	.mp3_key3(dio_key3),
-	.cfg_ddrsbm(status[101]),
+	.cfg_ddrsbm(mp3_ctrl_flags[0]),          // the title's MP3 scheme, from MiSTer_System573
 	.fpga_ctrl_en(dio_fpga_ctrl[15:13]),
 	.gain_ll(dio_gain_ll), .gain_rr(dio_gain_rr), .gain_stb(dio_gain_stb),
 
@@ -2769,11 +2767,10 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .dio_gain_ll    (dio_gain_ll),
    .dio_gain_rr    (dio_gain_rr),
    .dio_gain_stb   (dio_gain_stb),
-   // MP3 descramble scheme select (MAME set_ddrsbm_fpga). P4b: driven
-   // per-game by the HPS over the SPI mailbox (CMD_573_CTRL bit0 -- the HPS
-   // knows the mounted game; ddrsbm needs 1). Zero until the forked-Main
-   // half exists, so behavior is unchanged from the old 1'b0 tie.
-   .cfg_ddrsbm     (status[101]),
+   // MP3 descramble scheme select (MAME set_ddrsbm_fpga): driven per title by
+   // MiSTer_System573 over the SPI mailbox (CMD_573_CTRL bit0; 1 = DDR Solo Bass
+   // Mix). sim/tb_s573_ddrsbm_auto.v, sim/check_emu_ddrsbm.py.
+   .cfg_ddrsbm     (mp3_ctrl_flags[0]),
    .chart_ofs_ms   (status[106:102]),   // 573 Chart Offset (OSD)
    .card_en        (card_en),
    .card_slot1     (card_slot1),
@@ -3217,8 +3214,7 @@ wire [15:0] spu_l, spu_r;
 // mailbox <-> transport plumbing
 wire [15:0] mp3_fab_pcm_rd;
 wire [15:0] mp3_hps_pcm_wr;
-wire [15:0] mp3_ctrl_flags;      // bit0 RESERVED (the OSD bit O[101] owns the
-                                 // descramble scheme now), bit1 = mp3_drain_en
+// mp3_ctrl_flags is declared above, before the s573_hps_ext instance that drives it
 wire        mp3_dec_frame_sync;
 wire        mp3_dec_frame_idle;
 wire        mp3_evt_ovf;
@@ -3278,7 +3274,7 @@ wire [15:0] mp3_status_flags = {12'd0,
                                 mp3_evt_ovf,           // bit3: event pulses lost (LOUD)
                                 (mp3_buf_level != 0),  // bit2: elastic buffer non-empty
                                 mp3_ctrl_flags[1],     // bit1: drain_en echo
-                                status[101]};          // bit0: cfg_ddrsbm (OSD-owned)
+                                mp3_ctrl_flags[0]};    // bit0: cfg_ddrsbm (HPS-owned, per title)
 
 s573_mp3_pcm u_mp3_pcm (
    .clk            (clk_1x),

@@ -54,9 +54,10 @@ Sources, in the order this project trusts them:
 Settings with no hardware counterpart, kept as options: **573 Chart Offset** (shifts
 the sample counter the game reads, to compensate display/audio latency outside the
 FPGA), **573 Music Level** (a listening preference, see
-`docs/2026-10-30-music-level-and-announcer.md`), **573 MP3 Descramble** (on a board
-the uploaded bitstream decides this; see plan item 2), the per-title control layout
-and PCMCIA slot (on a board, the cabinet wiring).
+`docs/2026-10-30-music-level-and-announcer.md`), the per-title control layout
+and PCMCIA slot (on a board, the cabinet wiring). The MP3 descramble scheme (on a board
+the bitstream the game uploads decides it) is no longer an option: MiSTer_System573 sets
+it from the launched title, as MAME's machine config does (2026-12-07).
 
 ## Replacing behavioural and HPS parts: what is possible
 

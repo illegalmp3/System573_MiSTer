@@ -124,3 +124,12 @@ const char *s573_resolve_cd_set(const char *cd)
     return strcmp(a, b) ? NULL : s573_rs_title_set(rs_title);
 }
 
+
+/* The MP3 descramble scheme for the launched title (s573mp3.cpp sends it to the
+ * core as CMD_573_CTRL bit0 on every poll, which also restores it after a core
+ * reset). Taken from the launcher's title, so staged and MAME-file setups alike
+ * get it; it replaces the OSD option "573 MP3 Descramble" (2026-12-07). */
+int s573_resolve_ddrsbm(void)
+{
+    return s573_rs_title_ddrsbm(rs_title);
+}

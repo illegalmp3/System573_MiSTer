@@ -45,6 +45,10 @@ typedef struct {
 int s573_rs_title(const char *const *names, int n);
 const char *s573_rs_title_set(int title);
 
+/* 1 if the title's MAME machine config turns on the DDR Solo Bass Mix MP3 scheme
+ * (ksys573.cpp: set_ddrsbm_fpga(true) -- only the ddrsbm machine). */
+int s573_rs_title_ddrsbm(int title);
+
 /* One launcher item. `name` as the .mgl gives it (relative to the games folder).
  *    0  nothing to do: the file is in the games folder, or it is not ours
  *       (a path with a folder in it, or a name the table does not know)

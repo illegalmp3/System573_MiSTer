@@ -485,6 +485,8 @@ static void mp3cfg_exchange(s573_cfg_t *f)
     f->gain_seen = (uint8_t)((w[11] >> 8) & 1);
 }
 
+extern int s573_resolve_ddrsbm(void);       /* s573resolve.cpp: the title's MP3 scheme */
+
 static void ctrl_exchange(void)
 {
     uint16_t base = spi_uio_cmd_cont(CMD_573_CTRL);
@@ -496,7 +498,11 @@ static void ctrl_exchange(void)
     if (!core.ctrl_primed) s573_core_adopt_ctrl_baseline(&core, base);
 
     spi_w(s573_core_ctrl_word1(&core));   /* down: {sync, idle} CUMULATIVE */
-    spi_w(core.ctrl_flags);               /* down: bit1 = drain enable     */
+    /* down: bit1 = drain enable; bit0 = the title's MP3 descramble scheme
+     * (s573resolve.cpp: from the launcher's title, ksys573.cpp set_ddrsbm_fpga).
+     * Sent on EVERY exchange: a core reset clears it in the fabric, and the
+     * poll's closing exchange (and the one right after a reset) puts it back. */
+    spi_w((uint16_t)(core.ctrl_flags | (s573_resolve_ddrsbm() ? S573_CTRL_DDRSBM : 0)));
     DisableIO();
 }
 

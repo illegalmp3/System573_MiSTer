@@ -10,7 +10,7 @@ IVFLAGS := -g2005-sv -Wall
 RTL     := ../rtl
 BUILD   := build
 
-TESTS := s573_cfg_trailer s573_sio1_link s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
+TESTS := emu_ddrsbm_wiring s573_ddrsbm_auto s573_cfg_trailer s573_sio1_link s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
 
 # `make` with no target must run the whole suite: the secdata/cddata helper
 # targets were added ABOVE `all`, silently turning `make -C sim` into a no-op
@@ -69,6 +69,7 @@ SRC_s573_hps_ext  := $(RTL)/s573_hps_ext.v
 SRC_s573_mp3_path := $(RTL)/s573_hps_ext.v $(RTL)/s573_pcm_ring.v $(RTL)/s573_mp3_pcm.v $(RTL)/s573_audio_mix.v
 SRC_s573_dio_mux_seam := $(RTL)/s573_ddram_arb.v
 SRC_dio_i2c       := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
+SRC_s573_ddrsbm_auto := $(RTL)/s573_hps_ext.v $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
 SRC_dio_mp3_reload := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
 SRC_k573_mp3dec   := $(RTL)/k573_mp3dec.v
 SRC_k573_mp3stream := $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v
@@ -301,8 +302,15 @@ MGL_SAV_LAST ?=
 # it for good and the timekeeper's partial save then writes the un-restored cassette and
 # timekeeper over the .sav (ddrextrm ERROR 175). S6 is RED under the define, GREEN by default.
 NO_RESTORE_GUARD ?=
+# DDRSBM_OSD=1: tb_s573_ddrsbm_auto wires cfg_ddrsbm from an OSD register (the old
+# O[101] "573 MP3 Descramble", left at its default) instead of MiSTer_System573's
+# mailbox bit: RED (Solo Bass Mix gets the default scheme). GREEN by default.
+DDRSBM_OSD ?=
 HPS_EXT_WIDE_DELTA ?=
 DEFS :=
+ifeq ($(DDRSBM_OSD),1)
+DEFS += -DDDRSBM_OSD
+endif
 ifeq ($(HPS_EXT_WIDE_DELTA),1)
 DEFS += -DHPS_EXT_WIDE_DELTA
 endif
@@ -426,7 +434,7 @@ $(1): | $(BUILD)
 	  echo "        (compile log: $(BUILD)/$(1).log)"; exit 1; \
 	fi
 endef
-$(foreach t,$(TESTS),$(eval $(call RUN_TEST,$(t))))
+$(foreach t,$(filter-out emu_ddrsbm_wiring,$(TESTS)),$(eval $(call RUN_TEST,$(t))))
 
 # gate5_replay -- the gate-5 CDROM-timeout regression bench (sim/tb_gate5_replay.v).
 # It drove the gate-5 fix RED->GREEN (RED against the pre-fix RTL; GREEN now the fix
@@ -442,3 +450,12 @@ $(BUILD):
 
 clean:
 	@rm -rf $(BUILD)
+
+# emu.sv wiring of the MP3 descramble scheme (2026-12-07): every cfg_ddrsbm from
+# mp3_ctrl_flags[0] (MiSTer_System573, per title), no O[101] OSD option. The
+# behaviour of that wiring is tb_s573_ddrsbm_auto; this pins emu.sv to it.
+emu_ddrsbm_wiring: | $(BUILD)
+	@if python3 check_emu_ddrsbm.py $(RTL)/emu.sv > $(BUILD)/emu_ddrsbm_wiring.log 2>&1; then \
+	  echo "  PASS  emu_ddrsbm_wiring"; \
+	else echo "  FAIL  emu_ddrsbm_wiring"; sed 's/^/        /' $(BUILD)/emu_ddrsbm_wiring.log; exit 1; fi
+.PHONY: emu_ddrsbm_wiring

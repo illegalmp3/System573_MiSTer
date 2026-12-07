@@ -17,6 +17,7 @@ int main(int argc, char **argv)
     if (!strcmp(argv[3], "--rom")) first = 7;
     title = s573_rs_title((const char *const *)argv + first, argc - first);
     printf("TITLE\t%d\t%s\n", title, s573_rs_title_set(title));
+    printf("DDRSBM\t%d\t\n", s573_rs_title_ddrsbm(title));
     if (first == 7) {
         uint8_t *buf;
         unsigned long crc = strtoul(argv[4], NULL, 16), size = strtoul(argv[5], NULL, 0);

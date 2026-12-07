@@ -51,7 +51,7 @@ typedef struct {
     int nparts;
     const char *disc, *sha1, *bin;
 } s573_file_t;
-typedef struct { const char *set; const char *parent[2]; const s573_file_t *files; int nfiles; } s573_title_t;
+typedef struct { const char *set; const char *parent[2]; const s573_file_t *files; int nfiles; int ddrsbm; } s573_title_t;
 
 #include "s573_titles.inc"
 
@@ -116,6 +116,11 @@ int s573_rs_title(const char *const *names, int n)
 const char *s573_rs_title_set(int title)
 {
     return (title >= 0 && title < S573_NTITLES) ? s573_titles[title].set : "";
+}
+
+int s573_rs_title_ddrsbm(int title)
+{
+    return (title >= 0 && title < S573_NTITLES) ? s573_titles[title].ddrsbm : 0;
 }
 
 static const s573_file_t *find_file(int title, const char *name)

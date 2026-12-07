@@ -63,9 +63,12 @@ extern "C" {
 #define CMD_573_CTRL         0x6A
 #define CMD_573_MP3CFG       0x6B
 
-/* CMD_573_CTRL word2 (ctrl_flags). bit0 is RESERVED: the descramble scheme is
- * OSD-owned now (emu.sv: status[101] -> k573dio), so writing it does nothing. */
-#define S573_CTRL_RESERVED0  0x0001
+/* CMD_573_CTRL word2 (ctrl_flags). bit0 = the MP3 descramble scheme (emu.sv:
+ * ctrl_flags[0] -> k573dio cfg_ddrsbm): 1 for DDR Solo Bass Mix, the only machine
+ * MAME's ksys573.cpp runs with set_ddrsbm_fpga(true). s573mp3.cpp sends it for the
+ * launched title on every exchange (it replaced the OSD option O[101], 2026-12-07);
+ * the fabric clears it on a core reset and the next exchange restores it. */
+#define S573_CTRL_DDRSBM     0x0001
 #define S573_CTRL_DRAIN_EN   0x0002
 
 /* CMD_573_MP3CFG word8: {12'd0, fpga_ctrl[15:13], cfg_ddrsbm} */

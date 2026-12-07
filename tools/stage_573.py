@@ -227,7 +227,6 @@ MGL_HEAD = """<!--
     573 PCMCIA Card = {osdcard}
     573 Controls    = {cab}
     573 Boot Device = {boot}
-    573 MP3 Descramble = DEFAULT
 
   Six items max: Main parses at most SIX file/reset items per .mgl
   (mra_loader.h mgl_item_struct item[6]) and silently drops the rest. This is
