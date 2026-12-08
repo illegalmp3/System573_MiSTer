@@ -613,8 +613,13 @@ module k573dio #(
                 last_beat <= 22'd0; last_v <= 1'b0;
                 wf_wp <= 10'd0; wf_rp <= 10'd0; wf_cnt <= 11'd0; ovf <= 1'b0;
                 est <= E_IDLE; rd_who <= W_CPU; poison <= 1'b0;
-                mem_rd_req <= 1'b0; mem_rd_addr <= 22'd0;
-                mem_wr_req <= 1'b0; mem_wr_addr <= 24'd0; mem_wr_data <= 16'd0;
+                // only the REQUESTS are reset. The address/data registers hold:
+                // s573_ddram_arb finishes an op that is on the bus when a reset
+                // cuts the handshake (Avalon: a command stays until accepted),
+                // and zeroing them here would turn an in-flight write into
+                // "write 0 to word 0" (2026-12-07, tb_s573_ddram_arb_reset)
+                mem_rd_req <= 1'b0;
+                mem_wr_req <= 1'b0;
                 s_rdy_r <= 1'b0; s_dat_r <= 16'd0;
             end else begin
                 s_rdy_r <= 1'b0;

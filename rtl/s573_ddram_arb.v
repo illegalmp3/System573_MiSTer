@@ -31,6 +31,22 @@
 // are same-PLL, edge-aligned, so level sampling across is an ordinary related-
 // clock path (the PSX core relies on the same relationship throughout).
 //
+// RESET (2026-12-07): this module is a MONITOR of a bus that is never reset --
+// the PSX master (psx/rtl/ddram.sv) has no reset input and the DDR3 port behind
+// us has none either -- so none of its state may be cleared by the core reset
+// either. `rst` is deliberately UNUSED; every register starts from its power-up
+// value. Clearing rd_pend/wr_rem with beats or a write burst in flight left them
+// permanently wrong (a returning beat wrapped rd_pend to 0xFFF), after which the
+// DIO was granted only mid-PSX-transaction: slow, and with read beats delivered
+// to the wrong side. Clearing dstate dropped a DIO command off the bus mid-wait
+// and handed its read beat to the PSX. Seen on hardware: ddrsbm, OSD Reset
+// taken while a song streamed, DIO RAM test 22G/22H/22J BAD (session-00052).
+// A DIO op whose client lets go of its request before completion (the client
+// was reset) is still finished on the bus -- a read's beat is consumed here --
+// but is NOT acked ("abandoned"), so a client that requests again straight out
+// of its reset can never take the old op's ack as its own.
+// Bench: sim/tb_s573_ddram_arb_reset.v (RED on the pre-fix RTL).
+//
 // Verilog-2005. Released under the GNU GPL v2.
 // -----------------------------------------------------------------------------
 module s573_ddram_arb #(
@@ -39,7 +55,7 @@ module s573_ddram_arb #(
     parameter [28:0] DIO_BASE_BEAT = 29'h0640_0000
 )(
     input  wire        clk,             // DDRAM_CLK domain (clk_2x)
-    input  wire        rst,
+    input  wire        rst,             // UNUSED on purpose -- see RESET above
 
     // ---- upstream: the real MiSTer DDRAM port ----
     input  wire        ddr_busy,
@@ -67,29 +83,30 @@ module s573_ddram_arb #(
     // read: one 64-bit beat
     input  wire        dio_rd_req,
     input  wire [21:0] dio_rd_addr,     // beat index within the 32 MiB window
-    output reg  [63:0] dio_rd_data,
-    output reg         dio_rd_ack,
+    output reg  [63:0] dio_rd_data = 64'd0,
+    output reg         dio_rd_ack  = 1'b0,
     // write: one 16-bit word, posted by the client's FIFO
     input  wire        dio_wr_req,
     input  wire [23:0] dio_wr_addr,     // 16-bit word index within the window
     input  wire [15:0] dio_wr_data,
-    output reg         dio_wr_ack
+    output reg         dio_wr_ack  = 1'b0
 );
     localparam [1:0] D_IDLE = 2'd0,  // passthrough; watch for a grantable DIO op
                      D_CMD  = 2'd1,  // DIO command on the bus, awaiting !ddr_busy
                      D_DATA = 2'd2,  // DIO read issued, awaiting its DOUT_READY
                      D_END  = 2'd3;  // ack held, waiting for the req to drop
 
-    reg [1:0] dstate;
-    reg       d_rd;                  // current DIO op is a read
+    reg [1:0] dstate = D_IDLE;
+    reg       d_rd   = 1'b0;         // current DIO op is a read
+    reg       d_aban = 1'b0;         // its client let go before completion
 
     // PSX-side transaction tracking. rd_pend counts read beats issued-but-not-
     // returned (+= BURSTCNT per accepted read command, -= 1 per routed beat).
     // wr_rem counts the write-burst beats still owed after an accepted WE (Avalon
     // masters may gap WE mid-burst, and the slave counts beats from the first
     // command's burstcount -- a DIO op interleaved mid-burst would corrupt it).
-    reg [11:0] rd_pend;
-    reg [7:0]  wr_rem;
+    reg [11:0] rd_pend = 12'd0;
+    reg [7:0]  wr_rem  = 8'd0;
 
     wire psx_rd_acc = psx_rd & ~psx_busy;
     wire psx_wr_acc = psx_we & ~psx_busy;
@@ -117,46 +134,55 @@ module s573_ddram_arb #(
     assign psx_dout       = ddr_dout;
     assign psx_dout_ready = ddr_dout_ready & (dstate != D_DATA);
 
-    always @(posedge clk) begin
-        if (rst) begin
-            dstate      <= D_IDLE;
-            d_rd        <= 1'b0;
-            rd_pend     <= 12'd0;
-            wr_rem      <= 8'd0;
-            dio_rd_ack  <= 1'b0;
-            dio_wr_ack  <= 1'b0;
-            dio_rd_data <= 64'd0;
-        end else begin
-            // PSX transaction tracking (accept and return can coincide)
-            rd_pend <= rd_pend + (psx_rd_acc ? {4'd0, psx_burstcnt} : 12'd0)
-                               - (psx_rdy    ? 12'd1                : 12'd0);
-            if (psx_wr_acc)
-                wr_rem <= (wr_rem == 8'd0) ? (psx_burstcnt - 8'd1) : (wr_rem - 8'd1);
+    // the current op's request, as its client drives it now
+    wire d_req = d_rd ? dio_rd_req : dio_wr_req;
 
-            case (dstate)
-                D_IDLE: if ((dio_wr_pend | dio_rd_pend) && psx_idle) begin
-                    d_rd   <= ~dio_wr_pend;      // drain writes first
-                    dstate <= D_CMD;
-                end
-                D_CMD: if (!ddr_busy) begin      // command accepted this cycle
+    always @(posedge clk) begin
+        // PSX transaction tracking (accept and return can coincide). Never
+        // reset: see RESET in the header.
+        rd_pend <= rd_pend + (psx_rd_acc ? {4'd0, psx_burstcnt} : 12'd0)
+                           - (psx_rdy    ? 12'd1                : 12'd0);
+        if (psx_wr_acc)
+            wr_rem <= (wr_rem == 8'd0) ? (psx_burstcnt - 8'd1) : (wr_rem - 8'd1);
+
+        case (dstate)
+            D_IDLE: if ((dio_wr_pend | dio_rd_pend) && psx_idle) begin
+                d_rd   <= ~dio_wr_pend;          // drain writes first
+                d_aban <= 1'b0;
+                dstate <= D_CMD;
+            end
+            D_CMD: begin
+                // the command stays on the bus until accepted (Avalon), even if
+                // the client lets go meanwhile -- it is then finished unacked
+                if (!d_req) d_aban <= 1'b1;
+                if (!ddr_busy) begin             // command accepted this cycle
                     if (d_rd)
                         dstate <= D_DATA;
+                    else if (d_aban || !d_req)
+                        dstate <= D_IDLE;        // abandoned write: no ack
                     else begin
                         dio_wr_ack <= 1'b1;
                         dstate     <= D_END;
                     end
                 end
-                D_DATA: if (ddr_dout_ready) begin
-                    dio_rd_data <= ddr_dout;
-                    dio_rd_ack  <= 1'b1;
-                    dstate      <= D_END;
+            end
+            D_DATA: begin
+                if (!d_req) d_aban <= 1'b1;
+                if (ddr_dout_ready) begin        // our beat: never the PSX's
+                    if (d_aban || !d_req)
+                        dstate <= D_IDLE;        // abandoned read: beat discarded
+                    else begin
+                        dio_rd_data <= ddr_dout;
+                        dio_rd_ack  <= 1'b1;
+                        dstate      <= D_END;
+                    end
                 end
-                D_END: if (d_rd ? ~dio_rd_req : ~dio_wr_req) begin
-                    dio_rd_ack <= 1'b0;
-                    dio_wr_ack <= 1'b0;
-                    dstate     <= D_IDLE;
-                end
-            endcase
-        end
+            end
+            D_END: if (!d_req) begin
+                dio_rd_ack <= 1'b0;
+                dio_wr_ack <= 1'b0;
+                dstate     <= D_IDLE;
+            end
+        endcase
     end
 endmodule

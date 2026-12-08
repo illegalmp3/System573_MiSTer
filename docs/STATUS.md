@@ -99,9 +99,13 @@ Digital I/O readback values, comment and page corrections); it is in the current
   PLAYING; MAME's model starts it when the frame is DECODED
   (docs/2026-10-02-project-review.md, finding A). The player reports sync as
   spot-on, so nothing is planned unless real-hardware evidence says otherwise.
-* By inspection only, never observed: s573_ddram_arb's read count across a reset,
-  s573_cdimg S_STREAM on a short transfer, an auto-save armed by a cassette write
-  during play (same review, finding F).
+* DIO RAM test 22G/22H/22J BAD after an OSD Reset taken while a song streams
+  (ddrsbm, 2026-12-07): s573_ddram_arb cleared its bus bookkeeping on the core reset
+  while the DDR3 port and the PSX master (neither is ever reset) had traffic in
+  flight. Fixed in RTL and simulated (docs/2026-12-07-dio-ram-reset.md); waiting
+  for a hardware check.
+* By inspection only, never observed: s573_cdimg S_STREAM on a short transfer, an
+  auto-save armed by a cassette write during play (same review, finding F).
 * Digital I/O MP3 registers follow MAME, not psx-spx's board measurements (feeder
   start/end word, 0xa0-0xa6 readback, key reload rules, 0xaa bit meanings, the LRCK
   sample counter): docs/2026-11-02-source-review.md D1, plan in EMULATION.md.
@@ -123,7 +127,7 @@ Digital I/O readback values, comment and page corrections); it is in the current
 | bitstream | job 763 (`ca54cf7`, placement seed 11), HDMI + analog: 36,165 ALM (86 %), worst setup +0.048 ns (pll_hdmi) / hold +0.068 ns, all corners. Deployed 2026-11-29; the v0.4.0 release build (docs/2026-11-27-snac-pads.md). The pll_hdmi setup path is marginal: 6 of the 10 seeds tried for the SNAC builds missed it by 0.02-0.33 ns. Previous: job 752 (`57cc37f`), job 657 (`db97ddd`) |
 | firmware | Main_MiSTer release 2026-10-10 + `support/s573` (MP3 service, card reader service, SNAC pad log, CD trace hook, .sav grow hook, card slot guard); job 761 build |
 | PSX core | `psx/` submodule + `psx_patches/` (list and order: `tools/apply_psx_patches.sh`) |
-| tests | `sim/`: 80 Icarus benches; `support/s573/tests`: `make test mutate`, `make wio wio-red` (needs 885a01.bin + a DDR GAME.DAT) |
+| tests | `sim/`: 84 Icarus benches; `support/s573/tests`: `make test mutate`, `make wio wio-red` (needs 885a01.bin + a DDR GAME.DAT) |
 
 ## How things are done here
 

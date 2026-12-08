@@ -4,6 +4,8 @@
 // REAL s573_ddram_arb @ clk_2x + VERBATIM emu.sv DIO read mux @ clk_1x,
 // k573dio-cadence client + ring-cadence client + random PSX traffic +
 // dio write traffic + random multi-cycle resets.
+// The DDR model and the PSX master are NOT reset by `reset` (neither is in the
+// hardware: f2sdram, psx/rtl/ddram.sv); only the arb, the mux and the clients are.
 // Checks: no stale/cross ack, data-per-address integrity per client,
 // PSX beat integrity (DIO beats must be eaten), no deadlock, fairness.
 `timescale 1ns/1ps
@@ -47,9 +49,11 @@ module tb_s573_dio_mux_seam;
     always @(posedge clk2) begin
         busy_r <= ($random(seed) % 10) < 3;   // ~30% busy
         ddr_dout_ready <= 0;
-        if (reset) begin
-            q_wp <= 0; q_rp <= 0;
-        end else begin
+        // NOT reset by the core reset: the DDR3 port (f2sdram) never is, so beats
+        // in flight when `reset` asserts still come back (2026-12-07: this model
+        // used to drop them, which is what let the old arbiter clear its own
+        // bookkeeping on reset -- see tb_s573_ddram_arb_reset.v)
+        begin
             if (ddr_rd && !ddr_busy) begin
                 for (bi = 0; bi < ddr_burstcnt; bi = bi + 1)
                     q_addr[q_wp + bi[7:0]] <= ddr_addr + bi[28:0];
@@ -81,9 +85,8 @@ module tb_s573_dio_mux_seam;
     reg [7:0]  wr_left = 0;
     integer    r;
     always @(posedge clk2) begin
-        if (reset) begin
-            pst <= 0; psx_rd <= 0; psx_we <= 0; pq_wp <= 0; pq_rp <= 0; wr_left <= 0;
-        end else begin
+        // NOT reset either: psx/rtl/ddram.sv has no reset input at all
+        begin
             // check returned beats (may arrive any time)
             if (psx_dout_ready) begin
                 if (pq_wp == pq_rp) begin
