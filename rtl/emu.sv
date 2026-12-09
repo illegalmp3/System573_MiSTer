@@ -795,6 +795,15 @@ wire mdec15_fast    = 1'b0;   // release build: upstream MDEC timing ("Accurate"
 wire [15:0] prof_flips, prof_vblanks, prof_paused_k, prof_stall_k, prof_gpu_k, prof_mdec_k, prof_mdec_mb;
 wire [111:0] profg_dbg112 = {prof_mdec_mb, prof_mdec_k, prof_gpu_k, prof_stall_k, prof_paused_k, prof_vblanks, prof_flips};
 wire [47:0] prof_fliphist;                         // STATUS words 34..36
+// S573_PROF_PSX (off by default, 2026-12-08): the PSX-side profilers below were built for
+// the ddrextrm frame-rate hunt and cost ~370 ALUT / ~350 registers at 98 % LABs, where the
+// HDMI scaler (ascal) stops meeting timing. Off, their STATUS words and the PC profile read
+// 0 and s573mp3 prints no profg / fliph / pcprof lines. s573_prof (loop=N/s) stays.
+// Turn on with VERILOG_MACRO "S573_PROF_PSX=1" in the qsf for a slowdown investigation.
+wire [31:0] psx_dbg_pc;
+wire  [8:0] pcprof_addr;
+wire [15:0] pcprof_data, pcprof_samples, pcprof_ram_hi, pcprof_bios, pcprof_other;
+`ifdef S573_PROF_PSX
 s573_prof_gpu u_prof_gpu (
    .clk(clk_1x), .rst(reset_or),
    .flip(psx_dbg_flip), .vblank(psx_dbg_vblank),
@@ -808,15 +817,17 @@ s573_prof_gpu u_prof_gpu (
 // PC-sampling profile (s573_prof_pc.v, tap from psx_patches 0031) -> CMD_573_PCPROF.
 // The occupancy levels above cannot tell a spin-wait from work; this says WHERE
 // the CPU's time goes, in 2 KB bins over the game executable, once a second.
-wire [31:0] psx_dbg_pc;
-wire  [8:0] pcprof_addr;
-wire [15:0] pcprof_data, pcprof_samples, pcprof_ram_hi, pcprof_bios, pcprof_other;
 s573_prof_pc u_prof_pc (
    .clk(clk_1x), .rst(reset_or), .pc(psx_dbg_pc),
    .rd_addr(pcprof_addr), .rd_data(pcprof_data),
    .cnt_samples(pcprof_samples), .cnt_ram_hi(pcprof_ram_hi),
    .cnt_bios(pcprof_bios), .cnt_other(pcprof_other)
 );
+`else
+assign {prof_flips, prof_vblanks, prof_paused_k, prof_stall_k, prof_gpu_k, prof_mdec_k, prof_mdec_mb} = 112'd0;
+assign prof_fliphist = 48'd0;
+assign {pcprof_data, pcprof_samples, pcprof_ram_hi, pcprof_bios, pcprof_other} = 80'd0;
+`endif
 // ---- SIO1's cable: the far end, carried to the HPS (s573_sio1_link.v) ----
 wire        sio1_dtr, sio1_rts, sio1_tx_stb, sio1_rx_valid, sio1_rx_take;
 wire [7:0]  sio1_tx_byte, sio1_rx_byte;
