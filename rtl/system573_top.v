@@ -334,7 +334,7 @@ module system573_top #(
     wire [7:0]  sec_in;
     assign dio_dbg_cnt[47:41] = 7'd0;
 
-    s573_seccart #(.DS_SERIAL(CART_SERIAL), .DS_CLK_HZ(CLK_FREQ_HZ)) u_seccart (
+    s573_seccart #(.DS_SERIAL(CART_SERIAL), .DS_CLK_HZ(CLK_FREQ_HZ), .X76_TWC_CLKS(CLK_FREQ_HZ / 200)) u_seccart (
         .clk(clk), .rst(rst),
         .cart_type(sec_cart_type),
         .latch_we(sel_seclatch & exp1_we), .d_latch(exp1_wdata[7:0]),

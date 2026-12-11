@@ -14,7 +14,9 @@ module tb_x76f100;
     wire sda_o;
     integer errors = 0;
 
-    x76f100 #(.READ_PASSWORD(READ_PASSWORD), .WRITE_PASSWORD(WRITE_PASSWORD)) dut (
+    // MAME-timed sequence (one 0x55, no ACK polling): no write-cycle busy time.
+    // tb_x76f100_datasheet checks the busy time and ACK polling.
+    x76f100 #(.READ_PASSWORD(READ_PASSWORD), .WRITE_PASSWORD(WRITE_PASSWORD), .TWC_CLKS(0)) dut (
         .clk(clk), .rst(rst), .cs(cs), .sec_rst(sec_rst),
         .scl(scl), .sda_i(sda_m), .sda_o(sda_o)
     );

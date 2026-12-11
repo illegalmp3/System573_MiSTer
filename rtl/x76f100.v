@@ -9,9 +9,22 @@
 // back on IO0, 0x1f400006 bit 2) to authenticate with an 8-byte password and then
 // read or write the 112 data bytes.
 //
-// The protocol is MAME's machine/x76f100.cpp (no X76F100 data sheet is in the
-// project's sources; psx-spx confirms the response-to-reset ID 19 00 aa 55, LSB
-// first, and the 112-byte capacity):
+// Written from MAME's machine/x76f100.cpp, then checked against the Xicor X76F100
+// data sheet (REV 1.0 6/22/00) on 2026-12-08; the four places the data sheet
+// differs from MAME follow the data sheet (marked "data sheet" below):
+//   * an illegal command byte gets no ACK and returns the part to standby (only
+//     100sssst sector read/write, 0xFC change write password, 0xFE change read
+//     password are commands);
+//   * a write takes effect on the STOP after exactly 8 data bytes; more or fewer
+//     leave the sector (or password) unchanged;
+//   * a sequential read wraps from the last sector to the first (MAME streams 0);
+//   * after the password, and after a write, a nonvolatile write cycle runs (tWC,
+//     5 ms typ.): 0x55 / command ACK polling gets no ACK until it ends.
+// psx-spx confirms the response-to-reset ID 19 00 aa 55, LSB first, and the
+// 112-byte capacity. Retry-counter overflow is NOT modelled as a clear in the
+// build: the data sheet clears the array and both passwords after 8 wrong
+// passwords, and a model bug there would erase a user's cassette save.
+// The protocol:
 //
 //   * RST 0->1 (while CS low) starts a 4-byte "response to reset" stream
 //     (0x19,0x00,0xAA,0x55) clocked out LSB-first on each FALLING SCL edge,
@@ -39,7 +52,13 @@
 // -----------------------------------------------------------------------------
 module x76f100 #(
     parameter [63:0] READ_PASSWORD  = 64'h0000_0000_0000_0000,
-    parameter [63:0] WRITE_PASSWORD = 64'h0000_0000_0000_0000
+    parameter [63:0] WRITE_PASSWORD = 64'h0000_0000_0000_0000,
+    // Nonvolatile write cycle after a password and after a sector / password
+    // write: the part answers ACK polling with no-ACK until it ends. Xicor X76F100
+    // data sheet (REV 1.0 6/22/00): tWC 5 ms typical, 10 ms max. 5 ms at the
+    // 33.8688 MHz system clock. 0 = no busy time (benches that replay a fixed
+    // MAME-timed trace).
+    parameter integer TWC_CLKS = 169344
 )(
     input  wire clk,        // system clock (the model samples the pins on this)
     input  wire rst,        // system reset: clears the volatile bit-bang state
@@ -140,6 +159,9 @@ module x76f100 #(
     reg [7:0] shift;
     reg [7:0] command;
     reg [3:0] retry;    // failed-password counter
+    reg [23:0] busy;    // data sheet: nonvolatile write cycle in progress (tWC)
+    reg        wr_pend; // 8 data bytes received, waiting for the STOP that commits them
+    reg        wr_over; // more than 8 bytes: the write is void (data sheet)
     reg       pw_ok;
 
     // ---- edge detection ----
@@ -160,12 +182,48 @@ module x76f100 #(
     reg       match;
     integer   j;
 
+    // `make X76_MAME_RULES=1 ...` compiles MAME's x76f100.cpp behaviour (no busy
+    // time, any command accepted, a write lands on the 8th byte, reads past the
+    // end stream 0) -- tb_x76f100_datasheet is RED under it.
+`ifdef X76_MAME_RULES
+    localparam MAME_RULES = 1'b1;
+`else
+    localparam MAME_RULES = 1'b0;
+`endif
+
+    // the write a STOP (or, with MAME_RULES, the 8th byte) commits; `last` is the
+    // 8th byte when it has not reached wbuf yet (MAME path)
+    task commit_write(input use_last);
+        begin
+            if (command == CMD_CHG_WPW) begin
+                for (j = 0; j < 7; j = j + 1) wpw[j] <= wbuf[j];
+                wpw[7] <= use_last ? shift : wbuf[7];
+            end else if (command == CMD_CHG_RPW) begin
+                for (j = 0; j < 7; j = j + 1) rpw[j] <= wbuf[j];
+                rpw[7] <= use_last ? shift : wbuf[7];
+            end else begin
+                for (j = 0; j < 7; j = j + 1) brst_buf[j] <= wbuf[j];
+                brst_buf[7] <= use_last ? shift : wbuf[7];
+                brst_base <= {command[4:1], 3'b000};
+                brst_kick <= 1'b1;
+            end
+            if (!MAME_RULES) busy <= TWC_CLKS;
+        end
+    endtask
+
+    wire       cmd_ok = MAME_RULES || (shift[7:5] == 3'b100) || (shift == CMD_CHG_WPW) || (shift == CMD_CHG_RPW);
+
     // ----- data[] read address, one cycle ahead of the ST_READ consumer -----
     // The read offset {command[4:1],3'b000}+bytec can run past the 112-byte body
     // (the device streams 0x00 there). Track an in-range address and an OOB flag so
     // the registered read returns the right byte (or 0) when shifted out.
-    wire [7:0] rd_off_next = {command[4:1], 3'b000} + bytec;
-    wire       rd_oob_next = (rd_off_next >= 8'd112);
+    // data sheet: "after the last sector, the address wraps to the first sector"
+    wire [8:0] rd_sum  = {1'b0, command[4:1], 3'b000} + {1'b0, bytec};   // <= 375
+    wire [8:0] rd_m1   = (rd_sum >= 9'd336) ? rd_sum - 9'd336 :
+                         (rd_sum >= 9'd224) ? rd_sum - 9'd224 : rd_sum;
+    wire [7:0] rd_off_next = MAME_RULES ? rd_sum[7:0]
+                           : ((rd_m1 >= 9'd112) ? (rd_m1 - 9'd112) : rd_m1[7:0]);
+    wire       rd_oob_next = MAME_RULES && (rd_sum >= 9'd112);
     reg        rd_oob;
 
     // ----- RAM port: the ONLY place data[] is read or written (block-RAM cell) -----
@@ -228,12 +286,16 @@ module x76f100 #(
             shift   <= 8'd0;
             command <= 8'd0;
             retry   <= 4'd0;
+            busy    <= 24'd0;
+            wr_pend <= 1'b0;
+            wr_over <= 1'b0;
             pw_ok   <= 1'b0;
             sda_o   <= 1'b0;
             brst_kick <= 1'b0;
             for (j = 0; j < 8; j = j + 1) wbuf[j] <= 8'h00;
         end else begin
             brst_kick <= 1'b0;   // FSM burst request is a one-shot pulse
+            if (busy != 24'd0) busy <= busy - 24'd1;
             // ===== chip select transitions =====
             if (pcs != 1'b0 && cs == 1'b0)              // enable: 1->0
                 state <= ST_STOP;
@@ -253,6 +315,11 @@ module x76f100 #(
                 // ===== start / stop conditions (SDA edge while SCL high) =====
                 if (scl != 1'b0) begin
                     if (psda == 1'b0 && sda_i != 1'b0) begin     // stop: SDA 0->1
+                        // data sheet: the STOP after exactly 8 bytes starts the write
+                        if (state == ST_WRITE && wr_pend && !wr_over && !MAME_RULES)
+                            commit_write(1'b0);
+                        wr_pend <= 1'b0;
+                        wr_over <= 1'b0;
                         state <= ST_STOP;
                         sda_o <= 1'b0;
                     end else if (psda != 1'b0 && sda_i == 1'b0) begin // start: 1->0
@@ -292,9 +359,18 @@ module x76f100 #(
                             shift <= 8'd0;
                             case (state)
                                 ST_CMD: begin
-                                    command <= shift;
-                                    state   <= ST_PW;
-                                    bytec   <= 8'd0;
+                                    if (!cmd_ok || busy != 24'd0) begin
+                                        // data sheet: an illegal command, or ACK polling
+                                        // during a write cycle, gets no ACK -> standby
+                                        sda_o <= 1'b1;
+                                        state <= ST_STOP;
+                                    end else begin
+                                        command <= shift;
+                                        state   <= ST_PW;
+                                        bytec   <= 8'd0;
+                                        wr_pend <= 1'b0;
+                                        wr_over <= 1'b0;
+                                    end
                                 end
                                 ST_PW: begin
                                     wbuf[bytec] <= shift;
@@ -324,6 +400,7 @@ module x76f100 #(
                                               : (shift != wpw[7]))
                                             match = 1'b0;
                                         pw_ok <= match;
+                                        if (!MAME_RULES) busy <= TWC_CLKS;   // data sheet: always a nonvolatile cycle
                                         if (!match) begin
                                             if (retry == 4'd7) begin
                                                 // lockout: zero the passwords.
@@ -347,7 +424,9 @@ module x76f100 #(
                                         bytec <= bytec + 8'd1;
                                 end
                                 ST_VERIFY: begin
-                                    if (shift == CMD_ACK) begin
+                                    if (shift == CMD_ACK && busy != 24'd0) begin
+                                        sda_o <= 1'b1;   // data sheet: still busy -> no ACK, poll again
+                                    end else if (shift == CMD_ACK) begin
                                         if (pw_ok) begin
                                             retry <= 4'd0;
                                             if ((command & 8'h81) == 8'h81)
@@ -359,28 +438,19 @@ module x76f100 #(
                                     end
                                 end
                                 ST_WRITE: begin
-                                    wbuf[bytec] <= shift;
-                                    if (bytec == 8'd7) begin
-                                        if (command == CMD_CHG_WPW) begin
-                                            for (j = 0; j < 7; j = j + 1)
-                                                wpw[j] <= wbuf[j];
-                                            wpw[7] <= shift;
-                                        end else if (command == CMD_CHG_RPW) begin
-                                            for (j = 0; j < 7; j = j + 1)
-                                                rpw[j] <= wbuf[j];
-                                            rpw[7] <= shift;
-                                        end else begin
-                                            // hand the 8-byte block to the burst engine,
-                                            // which serialises it to the single data[]
-                                            // write port (one byte per clock).
-                                            for (j = 0; j < 7; j = j + 1) brst_buf[j] <= wbuf[j];
-                                            brst_buf[7] <= shift;
-                                            brst_base   <= {command[4:1], 3'b000};
-                                            brst_kick   <= 1'b1;
-                                        end
-                                        bytec <= 8'd0;
-                                    end else
-                                        bytec <= bytec + 8'd1;
+                                    // data sheet: exactly 8 bytes, committed by the STOP
+                                    // (the burst engine then serialises the block to the
+                                    // single data[] write port, one byte per clock)
+                                    if (MAME_RULES) begin
+                                        wbuf[bytec[2:0]] <= shift;
+                                        if (bytec == 8'd7) begin commit_write(1'b1); bytec <= 8'd0; end
+                                        else bytec <= bytec + 8'd1;
+                                    end else if (wr_pend) wr_over <= 1'b1;
+                                    else begin
+                                        wbuf[bytec[2:0]] <= shift;
+                                        if (bytec == 8'd7) wr_pend <= 1'b1;
+                                        else bytec <= bytec + 8'd1;
+                                    end
                                 end
                             endcase
                         end

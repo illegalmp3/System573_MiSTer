@@ -79,7 +79,7 @@ module tb_s573_seccart_dual;
 
     wire io0_out_a, io0_out_b, io0_out_c; wire [7:0] in_a, in_b, in_c;
     wire [63:0] dbg_a, dbg_b, dbg_c;
-    s573_seccart #(.DS_CLK_HZ(1_000_000)) dut_a (
+    s573_seccart #(.X76_TWC_CLKS(0), .DS_CLK_HZ(1_000_000)) dut_a (
         .clk(clk), .rst(rst), .cart_type(2'd2),
         .latch_we(latch_we_a), .d_latch(dla), .io0_dir(io0_a),
         .load_eep_we(ea_we), .load_eep_addr(ea_addr), .load_eep_data(ea_data),
@@ -92,7 +92,7 @@ module tb_s573_seccart_dual;
         .sec_zs01_state(), .sec_rtr_edges(), .sec_in_rtr(), .sec_rtr_emit(),
         .sec_io0(io0_out_a), .sec_in(in_a), .sec_drdy(), .sec_irdy(),
         .zs01_dump_addr(8'd0), .zs01_dump_data(), .zs01_nv_wr());
-    s573_seccart #(.DS_CLK_HZ(1_000_000)) dut_b (
+    s573_seccart #(.X76_TWC_CLKS(0), .DS_CLK_HZ(1_000_000)) dut_b (
         .clk(clk), .rst(rst), .cart_type(2'd2),
         .latch_we(latch_we_b), .d_latch(dlb), .io0_dir(io0_b),
         .load_eep_we(eb_we), .load_eep_addr(eb_addr), .load_eep_data(eb_data),
@@ -106,7 +106,7 @@ module tb_s573_seccart_dual;
         .sec_io0(io0_out_b), .sec_in(in_b), .sec_drdy(), .sec_irdy(),
         .zs01_dump_addr(8'd0), .zs01_dump_data(), .zs01_nv_wr());
     // DUT C (ddr3ma): cart_type 0 (X76F100 game)
-    s573_seccart #(.DS_CLK_HZ(1_000_000)) dut_c (
+    s573_seccart #(.X76_TWC_CLKS(0), .DS_CLK_HZ(1_000_000)) dut_c (
         .clk(clk), .rst(rst), .cart_type(2'd0),
         .latch_we(latch_we_c), .d_latch(dlc), .io0_dir(1'b1),   // X76-only DUT: SDA output enabled (host_sda)
         .load_eep_we(ec_we), .load_eep_addr(ec_addr), .load_eep_data(ec_data),

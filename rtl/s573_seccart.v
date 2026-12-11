@@ -52,7 +52,11 @@ module s573_seccart #(
     parameter [63:0]  READ_PASSWORD  = 64'h0000_0000_0000_0000,
     parameter [63:0]  WRITE_PASSWORD = 64'h0000_0000_0000_0000,
     parameter [47:0]  DS_SERIAL      = 48'h0000_0000_0001,
-    parameter integer DS_CLK_HZ      = 1_000_000
+    parameter integer DS_CLK_HZ      = 1_000_000,
+    // X76F100 nonvolatile write cycle (tWC, 5 ms typ., Xicor data sheet) in clocks of
+    // this module's clock; the top level passes CLK_FREQ_HZ / 200. 0 = none
+    // (benches that replay MAME-timed sequences without ACK polling).
+    parameter integer X76_TWC_CLKS   = 169344
 )(
     input  wire        clk,
     input  wire        rst,
@@ -187,7 +191,7 @@ module s573_seccart #(
     // The .u1 download (not the ZS01 NVRAM restore) -- what the X76 models may take.
     wire game_eep_we = load_eep_we & ~load_eep_zs01_only;
 
-    x76f100 #(.READ_PASSWORD(READ_PASSWORD), .WRITE_PASSWORD(WRITE_PASSWORD)) eeprom100 (
+    x76f100 #(.READ_PASSWORD(READ_PASSWORD), .WRITE_PASSWORD(WRITE_PASSWORD), .TWC_CLKS(X76_TWC_CLKS)) eeprom100 (
         .clk(clk), .rst(rst),
         .cs(sel100 ? eeprom_cs : 1'b1), .sec_rst(d_q[3]),
         .scl(d_q[1]), .sda_i(host_sda), .sda_o(sda100_o),
@@ -225,7 +229,7 @@ module s573_seccart #(
     // The install X76F100 (cassyyi titles: ddr3ma-class, ddrs2k, dsfdct). Loaded only
     // from the install pack; an X76F041-sized pack leaves its first 132 B here unused.
     wire sda100i_o;
-    x76f100 inst100 (
+    x76f100 #(.TWC_CLKS(X76_TWC_CLKS)) inst100 (
         .clk(clk), .rst(rst),
         .cs(sel100i ? eeprom_cs : 1'b1), .sec_rst(d_q[3]),
         .scl(d_q[1]), .sda_i(host_sda), .sda_o(sda100i_o),

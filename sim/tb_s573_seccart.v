@@ -61,7 +61,7 @@ module tb_s573_seccart;
     // the enable set, as the Konami X76 driver does (docs/2026-09-14-ddrusa-zs01-sda-is-control-bit6.md).
     reg x_oe = 1'b0;
 
-    s573_seccart #(.READ_PASSWORD(READ_PASSWORD), .DS_SERIAL(DS_SERIAL), .DS_CLK_HZ(1_000_000)) dut (
+    s573_seccart #(.X76_TWC_CLKS(0), .READ_PASSWORD(READ_PASSWORD), .DS_SERIAL(DS_SERIAL), .DS_CLK_HZ(1_000_000)) dut (
         .clk(clk), .rst(rst),
         .cart_type(2'd0),
         .latch_we(latch_we), .d_latch(dl), .io0_dir(x_oe),   // 0x1f500000 bit 6: SDA output enable (s573_seccart host_sda)
@@ -81,7 +81,7 @@ module tb_s573_seccart;
 
     // latch_we held HIGH: every dl2 change is an INTENDED latch write (the
     // registered d_latch then follows one clk later, inside the >=3-clk task pacing).
-    s573_seccart #(.DS_CLK_HZ(1_000_000)) dut2 (
+    s573_seccart #(.X76_TWC_CLKS(0), .DS_CLK_HZ(1_000_000)) dut2 (
         .clk(clk), .rst(rst),
         .cart_type(2'd1),                 // X76F041
         .latch_we(1'b1), .d_latch(dl2), .io0_dir(1'b1),  // Konami X76 driver: bit6=1 = drive D0 (s573_seccart host_sda)
@@ -116,7 +116,7 @@ module tb_s573_seccart;
     wire       sec_io0_3, sec_irdy_3, sec_drdy_3;
     wire [7:0] sec_in_3;
 
-    s573_seccart #(.DS_CLK_HZ(1_000_000)) dut3 (
+    s573_seccart #(.X76_TWC_CLKS(0), .DS_CLK_HZ(1_000_000)) dut3 (
         .clk(clk), .rst(rst),
         .cart_type(2'd2),                 // ZS01
         .latch_we(1'b1), .d_latch(dl3), .io0_dir(io0_3),
