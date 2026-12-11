@@ -464,6 +464,20 @@ TABLE = json.loads(r"""
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
+  "drmn10m/gcd40jaa.u1": {
+   "crc": "d98d4aa5",
+   "name": "gcd40jaa.u1",
+   "set": "drmn10m",
+   "sha1": "7142c1e6291fdaac726477662487c7600c048e0a",
+   "size": 140
+  },
+  "drmn10m/gcd40jaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcd40jaa.u6",
+   "set": "drmn10m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "drmn2m/ge912ja.u1": {
    "crc": "508d618d",
    "name": "ge912ja.u1",
@@ -730,6 +744,90 @@ TABLE = json.loads(r"""
    "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
    "size": 8
   },
+  "gtfrk10m/gcd10jab.u1": {
+   "crc": "4147d6fb",
+   "name": "gcd10jab.u1",
+   "set": "gtfrk10m",
+   "sha1": "35877a6c295369f3c6857f6e33fad80abf111156",
+   "size": 140
+  },
+  "gtfrk10m/gcd10jab.u6": {
+   "crc": "ce84419e",
+   "name": "gcd10jab.u6",
+   "set": "gtfrk10m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtfrk11m/gcd39ja.u1": {
+   "crc": "809301a6",
+   "name": "gcd39ja.u1",
+   "set": "gtfrk11m",
+   "sha1": "718e646bc6e72d89e78b771fb64374f77c5662a0",
+   "size": 140
+  },
+  "gtfrk11m/gcd39ja.u6": {
+   "crc": "ce84419e",
+   "name": "gcd39ja.u6",
+   "set": "gtfrk11m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk3m/949jaa.u1": {
+   "crc": "e98b0389",
+   "name": "949jaa.u1",
+   "set": "gtrfrk3m",
+   "sha1": "bbc5d54946625d140b1b431cbbb09118b49d39f1",
+   "size": 548
+  },
+  "gtrfrk3m/949jaa.u6": {
+   "crc": "af09e43c",
+   "name": "949jaa.u6",
+   "set": "gtrfrk3m",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "gtrfrk3m/ge949jab.u1": {
+   "crc": "e7bd2ccc",
+   "name": "ge949jab.u1",
+   "set": "gtrfrk3m",
+   "sha1": "93721ef9fcd65073438c60fc4403293a7670811a",
+   "size": 140
+  },
+  "gtrfrk3m/ge949jab.u6": {
+   "crc": "ce84419e",
+   "name": "ge949jab.u6",
+   "set": "gtrfrk3m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk4m/a24jaa.u1": {
+   "crc": "e98b0389",
+   "name": "a24jaa.u1",
+   "set": "gtrfrk4m",
+   "sha1": "bbc5d54946625d140b1b431cbbb09118b49d39f1",
+   "size": 548
+  },
+  "gtrfrk4m/a24jaa.u6": {
+   "crc": "af09e43c",
+   "name": "a24jaa.u6",
+   "set": "gtrfrk4m",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "gtrfrk4m/gea24ja.u1": {
+   "crc": "6a6bb4b5",
+   "name": "gea24ja.u1",
+   "set": "gtrfrk4m",
+   "sha1": "a7ae107e42201f694a99e7c58b0f5b26d147b3d4",
+   "size": 140
+  },
+  "gtrfrk4m/gea24ja.u6": {
+   "crc": "ce84419e",
+   "name": "gea24ja.u6",
+   "set": "gtrfrk4m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "gtrfrk5m/gea26jaa.27m": {
    "crc": "345dc5f2",
    "name": "gea26jaa.27m",
@@ -755,6 +853,90 @@ TABLE = json.loads(r"""
    "crc": "ce84419e",
    "name": "gea26jaa.u6",
    "set": "gtrfrk5m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk6m/gcb06ja.u1": {
+   "crc": "6a4b2436",
+   "name": "gcb06ja.u1",
+   "set": "gtrfrk6m",
+   "sha1": "c9ad3b9b1c1b58c70b7ceb0332e8904f62cd56f9",
+   "size": 140
+  },
+  "gtrfrk6m/gcb06ja.u6": {
+   "crc": "ce84419e",
+   "name": "gcb06ja.u6",
+   "set": "gtrfrk6m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk7m/gcb17jaa.27m": {
+   "crc": "7e7da9a9",
+   "name": "gcb17jaa.27m",
+   "set": "gtrfrk7m",
+   "sha1": "1882418779a48b5aefd113895756116379a6a4f7",
+   "size": 2097152
+  },
+  "gtrfrk7m/gcb17jaa.31m": {
+   "crc": "1e1cbfe3",
+   "name": "gcb17jaa.31m",
+   "set": "gtrfrk7m",
+   "sha1": "6c942820f915ea0e01f0e736d70780ad8408aa69",
+   "size": 2097152
+  },
+  "gtrfrk7m/gcb17jaa.u1": {
+   "crc": "3e08140c",
+   "name": "gcb17jaa.u1",
+   "set": "gtrfrk7m",
+   "sha1": "8ba94ced641edab17a61e25b890985280bf5d30b",
+   "size": 140
+  },
+  "gtrfrk7m/gcb17jaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcb17jaa.u6",
+   "set": "gtrfrk7m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk8m/gcc08jba.27m": {
+   "crc": "9393fe8e",
+   "name": "gcc08jba.27m",
+   "set": "gtrfrk8m",
+   "sha1": "f60752e3e397121f3d4856a634e1c8ce5fc465b5",
+   "size": 2097152
+  },
+  "gtrfrk8m/gcc08jba.31m": {
+   "crc": "ddef5efe",
+   "name": "gcc08jba.31m",
+   "set": "gtrfrk8m",
+   "sha1": "7c3a219eacf63f55894e81cb0e41753176191708",
+   "size": 2097152
+  },
+  "gtrfrk8m/gcc08jba.u1": {
+   "crc": "b7da7085",
+   "name": "gcc08jba.u1",
+   "set": "gtrfrk8m",
+   "sha1": "19702458b22dc49e5475ee6e39b02cca9b626122",
+   "size": 140
+  },
+  "gtrfrk8m/gcc08jba.u6": {
+   "crc": "ce84419e",
+   "name": "gcc08jba.u6",
+   "set": "gtrfrk8m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "gtrfrk9m/gcc39jaa.u1": {
+   "crc": "865d2191",
+   "name": "gcc39jaa.u1",
+   "set": "gtrfrk9m",
+   "sha1": "9f5226d01164d83c36fde315de2d15a2f3b61604",
+   "size": 140
+  },
+  "gtrfrk9m/gcc39jaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcc39jaa.u6",
+   "set": "gtrfrk9m",
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
@@ -1591,6 +1773,42 @@ TABLE = json.loads(r"""
      "make": "rom",
      "rom": "sys573/700a01.22g"
     },
+    "drmn10m.chd": {
+     "disc": "d40jaa02",
+     "make": "chd",
+     "sha1": "68b2038f0cd2d461f608945d1e243f2b6979efaa"
+    },
+    "drmn10m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "drmn10m.u1": {
+     "ds2401": "drmn10m/gcd40jaa.u6",
+     "make": "zs01",
+     "rom": "drmn10m/gcd40jaa.u1"
+    },
+    "drmn10m.u6": {
+     "make": "rom",
+     "rom": "drmn10m/gcd40jaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "DrumMania 10th Mix (Japan, 2004).mgl"
+   ],
+   "set": "drmn10m",
+   "title": "DrumMania 10th Mix (G*D40 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
     "drmn2m.cas": {
      "game_u6": "drmn2m/gn912ja.u6",
      "install_chip": "X76F041",
@@ -2096,6 +2314,156 @@ TABLE = json.loads(r"""
      "make": "rom",
      "rom": "sys573/700a01.22g"
     },
+    "gtfrk10m.chd": {
+     "disc": "d10jaa02",
+     "make": "chd",
+     "sha1": "d4e4460ca3edc1b365af593757557c6cf5b7b3ec"
+    },
+    "gtfrk10m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtfrk10m.u1": {
+     "ds2401": "gtfrk10m/gcd10jab.u6",
+     "make": "zs01",
+     "rom": "gtfrk10m/gcd10jab.u1"
+    },
+    "gtfrk10m.u6": {
+     "make": "rom",
+     "rom": "gtfrk10m/gcd10jab.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 10th Mix (Japan, 2003, Ver. JAB).mgl"
+   ],
+   "set": "gtfrk10m",
+   "title": "Guitar Freaks 10th Mix (G*D10 VER. JAB)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtfrk11m.chd": {
+     "disc": "d39jaa02",
+     "make": "chd",
+     "sha1": "7a87ee331ba0301bb8724c398e6c77cfb9c172a7"
+    },
+    "gtfrk11m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtfrk11m.u1": {
+     "ds2401": "gtfrk11m/gcd39ja.u6",
+     "make": "zs01",
+     "rom": "gtfrk11m/gcd39ja.u1"
+    },
+    "gtfrk11m.u6": {
+     "make": "rom",
+     "rom": "gtfrk11m/gcd39ja.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 11th Mix (Japan, 2004).mgl"
+   ],
+   "set": "gtfrk11m",
+   "title": "Guitar Freaks 11th Mix (G*D39 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk3m.cas": {
+     "game_u6": "gtrfrk3m/ge949jab.u6",
+     "install_chip": "X76F041",
+     "install_u1": "gtrfrk3m/949jaa.u1",
+     "install_u6": "gtrfrk3m/949jaa.u6",
+     "make": "cas",
+     "trailer": "53353733430383a1"
+    },
+    "gtrfrk3m.chd": {
+     "disc": "949jab02",
+     "make": "chd",
+     "sha1": "ad629c9bafbdc4bf6c679918a5fae2bcfdb39332"
+    },
+    "gtrfrk3m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtrfrk3m.u1": {
+     "ds2401": "gtrfrk3m/ge949jab.u6",
+     "make": "zs01",
+     "rom": "gtrfrk3m/ge949jab.u1"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 3rd Mix (Japan, 2000, Ver. JAC).mgl"
+   ],
+   "set": "gtrfrk3m",
+   "title": "Guitar Freaks 3rd Mix (GE949 VER. JAC)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk4m.cas": {
+     "game_u6": "gtrfrk4m/gea24ja.u6",
+     "install_chip": "X76F041",
+     "install_u1": "gtrfrk4m/a24jaa.u1",
+     "install_u6": "gtrfrk4m/a24jaa.u6",
+     "make": "cas",
+     "trailer": "53353733430383a1"
+    },
+    "gtrfrk4m.chd": {
+     "disc": "a24jaa02",
+     "make": "chd",
+     "sha1": "bc0303f5a6a19484cd35890cc9934ee0bcabb2ad"
+    },
+    "gtrfrk4m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtrfrk4m.u1": {
+     "ds2401": "gtrfrk4m/gea24ja.u6",
+     "make": "zs01",
+     "rom": "gtrfrk4m/gea24ja.u1"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 4th Mix (Japan, 2000).mgl"
+   ],
+   "set": "gtrfrk4m",
+   "title": "Guitar Freaks 4th Mix (G*A24 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
     "gtrfrk5m.chd": {
      "disc": "a26jaa02",
      "make": "chd",
@@ -2141,6 +2509,182 @@ TABLE = json.loads(r"""
    ],
    "set": "gtrfrk5m",
    "title": "Guitar Freaks 5th Mix (G*A26 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk6m.chd": {
+     "disc": "b06jaa02",
+     "make": "chd",
+     "sha1": "2ea53ef492da63183a28c54afde07fce323fe42e"
+    },
+    "gtrfrk6m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtrfrk6m.u1": {
+     "ds2401": "gtrfrk6m/gcb06ja.u6",
+     "make": "zs01",
+     "rom": "gtrfrk6m/gcb06ja.u1"
+    },
+    "gtrfrk6m.u6": {
+     "make": "rom",
+     "rom": "gtrfrk6m/gcb06ja.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 6th Mix (Japan, 2001).mgl"
+   ],
+   "set": "gtrfrk6m",
+   "title": "Guitar Freaks 6th Mix (G*B06 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk7m.chd": {
+     "disc": "b17jaa02",
+     "make": "chd",
+     "sha1": "daf23982abbab882882f89b3a9d985df36252cae"
+    },
+    "gtrfrk7m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "gtrfrk7m/gcb17jaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "gtrfrk7m/gcb17jaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 50341888
+    },
+    "gtrfrk7m.u1": {
+     "ds2401": "gtrfrk7m/gcb17jaa.u6",
+     "make": "zs01",
+     "rom": "gtrfrk7m/gcb17jaa.u1"
+    },
+    "gtrfrk7m.u6": {
+     "make": "rom",
+     "rom": "gtrfrk7m/gcb17jaa.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 7th Mix (Japan, 2001).mgl"
+   ],
+   "set": "gtrfrk7m",
+   "title": "Guitar Freaks 7th Mix (G*B17 VER. JAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk8m.chd": {
+     "disc": "c08jba02",
+     "make": "chd",
+     "sha1": "8e352ed8ade581b7c9bb579fc56003ea1831202c"
+    },
+    "gtrfrk8m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "gtrfrk8m/gcc08jba.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "gtrfrk8m/gcc08jba.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 50341888
+    },
+    "gtrfrk8m.u1": {
+     "ds2401": "gtrfrk8m/gcc08jba.u6",
+     "make": "zs01",
+     "rom": "gtrfrk8m/gcc08jba.u1"
+    },
+    "gtrfrk8m.u6": {
+     "make": "rom",
+     "rom": "gtrfrk8m/gcc08jba.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 8th Mix power-up ver. (Japan, 2002).mgl"
+   ],
+   "set": "gtrfrk8m",
+   "title": "Guitar Freaks 8th Mix power-up ver. (G*C08 VER. JBA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "gtrfrk9m.chd": {
+     "disc": "c39jaa02",
+     "make": "chd",
+     "sha1": "fef1202457b6bae2e10be6ecea35369820ffded5"
+    },
+    "gtrfrk9m.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "size": 50341888
+    },
+    "gtrfrk9m.u1": {
+     "ds2401": "gtrfrk9m/gcc39jaa.u6",
+     "make": "zs01",
+     "rom": "gtrfrk9m/gcc39jaa.u1"
+    },
+    "gtrfrk9m.u6": {
+     "make": "rom",
+     "rom": "gtrfrk9m/gcc39jaa.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 9th Mix (Japan, 2003).mgl"
+   ],
+   "set": "gtrfrk9m",
+   "title": "Guitar Freaks 9th Mix (G*C39 VER. JAA)"
   },
   {
    "files": {
