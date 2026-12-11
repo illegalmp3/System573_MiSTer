@@ -157,6 +157,11 @@ Digital I/O readback values, comment and page corrections); it is in the current
   MiSTer_System573 makes what each launcher names at launch, and files already there are
   used as they are (docs/2026-12-06-mame-staging.md). This replaced the Python stager for
   users (2026-12-07); it is no longer released or documented for them.
+  **Every supported title has drag and drop** (illegalmp3, 2026-12-11): its launcher is in
+  `mgl/`, the stager and resolver tables are generated from the launchers, and
+  `support/s573/tests/test_s573_resolve.py` holds it byte-equal to the stager on
+  illegalmp3's MAME collection (43/43 titles, job 957). Guitar Freaks 3rd/4th/6th-11th
+  and DrumMania 10th had played from files staged by hand, with no launcher, until then.
 * **Developer tools**: `tools/stage_573.py` (reads `ksys573.cpp`) writes the launchers in
   `mgl/`; `tools/s573_stage.py` stays in the repo only as the resolver's test reference
   (its generated title table, by `tools/gen_s573_titles.py`, is what

@@ -36,3 +36,8 @@ Read `docs/STATUS.md` first: what runs, what is open, how things are built.
 6. **The design is at ~99 % LABs.** Area is a budget; check the fit summary.
 7. **Git**: work is on a topic branch; commit locally, push only when asked.
    Dumps, `local/`, `out/` and build output are never committed.
+8. **Supported means drag and drop.** A title counts as supported only when it has a
+   launcher in `mgl/` (written by `tools/stage_573.py --mgl`), the generated tables
+   (`gen_s573_titles.py`, `gen_s573_resolve.py`) know it, and `test_s573_resolve.py`
+   holds it byte-equal on illegalmp3's MAME collection. Never support a title by
+   hand-staging it on the T7 alone (2026-12-11: GF 3rd-11th and DM10 had been).
