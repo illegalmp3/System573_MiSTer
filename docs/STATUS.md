@@ -1,6 +1,6 @@
 # System 573 core -- status
 
-The one live status page. Last updated 2026-12-06. The page this replaced (the
+The one live status page. Last updated 2026-12-10 (v0.5.0 release candidate). The page this replaced (the
 2026-09-09 evidence ledger and dump hashes) is `docs/archive/STATUS-2026-09-09.md`.
 Dated notes in `docs/` are the record of how each thing was found; `docs/README.md`
 says which ones still describe the current tree.
@@ -82,6 +82,12 @@ errors). docs/2026-11-27-snac-pads.md.
 
 ## How the hardware is emulated
 
+X76F100 (2026-12-08, v0.5.0): checked against the Xicor data sheet and changed where
+MAME's model differs -- illegal commands get no ACK, a write needs exactly 8 bytes and
+the STOP, reads wrap, and the 5 ms write cycle NAKs polling
+(docs/2026-12-08-x76f100-datasheet.md). Hyper Bishi Bashi Champ (Euro, Japan) boots to
+attract with it.
+
 `docs/EMULATION.md`: part by part, whether the core models the real chip, re-creates
 its firmware's behaviour, does it on the HPS, or leaves it out -- with the sources and
 the plan for replacing the behavioural parts. The latest check of the whole core
@@ -99,6 +105,9 @@ Digital I/O readback values, comment and page corrections); it is in the current
   PLAYING; MAME's model starts it when the frame is DECODED
   (docs/2026-10-02-project-review.md, finding A). The player reports sync as
   spot-on, so nothing is planned unless real-hardware evidence says otherwise.
+  Measured 2026-12-10 (DIO trace, branch `mp3-board`): the 0xcc counter starts
+  39.3 ms (39.1-40.0 over 12 ddr4mp songs) after frame 1's first sample reaches the
+  DAC; that timing plays ddr4mp PERFECT on a CRT with headphones on the console.
 * DIO RAM test 22G/22H/22J BAD after an OSD Reset taken while a song streams
   (ddrsbm, 2026-12-07): s573_ddram_arb cleared its bus bookkeeping on the core reset
   while the DDR3 port and the PSX master (neither is ever reset) had traffic in
@@ -109,6 +118,12 @@ Digital I/O readback values, comment and page corrections); it is in the current
 * Digital I/O MP3 registers follow MAME, not psx-spx's board measurements (feeder
   start/end word, 0xa0-0xa6 readback, key reload rules, 0xaa bit meanings, the LRCK
   sample counter): docs/2026-11-02-source-review.md D1, plan in EMULATION.md.
+  A board model built from psx-spx (2026-12-08..10) is on branch `mp3-board`,
+  SHELVED by illegalmp3's choice: in ddr4mp it came close to, not past, the MAME
+  model's sync, its last step is calibrated against the MAME model rather than taken
+  from hardware, and making it the default would mean re-testing every MP3 title
+  (DDR, Guitar Freaks, DrumMania). Its status, numbers and what is left are in
+  `docs/2026-12-08-mp3-board-model.md` on that branch.
 * DrumMania / Guitar Freaks e-AMUSEMENT card reader (EXTIO, "DEVICE 7 NOT FOUND" at
   boot) is not emulated: DM10 probes it for ~2.5 min at boot, then runs. It shares
   SIO1 with the Multisession Unit (38400 Bd with cassette D7 = 1 vs 115200 Bd with

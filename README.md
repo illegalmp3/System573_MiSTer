@@ -2,11 +2,13 @@
 
 A MiSTer FPGA core for the **Konami System 573**, the PlayStation-based arcade board
 behind *Dance Dance Revolution*, *Dancing Stage* and the rest of Konami's early BEMANI
-games. It is aimed at the **Digital I/O DDR titles** (DDR Solo Bass Mix through DDR
-Extreme), and they are what it has been tested with.
+games. It is aimed at the **Digital I/O titles**: DDR (Solo Bass Mix through DDR
+Extreme), which it has been tested with most, and Guitar Freaks and DrumMania.
 
 **Status: work in progress.** Most Digital I/O DDR titles install, boot and play full
-credits with music. Other 573 games are untested or unsupported (see below). Latest
+credits with music. The Digital I/O Guitar Freaks and DrumMania titles boot to attract,
+and DrumMania 5th and 10th Mix have played full credits. Other 573 games are untested
+or unsupported (see below). Latest
 download: the [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases).
 
 ## Non-AI Generated Notes From Me
@@ -68,7 +70,9 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | Dancing Stage featuring Dreams Come True | `dsfdct` | installs (see below) and plays a credit |
 | Hyper Bishi Bashi Champ, 2 Player | `hyperbbc`, `hypbbc2p` | boot (no MP3 board) |
 | DDR 3rd Mix Korea / Plus, 4th Mix Solo / Plus Solo, Euro Mix 2 | | staged, not yet reported |
-| DrumMania 2nd-9th Mix, Guitar Freaks 5th Mix | | launchers in [`mgl/`](mgl/) for testing, not in the release |
+| DrumMania 5th Mix, 10th Mix | `drmn5m`, `drmn10m` | credit (see *Guitar Freaks and DrumMania* below) |
+| DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn9ma`, `pcnfrk4mk`/`7m`/`8m` | boot to attract |
+| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; some played to a credit (which ones was not recorded) |
 
 Not supported: the analog-I/O-board titles (DDR 1st/2nd Mix and others) -- they play
 their music as CD audio, which the core does not have yet -- and anything needing
@@ -153,6 +157,33 @@ back (run the updater), then do step 4.
 
 Opening the OSD pauses the game and its music together. HDMI and the analog output
 (RGB, YPbPr, S-Video, composite, per `MiSTer.ini`) run at the same time.
+
+### Guitar Freaks and DrumMania
+
+The Digital I/O Guitar Freaks (3rd-11th Mix) and DrumMania (2nd-10th Mix) titles run on
+the same board as DDR and are installed the same way. *573 Controls* = Auto picks the
+Guitar Freaks or DrumMania layout from the title being launched. On a pad:
+
+| | Guitar Freaks (each player) | DrumMania |
+|---|---|---|
+| Button 1 / 2 / 3 | R / G / B | Cymbal / Select L / Bass Drum |
+| Button 4 | Wailing | Select R |
+| D-pad Up, Down | Pick (either) | Hi-Hat, Snare |
+| D-pad Left, Right | Effect knob, one step each press | High Tom, Low Tom |
+
+The layouts follow MAME's input definitions; which wire of a real guitar or drum kit
+is which is not in the hardware documentation, so check them in the game's I/O CHECK
+in test mode. SNAC pads work in the DDR layouts only.
+
+DrumMania 4th-10th Mix check for the **Multisession Unit**, the box that linked a Guitar
+Freaks and a DrumMania cabinet for session play. `MiSTer_System573` answers as the
+unit, so the boot check passes and DrumMania 10th Mix (which needs the unit's answers to
+play) runs; session play with a second machine is not there.
+Guitar Freaks 7th Mix and 8th Mix power-up are upgrade kits that install over the
+previous game ([`docs/STATUS.md`](docs/STATUS.md)).
+
+Known limitation: the e-AMUSEMENT card reader is not emulated. DrumMania 10th Mix shows
+"DEVICE 7 NOT FOUND" and probes for it for about 2.5 minutes at boot, then runs.
 
 ### Memory cards (DDR)
 
