@@ -33,7 +33,7 @@ composite/S-Video and a TV over HDMI, games on a USB SSD). "Credit" = a full cre
 | DrumMania 10th Mix | drmn10m | credit | installed from its MAME files (zip + disc in pcnfrk10m/) and played a credit, 2026-12-11 (session 71); needs the unit's session-play answers and its 47 "done" (2026-12-06); boot check "DEVICE 7 NOT FOUND" = no e-AMUSEMENT card reader, a warning |
 | Guitar Freaks 3rd-11th Mix (digital) | gtrfrk3m-gtfrk11m | attract | all boot to attract (2026-12-06); a couple of the GF/DM titles were played to a credit, which ones not recorded; no unit (MAME fits it to DrumMania only) |
 | Guitar Freaks 7th Mix, 8th Mix power-up | gtrfrk7m, gtrfrk8m | install, attract; 7th credit | upgrade kits: ERROR 194 on a blank save; the save starts from MAME's flash (GF 6th / GF 8th installed), then the disc installs G*B17 / G*C08 JBA (2026-12-06). GF 7th installed from its MAME files, the new save preloaded that way, and played a credit, 2026-12-11 (session 70) |
-| DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th | drmn2m-drmn9ma, pcnfrk4mk/7m/8m | attract | all boot to attract with the unit emulated (2026-12-06) |
+| DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th | drmn2m-drmn9m/drmn9ma, pcnfrk4mk/7m/8m | attract | all boot to attract with the unit emulated (2026-12-06) |
 
 Staged on the drive, not yet reported: ddr3mk, ddr3mka, ddr3mp, ddr4mps, ddr4ms,
 ddr4msj, dsem2. dsfdct: installed and a credit played (2026-11-10), and it boots to

@@ -646,6 +646,20 @@ TABLE = json.loads(r"""
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
+  "drmn9m/gcd09jaa.u1": {
+   "crc": "f73f2f6b",
+   "name": "gcd09jaa.u1",
+   "set": "drmn9m",
+   "sha1": "30abe964fcef3901b2098e32946568f4a7c617d7",
+   "size": 140
+  },
+  "drmn9m/gcd09jaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcd09jaa.u6",
+   "set": "drmn9m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "drmn9ma/gcd09jaa.u1": {
    "crc": "f73f2f6b",
    "name": "gcd09jaa.u1",
@@ -2115,6 +2129,42 @@ TABLE = json.loads(r"""
      "make": "rom",
      "rom": "sys573/700a01.22g"
     },
+    "drmn9m.chd": {
+     "disc": "d09jaa02",
+     "make": "chd",
+     "sha1": "33f3e48ed5a8becd8c4714413e454328d8d5baae"
+    },
+    "drmn9m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "drmn9m.u1": {
+     "ds2401": "drmn9m/gcd09jaa.u6",
+     "make": "zs01",
+     "rom": "drmn9m/gcd09jaa.u1"
+    },
+    "drmn9m.u6": {
+     "make": "rom",
+     "rom": "drmn9m/gcd09jaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "DrumMania 9th Mix (Japan, 2003, Ver. JAB).mgl"
+   ],
+   "set": "drmn9m",
+   "title": "DrumMania 9th Mix (G*D09 VER. JAB)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
     "drmn9ma.chd": {
      "disc": "d09jaa02",
      "make": "chd",
@@ -3485,7 +3535,7 @@ ZS01_CMD_KEY = bytes([0xED, 0x68, 0x50, 0x4B, 0xC6, 0x44, 0x48, 0x3E])
 CHIP_LEN = {"X76F041": 0x224, "X76F100": 0x084}
 
 
-def make_zs01(src, r):
+def make_zs01(src, r, t):
     """The core picks the cassette chip from the .u1 size; a ZS01 is padded with zeros
     from its 140 dumped bytes to 4116 so it is not mistaken for an X76F100. Checked:
     the response-to-reset, the fixed command key every ZS01 carries, and (when the set
@@ -3494,7 +3544,7 @@ def make_zs01(src, r):
     if len(u1) != ZS01_RAW or u1[0:4] != ZS01_RTR or u1[4:12] != ZS01_CMD_KEY:
         raise Fail("the ZS01 cassette dump does not look like a ZS01")
     if r.get("ds2401"):
-        ds = src.rom(r["ds2401"])
+        ds = serial(src, t, r["ds2401"])
         if bytes(reversed(ds)) not in u1[28:140]:
             raise Fail("the ZS01 dump and its DS2401 serial do not belong together")
     return u1 + bytes(ZS01_PAD - ZS01_RAW)
@@ -3535,9 +3585,51 @@ def remarry(eeprom):
     return eeprom.replace(MAME_DIO_ID, CORE_DIO_ID)
 
 
-def make_cas(src, r):
+# A cassette's DS2401 serial. MAME ships it as an 8-byte .u6 of its own, and its sets
+# do not all carry the same ones: they are BAD_DUMP stand-ins (three distinct values
+# across illegalmp3's whole collection, one of them in 75 sets), and on 2026-12-12 a
+# user's DrumMania 2nd Mix set had the ZS01 dump gn912ja.u1 but not MAME's
+# gn912ja.u6 (CRC ce84419e). A ZS01 dump carries its serial itself: at byte 68, in
+# the order the chip sends it (family 0x01, 48-bit serial, CRC-8), the .u6 being
+# those 8 bytes reversed -- every ZS01 .u1 in the collection, 53 of 53. So a serial
+# the set lacks is read out of the ZS01 dump of the same title, and only if those
+# bytes are a well-formed record. An install cassette's serial is in no dump.
+# support/s573/s573_resolve.c serial_get() is the twin.
+ZS01_SERIAL_AT = 68
+
+
+def serial_from_dump(src, t, key):
+    """The serial `key` out of the title's ZS01 dump, or None."""
+    if TABLE["roms"][key]["size"] != 8:
+        return None
+    for r in t["files"].values():
+        if r["make"] == "zs01" and r.get("ds2401") == key:
+            try:
+                u1 = src.rom(r["rom"])
+            except Fail:
+                return None
+            rec = u1[ZS01_SERIAL_AT:ZS01_SERIAL_AT + 8]
+            if (len(u1) == ZS01_RAW and u1[0:4] == ZS01_RTR and u1[4:12] == ZS01_CMD_KEY
+                    and rec[0] == 0x01 and ds2401_crc(rec[:7]) == rec[7]):
+                return bytes(reversed(rec))
+            return None
+    return None
+
+
+def serial(src, t, key):
+    """A ROM; when it is a ZS01 title's serial the set lacks, out of the ZS01 dump."""
+    try:
+        return src.rom(key)
+    except Fail as err:
+        s = serial_from_dump(src, t, key)
+        if s is None:
+            raise err
+        return s
+
+
+def make_cas(src, r, t):
     """Two-cassette titles: [game .u6 8][install .u6 8][install .u1, re-tied (remarry)]."""
-    g6, i6, i1 = src.rom(r["game_u6"]), src.rom(r["install_u6"]), src.rom(r["install_u1"])
+    g6, i6, i1 = serial(src, t, r["game_u6"]), src.rom(r["install_u6"]), src.rom(r["install_u1"])
     if len(g6) != 8 or len(i6) != 8 or len(i1) != CHIP_LEN[r["install_chip"]]:
         raise Fail("cassette dump sizes do not match the driver")
     return g6 + i6 + remarry(i1)
@@ -3716,7 +3808,7 @@ def check(src, t):
     roms, discs = needs(t)
     missing = []
     for k in dict.fromkeys(roms):
-        if not src.has_rom(k):
+        if not src.has_rom(k) and serial_from_dump(src, t, k) is None:
             r = TABLE["roms"][k]
             missing.append(f"{r['name']} (set {r['set']})")
     for sha1, disc in discs:
@@ -3733,14 +3825,14 @@ def stage(src, t, out, dry, force, log):
         # index-5 file -- control layout and PCMCIA slot (8 bytes, "S573C...").
         tail = bytes.fromhex(r.get("trailer", ""))
         if m == "rom":
-            data = src.rom(r["rom"])
+            data = serial(src, t, r["rom"])
             if r.get("chip") and len(data) != CHIP_LEN[r["chip"]]:
                 raise Fail(f"{name}: {len(data)} bytes is not a {r['chip']} dump")
             put(out, name, data + tail, dry, log)
         elif m == "zs01":
-            put(out, name, make_zs01(src, r), dry, log)
+            put(out, name, make_zs01(src, r, t), dry, log)
         elif m == "cas":
-            put(out, name, make_cas(src, r) + tail, dry, log)
+            put(out, name, make_cas(src, r, t) + tail, dry, log)
         elif m == "fill":
             put(out, name, bytes([r["byte"]]) * r["size"], dry, log)
         elif m == "flash":

@@ -237,6 +237,69 @@ static uint8_t *rom_get(s573_rs_t *e, int title, int idx)
     return d;
 }
 
+/* ------------------------------------------------- a cassette's DS2401 serial */
+/* MAME ships each cassette's DS2401 serial as an 8-byte .u6 of its own, and its
+ * sets do not all carry the same ones: they are BAD_DUMP stand-ins (three distinct
+ * values across illegalmp3's whole collection, one of them in 75 sets), and on
+ * 2026-12-12 a user's DrumMania 2nd Mix set had the ZS01 dump gn912ja.u1 but not
+ * MAME's gn912ja.u6 (CRC ce84419e) -- Cassette Error. A ZS01 dump carries its
+ * serial itself: at byte 68, in the order the chip sends it (family 0x01, 48-bit
+ * serial, CRC-8), the .u6 being those 8 bytes reversed -- every ZS01 .u1 in the
+ * collection, 53 of 53 (the make_zs01 check below has always looked for it there,
+ * among other places). So a serial the zips lack is read out of the ZS01 dump of
+ * the same title, and only if those bytes are a well-formed record (family 0x01,
+ * its own CRC-8). An install cassette's serial (X76F041/X76F100) is not in any
+ * dump and cannot be recovered this way. tools/s573_stage.py serial() is the twin. */
+#define ZS01_SERIAL_AT 68
+static int serial_from_dump;     /* set by serial_get for the item being made */
+
+static uint8_t ds2401_crc8(const uint8_t *p, int n)
+{
+    uint8_t c = 0;
+    for (int i = 0; i < n; i++) {
+        uint8_t x = p[i];
+        for (int b = 0; b < 8; b++) {
+            uint8_t mix = (c ^ x) & 1;
+            c >>= 1;
+            if (mix) c ^= 0x8C;
+            x >>= 1;
+        }
+    }
+    return c;
+}
+
+static uint8_t *serial_get(s573_rs_t *e, int title, int idx)
+{
+    uint8_t *d = rom_get(e, title, idx);
+    char err[sizeof e->err];
+    if (d) return d;
+#ifdef S573_RS_MUT_NO_SERIAL        /* test mutation: no serial out of the dump */
+    return NULL;
+#endif
+    if (s573_roms[idx].size != 8) return NULL;
+    snprintf(err, sizeof err, "%s", e->err);
+    for (int i = 0; i < s573_titles[title].nfiles; i++) {
+        const s573_file_t *z = &s573_titles[title].files[i];
+        const uint8_t *rec;
+        uint8_t *u1, *s;
+        if (z->make != MK_ZS01 || z->ds2401 != idx) continue;
+        if (!(u1 = rom_get(e, title, z->rom))) break;
+        rec = u1 + ZS01_SERIAL_AT;
+        if (s573_roms[z->rom].size == ZS01_RAW && !memcmp(u1, ZS01_RTR, 4) && !memcmp(u1 + 4, ZS01_CMD_KEY, 8)
+            && rec[0] == 0x01 && ds2401_crc8(rec, 7) == rec[7] && (s = (uint8_t *)malloc(8))) {
+            for (int k = 0; k < 8; k++) s[k] = rec[7 - k];
+            free(u1);
+            e->err[0] = 0;
+            serial_from_dump = 1;
+            return s;
+        }
+        free(u1);
+        break;
+    }
+    snprintf(e->err, sizeof e->err, "%s", err);
+    return NULL;
+}
+
 int s573_rs_rom(s573_rs_t *e, int title, uint32_t crc, uint32_t size, uint8_t **buf)
 {
     uint8_t *d;
@@ -477,6 +540,7 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
     int ok = 0;
 
     e->err[0] = e->log[0] = 0;
+    serial_from_dump = 0;
     if (!name || !*name || strchr(name, '/')) return 0;     /* not ours */
     snprintf(staged, sizeof staged, "%s/%s", e->games, name);
 #ifndef S573_RS_MUT_STAGED_LOSES
@@ -491,7 +555,7 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
 
     switch (f->make) {
     case MK_ROM:
-        if (!(a = rom_get(e, title, f->rom))) break;
+        if (!(a = serial_get(e, title, f->rom))) break;
         if (f->chip_len && s573_roms[f->rom].size != (uint32_t)f->chip_len) {
             fail(e, "%s: %u bytes is not a %d-byte cassette dump", name, (unsigned)s573_roms[f->rom].size, f->chip_len);
             break;
@@ -508,7 +572,7 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
         if (f->ds2401 >= 0) {
             uint8_t rev[8];
             int hit = 0;
-            if (!(b = rom_get(e, title, f->ds2401))) break;
+            if (!(b = serial_get(e, title, f->ds2401))) break;
             for (int i = 0; i < 8; i++) rev[i] = b[7 - i];
             for (int i = 28; i + 8 <= ZS01_RAW && !hit; i++) hit = !memcmp(a + i, rev, 8);
             if (!hit) { fail(e, "%s: the ZS01 dump and its DS2401 serial do not belong together", name); break; }
@@ -525,7 +589,7 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
     case MK_CAS: {
         uint8_t buf[16 + 0x224 + 16];
         size_t n;
-        if (!(a = rom_get(e, title, f->game_u6)) || !(b = rom_get(e, title, f->install_u6))
+        if (!(a = serial_get(e, title, f->game_u6)) || !(b = rom_get(e, title, f->install_u6))
             || !(c = rom_get(e, title, f->install_u1))) break;
         if (s573_roms[f->game_u6].size != 8 || s573_roms[f->install_u6].size != 8
             || s573_roms[f->install_u1].size != (uint32_t)f->chip_len || f->chip_len > 0x224) {
@@ -576,7 +640,10 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
     }
     free(a); free(b); free(c);
     if (!ok) return -1;
-    note(e, "%s: made from the MAME set", name);
+    if (serial_from_dump)
+        note(e, "%s: made from the MAME set (the cassette's DS2401 serial read out of its ZS01 dump: the set has no .u6 with MAME's CRC)", name);
+    else
+        note(e, "%s: made from the MAME set", name);
     snprintf(out, outn, "%s", made);
     return 1;
 }

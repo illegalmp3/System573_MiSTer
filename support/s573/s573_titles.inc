@@ -88,6 +88,8 @@ static const s573_rom_t s573_roms[] = {
     { "drmn7m", "gcc07jba.u6", 0xCE84419Eu, 8u },
     { "drmn8m", "gcc38jaa.u1", 0xC2895619u, 140u },
     { "drmn8m", "gcc38jaa.u6", 0xCE84419Eu, 8u },
+    { "drmn9m", "gcd09jaa.u1", 0xF73F2F6Bu, 140u },
+    { "drmn9m", "gcd09jaa.u6", 0xCE84419Eu, 8u },
     { "drmn9ma", "gcd09jaa.u1", 0xF73F2F6Bu, 140u },
     { "drmn9ma", "gcd09jaa.u6", 0xCE84419Eu, 8u },
     { "dsem", "ge936ea.u1", 0xC7E3A7F9u, 548u },
@@ -152,12 +154,12 @@ static const s573_rom_t s573_roms[] = {
     { "sys573", "700a01,gchgchmp.22g", 0x39EBB0CAu, 524288u },
     { "sys573", "700a01.22g", 0x11812EF8u, 524288u },
 };
-#define S573_NROMS 149
+#define S573_NROMS 151
 static const s573_rom_t s573_reader_rom = { "k573mcr", "885a01.bin", 0xE22D093Fu, 524288u };
 
 static const uint8_t T_ddr3ma__ddr3ma_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3ma[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3ma.cas", MK_CAS, -1, -1, 3, 1, 0, 132, T_ddr3ma__ddr3ma_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3ma.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "887aaa02", "6f9a0e9dd046a1fc0c81be9eeb45c136574a4472", 0 },
     { "ddr3ma.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50340864u, 0u, 0, 0, 0, 0, 0 },
@@ -165,7 +167,7 @@ static const s573_file_t F_ddr3ma[] = {
 };
 static const uint8_t T_ddr3mj__ddr3mj_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3mj[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mj.cas", MK_CAS, -1, -1, 7, 5, 4, 132, T_ddr3mj__ddr3mj_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mj.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "887jaa02", "8736818f42822f77e3484ea46a9e63faa7f8517a", 0 },
     { "ddr3mj.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50340864u, 0u, 0, 0, 0, 0, 0 },
@@ -173,7 +175,7 @@ static const s573_file_t F_ddr3mj[] = {
 };
 static const uint8_t T_ddr3mk__ddr3mk_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3mk[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mk.cas", MK_CAS, -1, -1, 11, 9, 8, 132, T_ddr3mk__ddr3mk_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mk.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "887kba02", "9f2c6a4e7ad0de44295dc09b9b054afb044238a9", 0 },
     { "ddr3mk.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50340864u, 0u, 0, 0, 0, 0, 0 },
@@ -181,7 +183,7 @@ static const s573_file_t F_ddr3mk[] = {
 };
 static const uint8_t T_ddr3mka__ddr3mka_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3mka[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mka.cas", MK_CAS, -1, -1, 15, 13, 12, 132, T_ddr3mka__ddr3mka_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mka.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "887kaa02", "d002f2c98c012d67ad0587553e1d0f45c0ae470e", 0 },
     { "ddr3mka.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50340864u, 0u, 0, 0, 0, 0, 0 },
@@ -189,7 +191,7 @@ static const s573_file_t F_ddr3mka[] = {
 };
 static const uint8_t T_ddr3mp__ddr3mp_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3mp[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mp.cas", MK_CAS, -1, -1, 17, 19, 18, 548, T_ddr3mp__ddr3mp_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr3mp.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a22jaa02", "dc3c1223882716d47b4f4db45b5dd2e988cba64c", 0 },
     { "ddr3mp.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -197,7 +199,7 @@ static const s573_file_t F_ddr3mp[] = {
 };
 static const uint8_t T_ddr4m__ddr4m_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr4m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4m.cas", MK_CAS, -1, -1, 21, 23, 22, 548, T_ddr4m__ddr4m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a33aaa02", "cc7349cbee37bfb101480497e99f1f52acb4ffa1", 0 },
     { "ddr4m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -205,7 +207,7 @@ static const s573_file_t F_ddr4m[] = {
 };
 static const uint8_t T_ddr4mj__ddr4mj_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr4mj[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mj.cas", MK_CAS, -1, -1, 27, 25, 24, 548, T_ddr4mj__ddr4mj_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mj.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a33jaa02", "9d9fb5e65f1532f358e9c273c56d11389d11fd79", 0 },
     { "ddr4mj.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -213,7 +215,7 @@ static const s573_file_t F_ddr4mj[] = {
 };
 static const uint8_t T_ddr4mp__ddr4mp_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr4mp[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mp.cas", MK_CAS, -1, -1, 29, 31, 30, 548, T_ddr4mp__ddr4mp_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mp.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a34jaa02", "c33e43192ce49845f8901c505f1c7867bc643a0b", 0 },
     { "ddr4mp.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -221,7 +223,7 @@ static const s573_file_t F_ddr4mp[] = {
 };
 static const uint8_t T_ddr4mps__ddr4mps_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x01, 0x81, 0xA1 };
 static const s573_file_t F_ddr4mps[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mps.cas", MK_CAS, -1, -1, 33, 35, 34, 548, T_ddr4mps__ddr4mps_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4mps.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a34jba02", "c33e43192ce49845f8901c505f1c7867bc643a0b", 0 },
     { "ddr4mps.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -229,7 +231,7 @@ static const s573_file_t F_ddr4mps[] = {
 };
 static const uint8_t T_ddr4ms__ddr4ms_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x01, 0x81, 0xA1 };
 static const s573_file_t F_ddr4ms[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4ms.cas", MK_CAS, -1, -1, 37, 39, 38, 548, T_ddr4ms__ddr4ms_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4ms.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a33aba02", "cc7349cbee37bfb101480497e99f1f52acb4ffa1", 0 },
     { "ddr4ms.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -237,7 +239,7 @@ static const s573_file_t F_ddr4ms[] = {
 };
 static const uint8_t T_ddr4msj__ddr4msj_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x01, 0x81, 0xA1 };
 static const s573_file_t F_ddr4msj[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4msj.cas", MK_CAS, -1, -1, 43, 41, 40, 548, T_ddr4msj__ddr4msj_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr4msj.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a33jba02", "9d9fb5e65f1532f358e9c273c56d11389d11fd79", 0 },
     { "ddr4msj.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
@@ -245,7 +247,7 @@ static const s573_file_t F_ddr4msj[] = {
 };
 static const uint8_t T_ddr5m__ddr5m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr5m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddr5m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a27jaa02", "70465669dfd48abf806cb58b2410ff4f1781f5f1", 0 },
     { "ddr5m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
     { "ddr5m.u1", MK_ZS01, 44, 45, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -253,7 +255,7 @@ static const s573_file_t F_ddr5m[] = {
 };
 static const uint8_t T_ddrextrm__ddrextrm_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddrextrm[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrextrm.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c36jaa02", "edeb45fff0e66151b1ba2fd67542064ccddb031e", 0 },
     { "ddrextrm.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
     { "ddrextrm.u1", MK_ZS01, 46, 47, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -261,7 +263,7 @@ static const s573_file_t F_ddrextrm[] = {
 };
 static const uint8_t T_ddrmax__ddrmax_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddrmax[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrmax.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b19jaa02", "fe8a6731a2163fe7864cd3c4457034768eb98caa", 0 },
     { "ddrmax.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
     { "ddrmax.u1", MK_ZS01, 48, 49, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -269,7 +271,7 @@ static const s573_file_t F_ddrmax[] = {
 };
 static const uint8_t T_ddrmax2__ddrmax2_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddrmax2[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrmax2.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b20jaa02", "ef6579192b86cfea08debe82f54fc4aae5985c92", 0 },
     { "ddrmax2.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
     { "ddrmax2.u1", MK_ZS01, 50, 51, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -277,7 +279,7 @@ static const s573_file_t F_ddrmax2[] = {
 };
 static const uint8_t T_ddrs2k__ddrs2k_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x01, 0x00, 0x20 };
 static const s573_file_t F_ddrs2k[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrs2k.cas", MK_CAS, -1, -1, 53, 55, 54, 132, T_ddrs2k__ddrs2k_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrs2k.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "905aaa02", "1fc0f3fcc7d5d23711967023ff02c1fc76479024", 0 },
     { "ddrs2k.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16786432u, 0u, 0, 0, 0, 0, 0 },
@@ -285,7 +287,7 @@ static const s573_file_t F_ddrs2k[] = {
 };
 static const uint8_t T_ddrsbm__ddrsbm_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x01, 0x00, 0x20 };
 static const s573_file_t F_ddrsbm[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrsbm.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "894jaa02", "d6872078a87ee00280a627675540676fb8b10f60", 0 },
     { "ddrsbm.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16786432u, 0u, 0, 0, 0, 0, 0 },
     { "ddrsbm.u1", MK_ROM, 56, -1, -1, -1, -1, 132, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -293,7 +295,7 @@ static const s573_file_t F_ddrsbm[] = {
 };
 static const uint8_t T_ddrusa__ddrusa_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x00, 0x21 };
 static const s573_file_t F_ddrusa[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "ddrusa.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a44uaa02", "2cdbe1c62d16a2be65adb7e11331fce5c8e45504", 0 },
     { "ddrusa.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
     { "ddrusa.u1", MK_ZS01, 58, 59, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -301,7 +303,7 @@ static const s573_file_t F_ddrusa[] = {
 };
 static const uint8_t T_drmn10m__drmn10m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn10m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn10m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "d40jaa02", "68b2038f0cd2d461f608945d1e243f2b6979efaa", 0 },
     { "drmn10m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
     { "drmn10m.u1", MK_ZS01, 60, 61, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -309,7 +311,7 @@ static const s573_file_t F_drmn10m[] = {
 };
 static const uint8_t T_drmn2m__drmn2m_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn2m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn2m.cas", MK_CAS, -1, -1, 65, 63, 62, 548, T_drmn2m__drmn2m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn2m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "912jab02", "19dfae94b63468d3e16d3cc4a3eeae60d5dff1d7", 0 },
     { "drmn2m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
@@ -317,7 +319,7 @@ static const s573_file_t F_drmn2m[] = {
 };
 static const uint8_t T_drmn3m__drmn3m_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn3m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn3m.cas", MK_CAS, -1, -1, 69, 67, 66, 548, T_drmn3m__drmn3m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn3m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a23jaa02", "89e365f61a4db889621d7d9d9917bcfa2c09704e", 0 },
     { "drmn3m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
@@ -329,7 +331,7 @@ static const s573_part_t P_drmn4m__drmn4m_sav[] = {
 };
 static const uint8_t T_drmn4m__drmn4m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn4m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn4m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a25jaa02", "8a0b761d1c282d927e2daf92519654a1c91ee1ab", 0 },
     { "drmn4m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16787456u, 16777216u, P_drmn4m__drmn4m_sav, 2, 0, 0, 0 },
     { "drmn4m.u1", MK_ZS01, 72, 73, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -337,7 +339,7 @@ static const s573_file_t F_drmn4m[] = {
 };
 static const uint8_t T_drmn5m__drmn5m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn5m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn5m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b05jaa02", "7a6e7940d1441cff1d9be1bc3affc029fe6dc9e4", 0 },
     { "drmn5m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
     { "drmn5m.u1", MK_ZS01, 74, 75, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -349,7 +351,7 @@ static const s573_part_t P_drmn6m__drmn6m_sav[] = {
 };
 static const uint8_t T_drmn6m__drmn6m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn6m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn6m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b16jaa02", "fa0862a9bd3a48d4f6e7b44b11ad387acc05037e", 0 },
     { "drmn6m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16787456u, 16777216u, P_drmn6m__drmn6m_sav, 2, 0, 0, 0 },
     { "drmn6m.u1", MK_ZS01, 78, 79, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -361,7 +363,7 @@ static const s573_part_t P_drmn7m__drmn7m_sav[] = {
 };
 static const uint8_t T_drmn7m__drmn7m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn7m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn7m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c07jca02", "a81a35360933ab8a7630cf5e8a8c6988714cfa0d", 0 },
     { "drmn7m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16787456u, 16777216u, P_drmn7m__drmn7m_sav, 2, 0, 0, 0 },
     { "drmn7m.u1", MK_ZS01, 82, 83, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -369,195 +371,203 @@ static const s573_file_t F_drmn7m[] = {
 };
 static const uint8_t T_drmn8m__drmn8m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn8m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn8m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c38jaa02", "9115252e6cc13ff90e73cd1a864e0d99e3c8b5ea", 0 },
     { "drmn8m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
     { "drmn8m.u1", MK_ZS01, 84, 85, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn8m.u6", MK_ROM, 85, -1, -1, -1, -1, 0, T_drmn8m__drmn8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
+static const uint8_t T_drmn9m__drmn9m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
+static const s573_file_t F_drmn9m[] = {
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "drmn9m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "d09jaa02", "33f3e48ed5a8becd8c4714413e454328d8d5baae", 0 },
+    { "drmn9m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
+    { "drmn9m.u1", MK_ZS01, 86, 87, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "drmn9m.u6", MK_ROM, 87, -1, -1, -1, -1, 0, T_drmn9m__drmn9m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+};
 static const uint8_t T_drmn9ma__drmn9ma_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_drmn9ma[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "drmn9ma.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "d09jaa02", "33f3e48ed5a8becd8c4714413e454328d8d5baae", 0 },
     { "drmn9ma.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
-    { "drmn9ma.u1", MK_ZS01, 86, 87, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "drmn9ma.u6", MK_ROM, 87, -1, -1, -1, -1, 0, T_drmn9ma__drmn9ma_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "drmn9ma.u1", MK_ZS01, 88, 89, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "drmn9ma.u6", MK_ROM, 89, -1, -1, -1, -1, 0, T_drmn9ma__drmn9ma_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_dsem__dsem_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x00, 0x21 };
 static const s573_file_t F_dsem[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "dsem.cue", MK_MODE1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "936eaa", "7cacc15ae065d47af31f1008374ec8241dba0d55", "dsem.bin" },
     { "dsem.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16786432u, 0u, 0, 0, 0, 0, 0 },
-    { "dsem.u1", MK_ROM, 88, -1, -1, -1, -1, 548, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "dsem.u6", MK_ROM, 89, -1, -1, -1, -1, 0, T_dsem__dsem_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsem.u1", MK_ROM, 90, -1, -1, -1, -1, 548, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsem.u6", MK_ROM, 91, -1, -1, -1, -1, 0, T_dsem__dsem_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_dsem2__dsem2_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x01, 0x20 };
 static const s573_file_t F_dsem2[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "dsem2.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c23eaa02", "46868c97530db5be1b43ffa32744e3e12495c243", 0 },
     { "dsem2.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "dsem2.u1", MK_ZS01, 90, 91, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "dsem2.u6", MK_ROM, 91, -1, -1, -1, -1, 0, T_dsem2__dsem2_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsem2.u1", MK_ZS01, 92, 93, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsem2.u6", MK_ROM, 93, -1, -1, -1, -1, 0, T_dsem2__dsem2_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_dsfdct__dsfdct_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x01, 0x20 };
 static const s573_file_t F_dsfdct[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "dsfdct.cas", MK_CAS, -1, -1, 93, 95, 94, 132, T_dsfdct__dsfdct_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsfdct.cas", MK_CAS, -1, -1, 95, 97, 96, 132, T_dsfdct__dsfdct_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "dsfdct.cue", MK_MODE1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "910jca02", "0c868f3c9f696d291e8f27687e3ad83e453a4894", "dsfdct.bin" },
     { "dsfdct.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50340864u, 0u, 0, 0, 0, 0, 0 },
-    { "dsfdct.u1", MK_ROM, 92, -1, -1, -1, -1, 132, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsfdct.u1", MK_ROM, 94, -1, -1, -1, -1, 132, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_dsfdr__dsfdr_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x00, 0x21 };
 static const s573_file_t F_dsfdr[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "dsfdr.cas", MK_CAS, -1, -1, 97, 99, 98, 548, T_dsfdr__dsfdr_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsfdr.cas", MK_CAS, -1, -1, 99, 101, 100, 548, T_dsfdr__dsfdr_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "dsfdr.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a37jaa02", "c6a23b910e884aa0d4afc388dbc8379e0d09611a", 0 },
     { "dsfdr.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
-    { "dsfdr.u1", MK_ZS01, 96, 97, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "dsfdr.u1", MK_ZS01, 98, 99, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_file_t F_gchgchmp[] = {
-    { "573bios_gchgchmp.bin", MK_ROM, 147, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios_gchgchmp.bin", MK_ROM, 149, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtfrk10m__gtfrk10m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtfrk10m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtfrk10m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "d10jaa02", "d4e4460ca3edc1b365af593757557c6cf5b7b3ec", 0 },
     { "gtfrk10m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtfrk10m.u1", MK_ZS01, 100, 101, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtfrk10m.u6", MK_ROM, 101, -1, -1, -1, -1, 0, T_gtfrk10m__gtfrk10m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtfrk10m.u1", MK_ZS01, 102, 103, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtfrk10m.u6", MK_ROM, 103, -1, -1, -1, -1, 0, T_gtfrk10m__gtfrk10m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtfrk11m__gtfrk11m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtfrk11m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtfrk11m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "d39jaa02", "7a87ee331ba0301bb8724c398e6c77cfb9c172a7", 0 },
     { "gtfrk11m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtfrk11m.u1", MK_ZS01, 102, 103, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtfrk11m.u6", MK_ROM, 103, -1, -1, -1, -1, 0, T_gtfrk11m__gtfrk11m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtfrk11m.u1", MK_ZS01, 104, 105, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtfrk11m.u6", MK_ROM, 105, -1, -1, -1, -1, 0, T_gtfrk11m__gtfrk11m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtrfrk3m__gtrfrk3m_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x83, 0xA1 };
 static const s573_file_t F_gtrfrk3m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk3m.cas", MK_CAS, -1, -1, 107, 105, 104, 548, T_gtrfrk3m__gtrfrk3m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk3m.cas", MK_CAS, -1, -1, 109, 107, 106, 548, T_gtrfrk3m__gtrfrk3m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk3m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "949jab02", "ad629c9bafbdc4bf6c679918a5fae2bcfdb39332", 0 },
     { "gtrfrk3m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk3m.u1", MK_ZS01, 106, 107, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk3m.u1", MK_ZS01, 108, 109, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtrfrk4m__gtrfrk4m_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x83, 0xA1 };
 static const s573_file_t F_gtrfrk4m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk4m.cas", MK_CAS, -1, -1, 111, 109, 108, 548, T_gtrfrk4m__gtrfrk4m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk4m.cas", MK_CAS, -1, -1, 113, 111, 110, 548, T_gtrfrk4m__gtrfrk4m_cas, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk4m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a24jaa02", "bc0303f5a6a19484cd35890cc9934ee0bcabb2ad", 0 },
     { "gtrfrk4m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk4m.u1", MK_ZS01, 110, 111, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk4m.u1", MK_ZS01, 112, 113, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_part_t P_gtrfrk5m__gtrfrk5m_sav[] = {
-    { 0u, 0, 113 },
-    { 0u, 1, 112 },
+    { 0u, 0, 115 },
+    { 0u, 1, 114 },
 };
 static const uint8_t T_gtrfrk5m__gtrfrk5m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtrfrk5m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk5m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a26jaa02", "9909e08abff780db6fd7a5fbcc57ffbe14ae08ce", 0 },
     { "gtrfrk5m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 50341888u, 16777216u, P_gtrfrk5m__gtrfrk5m_sav, 2, 0, 0, 0 },
-    { "gtrfrk5m.u1", MK_ZS01, 114, 115, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk5m.u6", MK_ROM, 115, -1, -1, -1, -1, 0, T_gtrfrk5m__gtrfrk5m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk5m.u1", MK_ZS01, 116, 117, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk5m.u6", MK_ROM, 117, -1, -1, -1, -1, 0, T_gtrfrk5m__gtrfrk5m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtrfrk6m__gtrfrk6m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtrfrk6m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk6m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b06jaa02", "2ea53ef492da63183a28c54afde07fce323fe42e", 0 },
     { "gtrfrk6m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk6m.u1", MK_ZS01, 116, 117, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk6m.u6", MK_ROM, 117, -1, -1, -1, -1, 0, T_gtrfrk6m__gtrfrk6m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk6m.u1", MK_ZS01, 118, 119, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk6m.u6", MK_ROM, 119, -1, -1, -1, -1, 0, T_gtrfrk6m__gtrfrk6m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_part_t P_gtrfrk7m__gtrfrk7m_sav[] = {
-    { 0u, 0, 119 },
-    { 0u, 1, 118 },
+    { 0u, 0, 121 },
+    { 0u, 1, 120 },
 };
 static const uint8_t T_gtrfrk7m__gtrfrk7m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtrfrk7m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk7m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "b17jaa02", "daf23982abbab882882f89b3a9d985df36252cae", 0 },
     { "gtrfrk7m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 50341888u, 16777216u, P_gtrfrk7m__gtrfrk7m_sav, 2, 0, 0, 0 },
-    { "gtrfrk7m.u1", MK_ZS01, 120, 121, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk7m.u6", MK_ROM, 121, -1, -1, -1, -1, 0, T_gtrfrk7m__gtrfrk7m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk7m.u1", MK_ZS01, 122, 123, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk7m.u6", MK_ROM, 123, -1, -1, -1, -1, 0, T_gtrfrk7m__gtrfrk7m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_part_t P_gtrfrk8m__gtrfrk8m_sav[] = {
-    { 0u, 0, 123 },
-    { 0u, 1, 122 },
+    { 0u, 0, 125 },
+    { 0u, 1, 124 },
 };
 static const uint8_t T_gtrfrk8m__gtrfrk8m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtrfrk8m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk8m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c08jba02", "8e352ed8ade581b7c9bb579fc56003ea1831202c", 0 },
     { "gtrfrk8m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 50341888u, 16777216u, P_gtrfrk8m__gtrfrk8m_sav, 2, 0, 0, 0 },
-    { "gtrfrk8m.u1", MK_ZS01, 124, 125, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk8m.u6", MK_ROM, 125, -1, -1, -1, -1, 0, T_gtrfrk8m__gtrfrk8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk8m.u1", MK_ZS01, 126, 127, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk8m.u6", MK_ROM, 127, -1, -1, -1, -1, 0, T_gtrfrk8m__gtrfrk8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_gtrfrk9m__gtrfrk9m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x03, 0x02, 0x20 };
 static const s573_file_t F_gtrfrk9m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "gtrfrk9m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c39jaa02", "fef1202457b6bae2e10be6ecea35369820ffded5", 0 },
     { "gtrfrk9m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 50341888u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk9m.u1", MK_ZS01, 126, 127, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "gtrfrk9m.u6", MK_ROM, 127, -1, -1, -1, -1, 0, T_gtrfrk9m__gtrfrk9m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk9m.u1", MK_ZS01, 128, 129, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "gtrfrk9m.u6", MK_ROM, 129, -1, -1, -1, -1, 0, T_gtrfrk9m__gtrfrk9m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_file_t F_hypbbc2p[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "flash16m_blank.bin", MK_FILL, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16777216u, 0u, 0, 0, 0, 0, 0 },
     { "hypbbc2p.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "908a02", "573194ca9938c30415fc88dcc0c0152dd3024d71", 0 },
     { "hypbbc2p.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16786432u, 0u, 0, 0, 0, 0, 0 },
-    { "hypbbc2p.u1", MK_ROM, 128, -1, -1, -1, -1, 132, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "hypbbc2p.u1", MK_ROM, 130, -1, -1, -1, -1, 132, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "nvram8k_blank.bin", MK_FILL, -1, -1, -1, -1, -1, 0, 0, 0, 255, 8192u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_part_t P_hyperbbc__hbbflash_bin[] = {
-    { 0u, 0, 137 },
-    { 0u, 1, 133 },
-    { 4194304u, 0, 136 },
-    { 4194304u, 1, 132 },
-    { 8388608u, 0, 135 },
-    { 8388608u, 1, 131 },
-    { 12582912u, 0, 134 },
-    { 12582912u, 1, 130 },
+    { 0u, 0, 139 },
+    { 0u, 1, 135 },
+    { 4194304u, 0, 138 },
+    { 4194304u, 1, 134 },
+    { 8388608u, 0, 137 },
+    { 8388608u, 1, 133 },
+    { 12582912u, 0, 136 },
+    { 12582912u, 1, 132 },
 };
 static const s573_file_t F_hyperbbc[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "hbbflash.bin", MK_FLASH, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16777216u, 0u, P_hyperbbc__hbbflash_bin, 8, 0, 0, 0 },
-    { "hbbnvram.bin", MK_ROM, 129, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "hbbnvram.bin", MK_ROM, 131, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_file_t F_konam80s[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "konam80s.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "826eaa01", "be5f8b31fd18ba631fe98c2132c56abf20193419", 0 },
     { "konam80s.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16786432u, 0u, 0, 0, 0, 0, 0 },
-    { "konam80s.u1", MK_ROM, 138, -1, -1, -1, -1, 548, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "konam80s.u1", MK_ROM, 140, -1, -1, -1, -1, 548, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_pcnfrk4mk__pcnfrk4mk_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_pcnfrk4mk[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "pcnfrk4mk.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "a25kaa02", "6c9084773c6964e794bd096822da4413aa7305ef", 0 },
     { "pcnfrk4mk.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
-    { "pcnfrk4mk.u1", MK_ZS01, 139, 140, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "pcnfrk4mk.u6", MK_ROM, 140, -1, -1, -1, -1, 0, T_pcnfrk4mk__pcnfrk4mk_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk4mk.u1", MK_ZS01, 141, 142, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk4mk.u6", MK_ROM, 142, -1, -1, -1, -1, 0, T_pcnfrk4mk__pcnfrk4mk_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const s573_part_t P_pcnfrk7m__pcnfrk7m_sav[] = {
-    { 0u, 0, 142 },
-    { 0u, 1, 141 },
+    { 0u, 0, 144 },
+    { 0u, 1, 143 },
 };
 static const uint8_t T_pcnfrk7m__pcnfrk7m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_pcnfrk7m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "pcnfrk7m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c07aaa02", "3edb219d5fd7cf25c851fa02c7c1926c9e2baa02", 0 },
     { "pcnfrk7m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 255, 16787456u, 16777216u, P_pcnfrk7m__pcnfrk7m_sav, 2, 0, 0, 0 },
-    { "pcnfrk7m.u1", MK_ZS01, 143, 144, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "pcnfrk7m.u6", MK_ROM, 144, -1, -1, -1, -1, 0, T_pcnfrk7m__pcnfrk7m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk7m.u1", MK_ZS01, 145, 146, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk7m.u6", MK_ROM, 146, -1, -1, -1, -1, 0, T_pcnfrk7m__pcnfrk7m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 static const uint8_t T_pcnfrk8m__pcnfrk8m_u6[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x02, 0x00, 0x23 };
 static const s573_file_t F_pcnfrk8m[] = {
-    { "573bios.bin", MK_ROM, 148, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
     { "pcnfrk8m.chd", MK_CHD, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, "c38aaa02", "df1699e6216cfccf5ff0cad8ad2b66a8c4c8cfc9", 0 },
     { "pcnfrk8m.sav", MK_SAV, -1, -1, -1, -1, -1, 0, 0, 0, 0, 16787456u, 0u, 0, 0, 0, 0, 0 },
-    { "pcnfrk8m.u1", MK_ZS01, 145, 146, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
-    { "pcnfrk8m.u6", MK_ROM, 146, -1, -1, -1, -1, 0, T_pcnfrk8m__pcnfrk8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk8m.u1", MK_ZS01, 147, 148, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
+    { "pcnfrk8m.u6", MK_ROM, 148, -1, -1, -1, -1, 0, T_pcnfrk8m__pcnfrk8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 
 static const s573_title_t s573_titles[] = {
@@ -587,6 +597,7 @@ static const s573_title_t s573_titles[] = {
     { "drmn6m", { "pcnfrk6m", 0 }, F_drmn6m, 5, 0 },
     { "drmn7m", { "pcnfrk7m", 0 }, F_drmn7m, 5, 0 },
     { "drmn8m", { "pcnfrk8m", 0 }, F_drmn8m, 5, 0 },
+    { "drmn9m", { "pcnfrk9m", 0 }, F_drmn9m, 5, 0 },
     { "drmn9ma", { "pcnfrk9m", 0 }, F_drmn9ma, 5, 0 },
     { "dsem", { 0, 0 }, F_dsem, 5, 0 },
     { "dsem2", { 0, 0 }, F_dsem2, 5, 0 },
@@ -609,4 +620,4 @@ static const s573_title_t s573_titles[] = {
     { "pcnfrk7m", { 0, 0 }, F_pcnfrk7m, 5, 0 },
     { "pcnfrk8m", { 0, 0 }, F_pcnfrk8m, 5, 0 },
 };
-#define S573_NTITLES 47
+#define S573_NTITLES 48

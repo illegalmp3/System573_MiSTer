@@ -19,6 +19,11 @@ For every title of the stager's table:
                split   the BIOS in sys573.zip, the card reader ROM in k573mcr.zip,
                        each game zip without them (MAME split/non-merged-with-bios)
                merged  a clone's ROMs inside its parent's zip, no clone zip
+               noserial as split, with every ZS01 game cassette's DS2401 serial (.u6)
+                       taken out of every zip (a user's set had the ZS01 dump but not
+                       MAME's serial, 2026-12-12): the resolver must read each such
+                       serial out of its ZS01 dump and still match the stager's
+                       reference (staged from the complete set) byte for byte
   CHECK      the resolver (through s573_rs_cli) makes every file the launcher names,
              and each is byte-equal to the reference; a disc resolves to the CHD
              the stager would have copied; a .sav / MODE1 cue+bin land in the games
@@ -93,6 +98,14 @@ def collect(roots):
     return zips, chds
 
 
+def zs01_serials(S):
+    """The ROM keys that are the DS2401 serial of a ZS01 game cassette (s573_stage.py
+    serial_from_dump can recover them from the cassette dump), and their (crc, size)."""
+    keys = {r["ds2401"] for t in S.TABLE["titles"] for r in t["files"].values()
+            if r["make"] == "zs01" and r.get("ds2401")}
+    return keys, {(int(S.TABLE["roms"][k]["crc"], 16), S.TABLE["roms"][k]["size"]) for k in keys}
+
+
 def build_layout(kind, S, roots, games, parent):
     if os.path.exists(games):
         shutil.rmtree(games)
@@ -124,6 +137,7 @@ def build_layout(kind, S, roots, games, parent):
     bios = {(int(r["crc"], 16), r["size"]) for k, r in S.TABLE["roms"].items() if r["set"] == "sys573"}
     bios |= {(0x131E0359, 64), (0x508B057D, 64), (0x11812EF8, 0x80000), (0x39EBB0CA, 0x80000), (0x6CF852AF, 0x80000)}
     reader = (int(S.READER_ROM["crc"], 16), S.READER_ROM["size"])
+    drop = zs01_serials(S)[1] if kind == "noserial" else set()
     sys_members, rdr_members, members = {}, {}, {}
     for s, p in zips.items():
         with zipfile.ZipFile(p) as z:
@@ -131,6 +145,8 @@ def build_layout(kind, S, roots, games, parent):
                 if i.is_dir():
                     continue
                 key = (i.CRC, i.file_size)
+                if key in drop:
+                    continue
                 data = z.read(i)
                 if key in bios:
                     sys_members[i.filename] = data
@@ -156,7 +172,7 @@ def build_layout(kind, S, roots, games, parent):
                 z.writestr(n, d)
 
 
-def mame_missing(S, t, games, parent):
+def mame_missing(S, t, games, parent, recoverable=frozenset()):
     """An independent model of where MAME looks: the ROMs of `t` that are NOT in the
     zips of its set, its parents, the ROM's own set, sys573 or k573mcr, in the games
     folder or a folder directly inside it. The stager takes a ROM from any zip, so a
@@ -180,8 +196,12 @@ def mame_missing(S, t, games, parent):
         chain.append(p)
         p = parent.get(p, "0")
     out = []
+    serial_of = {r["ds2401"]: r["rom"] for r in t["files"].values() if r["make"] == "zs01" and r.get("ds2401")}
     for key in dict.fromkeys(S.needs(t)[0]):
         r = S.TABLE["roms"][key]
+        if key in recoverable and key in serial_of:
+            # a ZS01 game serial: found when its ZS01 dump is (serial_from_dump)
+            r = S.TABLE["roms"][serial_of[key]]
         want = (int(r["crc"], 16), r["size"])
         sets = chain + [r["set"], "sys573", "k573mcr"]
         if not any(want in members(os.path.join(d, s + ".zip")) for s in sets for d in roots
@@ -285,6 +305,20 @@ def main():
     if not ready:
         bad("no title could be staged from ROMS -- nothing tested")
 
+    # ---- the serial out of the ZS01 dump (s573_stage.py serial_from_dump, the twin of
+    # s573_resolve.c serial_get) must equal MAME's own .u6 wherever the set has both
+    n_ser, n_bad = 0, 0
+    for t in ready:
+        for r in t["files"].values():
+            if r["make"] == "zs01" and r.get("ds2401"):
+                got = S.serial_from_dump(src, t, r["ds2401"])
+                if got != src.rom(r["ds2401"]):
+                    bad(f"serial: {t['set']}: {S.TABLE['roms'][r['ds2401']]['name']} out of the ZS01 dump "
+                        f"= {got.hex() if got else None}, MAME's = {src.rom(r['ds2401']).hex()}")
+                    n_bad += 1
+                n_ser += 1
+    print(f"serial: {n_ser - n_bad}/{n_ser} ZS01 serials read out of their dumps equal MAME's .u6")
+
     def items_of(t):
         out = []
         for l in t["launchers"]:
@@ -308,7 +342,7 @@ def main():
             if rows is None:
                 bad(f"{kind}/{t['set']}: the resolver crashed ({err.strip()[:200]})")
                 continue
-            gone = mame_missing(S, t, games, parent)
+            gone = mame_missing(S, t, games, parent, zs01_serials(S)[0])
             if gone:
                 # not loadable the MAME way in this layout: the resolver must say so
                 fails = [it for it in items if rows.get(it, (0,))[0] < 0]
