@@ -467,6 +467,38 @@ static void disc_hint(const roots_t *r, const char *const *sets, int ns, int tit
 #endif
 }
 
+/* When a title's disc is missing but a file with its NAME is there: say so, with that
+ * file's SHA1 -- "is not in drmn7m/" read as "the file is missing" to a user whose
+ * drmn7m/ did hold a c07jca02.chd (2026-12-12). Appends to `msg`. */
+static void disc_namesake(const roots_t *r, const char *const *sets, int ns, const s573_file_t *f,
+                          char *msg, size_t mn)
+{
+#ifdef S573_RS_MUT_NO_NAMESAKE      /* test mutation: no note */
+    (void)r; (void)sets; (void)ns; (void)f; (void)msg; (void)mn;
+    return;
+#else
+    int said = 0;
+    for (int s = -1; s < ns && !said; s++) {
+        if (s >= 0 && !sets[s]) continue;
+        for (int i = 0; i < r->n && !said; i++) {
+            char p[2560], hex[41];
+            size_t m;
+            if (s < 0) snprintf(p, sizeof p, "%s/%s.chd", r->dir[i], f->disc);
+            else snprintf(p, sizeof p, "%s/%s/%s.chd", r->dir[i], sets[s], f->disc);
+            if (!is_file(p)) continue;
+            m = strlen(msg);
+            if (chd_sha1(p, hex))
+                snprintf(msg + m, mn - m, " -- %s%s%s.chd is there, but it is not MAME's %s: its SHA1 is %.12s..., "
+                         "a different dump or version", s >= 0 ? sets[s] : "", s >= 0 ? "/" : "", f->disc, f->disc, hex);
+            else
+                snprintf(msg + m, mn - m, " -- %s%s%s.chd is there, but it is not a CHD (v3-v5) this can read",
+                         s >= 0 ? sets[s] : "", s >= 0 ? "/" : "", f->disc);
+            said = 1;
+        }
+    }
+#endif
+}
+
 static int find_disc(s573_rs_t *e, int title, const s573_file_t *f, char *out, size_t outn)
 {
     const s573_title_t *t = &s573_titles[title];
@@ -502,6 +534,7 @@ static int find_disc(s573_rs_t *e, int title, const s573_file_t *f, char *out, s
     if (!found) {
         if (sets[1]) fail(e, "%s.chd (SHA1 %.12s...) is not in %s/ or %s/", f->disc, f->sha1, t->set, sets[1]);
         else fail(e, "%s.chd (SHA1 %.12s...) is not in %s/", f->disc, f->sha1, t->set);
+        disc_namesake(&r, sets, 3, f, e->err, sizeof e->err);
         disc_hint(&r, sets, 3, title, e->err, sizeof e->err);
     }
     roots_free(&r);

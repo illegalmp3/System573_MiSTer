@@ -138,3 +138,12 @@ ddr3mj, ddr3mka), GREEN on the change; the tester's folder rebuilt (only `c07jaa
 `c07jba02` in `pcnfrk7m/`): the power-up launcher fails with the hint above, the new
 launcher makes every item. New check `disc hint` (parent layout, each title's disc
 taken away) and mutation `S573_RS_MUT_NO_DISC_HINT`.
+
+Then (job 1000): the tester's screenshots show `drmn7m/c07jca02.chd` of exactly the
+size of illegalmp3's copy (306,350,176 bytes, MAME's SHA1 a81a3536...), next to
+`drmn7m.zip` -- so at session 22 the core did not see that file, or saw a different one
+under that name. "is not in drmn7m/" cannot tell those apart. When a file with the
+disc's name is there but is not MAME's, the message now says so (`disc_namesake`):
+`... -- drmn7m/c07jca02.chd is there, but it is not MAME's c07jca02: its SHA1 is
+<12 hex>..., a different dump or version`. Check: the disc-hint pass also puts another
+disc under the title's disc name; mutation `S573_RS_MUT_NO_NAMESAKE`.

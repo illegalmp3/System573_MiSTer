@@ -39,7 +39,8 @@ For every title of the stager's table:
   STANDINS   each stand-in the stager builds equals MAME's file in the sets
   DISC HINT  parent layout, a title's disc taken away: the resolver's message names
              the other version's disc it finds in the set/parent folder instead
-             (a tester's 7th Mix power-up launcher with only drmn7ma's disc)
+             (a tester's 7th Mix power-up launcher with only drmn7ma's disc); and a
+             file with the disc's name but another disc's bytes is called out as such
   CHECK      the resolver (through s573_rs_cli) makes every file the launcher names,
              and each is byte-equal to the reference; a disc resolves to the CHD
              the stager would have copied; a .sav / MODE1 cue+bin land in the games
@@ -516,6 +517,23 @@ def main():
                 rc, msg = (rows or {}).get(it, (None, ""))[:2]
                 if rc != -1 or not any(o in msg for o in others):
                     bad(f"hint/{t['set']}: {it} without its disc: rc={rc}, message does not name {others}: {msg!r}")
+                # a file with the disc's NAME but another disc's bytes: the message says
+                # it is there and is not MAME's (a user's drmn7m/c07jca02.chd, 2026-12-12)
+                fake = os.path.join(folder, r["disc"] + ".chd")
+                for f in mine:
+                    os.rename(os.path.join(folder, f), os.path.join(folder, f + ".hidden"))
+                os.symlink(os.path.realpath(os.path.join(folder, others[0])), fake)
+                try:
+                    if os.path.exists(tmp):
+                        shutil.rmtree(tmp)
+                    rows, err = run_cli(cli, games, tmp, items_of(t))
+                finally:
+                    os.remove(fake)
+                    for f in mine:
+                        os.rename(os.path.join(folder, f + ".hidden"), os.path.join(folder, f))
+                rc, msg = (rows or {}).get(it, (None, ""))[:2]
+                if rc != -1 or "is there, but it is not MAME's" not in msg:
+                    bad(f"hint/{t['set']}: {it}: a wrong {r['disc']}.chd is not reported as such: rc={rc} {msg!r}")
         print(f"   {n_chk} titles checked")
         shutil.rmtree(games)
 
