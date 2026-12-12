@@ -37,6 +37,9 @@ For every title of the stager's table:
   NOTES      noserial/bare: an item whose serial must come out of the ZS01 dump says
              so, and one that needs a stand-in says so (the resolver's note)
   STANDINS   each stand-in the stager builds equals MAME's file in the sets
+  DISC HINT  parent layout, a title's disc taken away: the resolver's message names
+             the other version's disc it finds in the set/parent folder instead
+             (a tester's 7th Mix power-up launcher with only drmn7ma's disc)
   CHECK      the resolver (through s573_rs_cli) makes every file the launcher names,
              and each is byte-equal to the reference; a disc resolves to the CHD
              the stager would have copied; a .sav / MODE1 cue+bin land in the games
@@ -474,6 +477,46 @@ def main():
         if n_ok + len(n_mame) != len(ready):
             pass  # each shortfall was reported by bad() above
         # clean the made saves / discs out of this games folder for the next layout
+        shutil.rmtree(games)
+
+    # ---- the disc hint: a title's disc missing, another version's disc in its folder
+    if "parent" in a.layouts.split(","):
+        print("\n== disc hint (parent layout, each title's disc taken away in turn)")
+        games = os.path.join(a.work, "games-hint")
+        build_layout("parent", S, a.roms, games, parent)
+        tmp = os.path.join(a.work, "tmp-hint")
+        disc_of = {}   # sha1 -> launcher titles
+        for t in S.TABLE["titles"]:
+            for r in t["files"].values():
+                if r["make"] in ("chd", "mode1"):
+                    disc_of.setdefault(r["sha1"], set()).add(t["set"])
+        n_chk = 0
+        for t in ready:
+            for it, r in t["files"].items():
+                if r["make"] not in ("chd", "mode1") or it not in items_of(t):
+                    continue
+                folder = os.path.join(games, top(t["set"], parent))
+                if not os.path.isdir(folder):
+                    continue
+                mine = [f for f in os.listdir(folder) if (S.chd_ident(os.path.join(folder, f)) or (0, ""))[1] == r["sha1"]]
+                others = [f for f in os.listdir(folder) if f not in mine and f.lower().endswith(".chd")
+                          and (disc_of.get((S.chd_ident(os.path.join(folder, f)) or (0, ""))[1], set()) - {t["set"]})]
+                if not mine or not others:
+                    continue
+                for f in mine:
+                    os.rename(os.path.join(folder, f), os.path.join(folder, f + ".hidden"))
+                try:
+                    if os.path.exists(tmp):
+                        shutil.rmtree(tmp)
+                    rows, err = run_cli(cli, games, tmp, items_of(t))
+                finally:
+                    for f in mine:
+                        os.rename(os.path.join(folder, f + ".hidden"), os.path.join(folder, f))
+                n_chk += 1
+                rc, msg = (rows or {}).get(it, (None, ""))[:2]
+                if rc != -1 or not any(o in msg for o in others):
+                    bad(f"hint/{t['set']}: {it} without its disc: rc={rc}, message does not name {others}: {msg!r}")
+        print(f"   {n_chk} titles checked")
         shutil.rmtree(games)
 
     # ---- staged: a stager user's games folder

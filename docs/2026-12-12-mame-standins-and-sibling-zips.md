@@ -107,3 +107,34 @@ disc) still fails with the resolver's message.
 * Mutations, on the dumps and on the collection, all RED with a check failing (a
   crash of the test no longer counts as RED: it exits 2): the six older ones,
   `S573_RS_MUT_NO_STANDIN` and `S573_RS_MUT_NO_SIBLING`. Host suites PASS.
+
+## Later the same day: DrumMania 7th Mix (Ver. JAA), and naming the other version's disc
+
+The tester's DrumMania 7th Mix attempt (session 22) used the power-up launcher
+(`drmn7m`, Ver. JBA): its cassette files were made, but `drmn7m.chd: NOT MADE --
+c07jca02.chd (SHA1 a81a35360933...) is not in drmn7m/ or pcnfrk7m/`, so no disc was
+mounted and the game never read the CD (no disk-1 read in 358 s). MAME has two sets:
+
+| | power-up (`drmn7m`, JBA) | original (`drmn7ma`, JAA) |
+|---|---|---|
+| cassette | `gcc07jba.u1` | `gcc07jaa.u1` |
+| flash preload | `gcc07jba.31m/.27m` (header: 7th Mix JAA installed) | `gcc07jaa.31m/.27m` (header: G*B16, 6th Mix installed) |
+| runtime disc | `c07jca02` | `c07jaa02` |
+| multisession disc | `c07jda02` | `c07jba02` |
+
+MAME keeps all four discs in `pcnfrk7m/`, which makes the two easy to mix up.
+
+* `drmn7ma` now has its own launcher, `DrumMania 7th Mix (Japan, 2002).mgl`
+  (tools/stage_573.py --mgl), and is in both tables. Like the power-up it is an upgrade:
+  its save starts from its flash ROMs (stand-ins when the set lacks them).
+* When a title's disc is missing, the resolver now names the launcher titles' discs it
+  does find in the title's set and parent folders (`disc_hint`):
+  `c07jca02.chd (SHA1 a81a35360933...) is not in drmn7m/ or pcnfrk7m/ -- found instead:
+  pcnfrk7m/c07jaa02.chd is drmn7ma's disc (a different version of the game: use its
+  launcher, or get this one's disc)`.
+
+Evidence (job 998): RED on d1a9999 (no `drmn7ma` title; no hint for drmn7m, drmn7ma,
+ddr3mj, ddr3mka), GREEN on the change; the tester's folder rebuilt (only `c07jaa02` and
+`c07jba02` in `pcnfrk7m/`): the power-up launcher fails with the hint above, the new
+launcher makes every item. New check `disc hint` (parent layout, each title's disc
+taken away) and mutation `S573_RS_MUT_NO_DISC_HINT`.

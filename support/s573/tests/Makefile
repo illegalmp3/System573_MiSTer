@@ -143,7 +143,7 @@ RS_DFLAGS  = -DZSTD_DISABLE_ASM -D_7ZIP_ST -DHAVE_LROUND -DHAVE_STDINT_H -DHAVE_
 RS_LIBSRC  = $(MAIN_TREE)/lib/miniz/miniz.c $(wildcard $(MAIN_TREE)/lib/libchdr/*.c) $(wildcard $(MAIN_TREE)/lib/lzma/*.c) \
              $(wildcard $(MAIN_TREE)/lib/zstd/lib/common/*.c) $(wildcard $(MAIN_TREE)/lib/zstd/lib/decompress/*.c)
 RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY S573_RS_MUT_NO_SERIAL \
-             S573_RS_MUT_NO_STANDIN S573_RS_MUT_NO_SIBLING
+             S573_RS_MUT_NO_STANDIN S573_RS_MUT_NO_SIBLING S573_RS_MUT_NO_DISC_HINT
 RS_QUICK   = --only ddr3mj,ddr3mka,ddr4mj,ddrextrm,dsem,dsfdct,gtrfrk5m --layouts parent,merged,noserial,bare,sibling
 
 rs_libs.a: $(RS_LIBSRC)

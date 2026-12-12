@@ -416,6 +416,57 @@ static int chd_match(const char *path, const char *sha1)
 
 /* In each root: <set>/<disc>.chd, then any CHD in <set>/ with the right SHA1,
  * for the set and then its parents; last, <disc>.chd in the root itself. */
+/* When a title's disc is missing: which OTHER titles' discs are in its set and parent
+ * folders, so the message can say "you have the other version's disc". 2026-12-12: a
+ * tester's DrumMania 7th Mix power-up launcher (drmn7m, disc c07jca02) found no disc;
+ * MAME keeps all four 7th Mix discs in pcnfrk7m/, and power-up (JBA) and the original
+ * (drmn7ma, JAA: c07jaa02) are easy to mix up. Appends to `msg`. */
+static void disc_hint(const roots_t *r, const char *const *sets, int ns, int title, char *msg, size_t mn)
+{
+#ifdef S573_RS_MUT_NO_DISC_HINT     /* test mutation: no hint */
+    (void)r; (void)sets; (void)ns; (void)title; (void)msg; (void)mn;
+    return;
+#else
+    int n = 0;
+    for (int s = 0; s < ns; s++) {
+        if (!sets[s]) continue;
+        for (int i = 0; i < r->n; i++) {
+            char dir[2048], p[2560], hex[41];
+            DIR *d;
+            struct dirent *de;
+            snprintf(dir, sizeof dir, "%s/%s", r->dir[i], sets[s]);
+            if (!(d = opendir(dir))) continue;
+            while ((de = readdir(d))) {
+                size_t l = strlen(de->d_name);
+                if (de->d_name[0] == '.' || l < 4 || strcasecmp(de->d_name + l - 4, ".chd")) continue;
+                snprintf(p, sizeof p, "%s/%s", dir, de->d_name);
+                if (!chd_sha1(p, hex)) continue;
+                for (int t = 0; t < S573_NTITLES; t++) {
+                    int hit = 0;
+                    if (t == title) continue;
+                    for (int k = 0; k < s573_titles[t].nfiles && !hit; k++) {
+                        const s573_file_t *g = &s573_titles[t].files[k];
+                        hit = (g->make == MK_CHD || g->make == MK_MODE1) && !strcmp(g->sha1, hex);
+                    }
+                    if (hit) {
+                        size_t m = strlen(msg);
+                        snprintf(msg + m, mn - m, "%s%s/%s is %s's disc", n ? "; " : " -- found instead: ",
+                                 sets[s], de->d_name, s573_titles[t].set);
+                        n++;
+                        break;
+                    }
+                }
+            }
+            closedir(d);
+        }
+    }
+    if (n) {
+        size_t m = strlen(msg);
+        snprintf(msg + m, mn - m, " (a different version of the game: use its launcher, or get this one's disc)");
+    }
+#endif
+}
+
 static int find_disc(s573_rs_t *e, int title, const s573_file_t *f, char *out, size_t outn)
 {
     const s573_title_t *t = &s573_titles[title];
@@ -448,11 +499,12 @@ static int find_disc(s573_rs_t *e, int title, const s573_file_t *f, char *out, s
         snprintf(p, sizeof p, "%s/%s.chd", r.dir[i], f->disc);
         if (is_file(p) && chd_match(p, f->sha1)) { snprintf(out, outn, "%s", p); found = 1; }
     }
-    roots_free(&r);
     if (!found) {
         if (sets[1]) fail(e, "%s.chd (SHA1 %.12s...) is not in %s/ or %s/", f->disc, f->sha1, t->set, sets[1]);
         else fail(e, "%s.chd (SHA1 %.12s...) is not in %s/", f->disc, f->sha1, t->set);
+        disc_hint(&r, sets, 3, title, e->err, sizeof e->err);
     }
+    roots_free(&r);
     return found;
 }
 

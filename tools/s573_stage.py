@@ -632,6 +632,34 @@ TABLE = json.loads(r"""
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
+  "drmn7ma/gcc07jaa.27m": {
+   "crc": "49d27b57",
+   "name": "gcc07jaa.27m",
+   "set": "drmn7ma",
+   "sha1": "e62737fe8665d837c2cebd1dcf4577a021d8cdb1",
+   "size": 2097152
+  },
+  "drmn7ma/gcc07jaa.31m": {
+   "crc": "1e1cbfe3",
+   "name": "gcc07jaa.31m",
+   "set": "drmn7ma",
+   "sha1": "6c942820f915ea0e01f0e736d70780ad8408aa69",
+   "size": 2097152
+  },
+  "drmn7ma/gcc07jaa.u1": {
+   "crc": "a5477405",
+   "name": "gcc07jaa.u1",
+   "set": "drmn7ma",
+   "sha1": "f532bba5f089a263bbfd07bb66f028663c659a84",
+   "size": 140
+  },
+  "drmn7ma/gcc07jaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcc07jaa.u6",
+   "set": "drmn7ma",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "drmn8m/gcc38jaa.u1": {
    "crc": "c2895619",
    "name": "gcc38jaa.u1",
@@ -2086,6 +2114,58 @@ TABLE = json.loads(r"""
    ],
    "set": "drmn7m",
    "title": "DrumMania 7th Mix power-up ver. (G*C07 VER. JBA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "drmn7ma.chd": {
+     "disc": "c07jaa02",
+     "make": "chd",
+     "sha1": "96c410745d1fd14059bf11987655ed998a9b79dd"
+    },
+    "drmn7ma.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "drmn7ma/gcc07jaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "drmn7ma/gcc07jaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 16787456
+    },
+    "drmn7ma.u1": {
+     "ds2401": "drmn7ma/gcc07jaa.u6",
+     "make": "zs01",
+     "rom": "drmn7ma/gcc07jaa.u1"
+    },
+    "drmn7ma.u6": {
+     "make": "rom",
+     "rom": "drmn7ma/gcc07jaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "DrumMania 7th Mix (Japan, 2002).mgl"
+   ],
+   "set": "drmn7ma",
+   "title": "DrumMania 7th Mix (G*C07 VER. JAA)"
   },
   {
    "files": {
