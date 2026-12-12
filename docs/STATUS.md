@@ -125,7 +125,8 @@ Digital I/O readback values, comment and page corrections); it is in the current
   (DDR, Guitar Freaks, DrumMania). Its status, numbers and what is left are in
   `docs/2026-12-08-mp3-board-model.md` on that branch.
 * DrumMania / Guitar Freaks e-AMUSEMENT card reader (EXTIO, "DEVICE 7 NOT FOUND" at
-  boot) is not emulated: DM10 probes it for ~2.5 min at boot, then runs. It shares
+  boot) is not emulated: DM10 shows DEVICE 7 NOT FOUND at boot and carries on loading;
+  PLEASE WAIT A MOMENT then lasts about 5 s (illegalmp3, 2026-12-11). It shares
   SIO1 with the Multisession Unit (38400 Bd with cassette D7 = 1 vs 115200 Bd with
   D7 = 0, DM10 swuart 0x80072c44); the link does not gate on D7 yet, so its probes
   reach the unit and are dropped (docs/2026-12-03-multisession-unit.md). Parked

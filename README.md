@@ -186,7 +186,7 @@ Guitar Freaks 7th Mix and 8th Mix power-up are upgrade kits that install over th
 previous game ([`docs/STATUS.md`](docs/STATUS.md)).
 
 Known limitation: the e-AMUSEMENT card reader is not emulated. DrumMania 10th Mix shows
-"DEVICE 7 NOT FOUND" and probes for it for about 2.5 minutes at boot, then runs.
+"DEVICE 7 NOT FOUND" at boot.
 
 ### Memory cards (DDR)
 
