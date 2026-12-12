@@ -40,6 +40,26 @@ Sets made for other MAME versions need not carry them. So they are now in the to
 matching the SHA1 in `dumps/mame573/ksys573.cpp`), copied into the resolver's table by
 `tools/gen_s573_resolve.py`, which checks every one against the table's CRC32 and SHA1.
 
+## Why the tester's sets lacked them
+
+The tester's sets were MAME 0.289 **split** sets from mdk.cab (its drmn2m page lists a
+334-byte `drmn2m.zip` with parent `pcnfrk2m.zip`). In a split set a clone's file that
+is identical to one of its parent's (same CRC) is kept only in the parent's zip, and
+every DrumMania set is a clone of a Percussion Freaks one (ksys573.cpp GAME() lines):
+`pcnfrk2m` has `ge912aa.u6` (af09e43c) and `gn912aa.u6` (ce84419e), `pcnfrk4m` has
+`gea25aaa.27m` (118fa45a) -- the very CRCs the logs report missing, from zips the
+resolver searched (`pcnfrk2m.zip`, `pcnfrk4m.zip` are in its messages) but the user
+did not have. Every Guitar Freaks set the launchers use is its own parent, so a split
+GF zip is complete -- which is why all GF titles worked for them. 9th Mix: they had the
+JAB set (`drmn9m`) and no `drmn9ma.zip`.
+
+So the sets were not bad, only missing the parent zips MAME itself would need. The
+placeholders and install-header ROMs this change builds are exactly the files a clone
+shares with its parent, so a split DrumMania zip without its parent now works by drag
+and drop; the cassette `.u1` dumps and the clone's own flash ROMs differ from the
+parent's and are in the clone's zip. With the parent zips present, nothing is built.
+The core reads `.zip` only, not the `.7z` downloads the site also offers.
+
 ## The rules
 
 * **Stand-ins** (`s573_resolve.c standin_get`, twin `s573_stage.py standin_rom` /
