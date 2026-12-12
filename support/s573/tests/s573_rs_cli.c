@@ -1,5 +1,5 @@
 /* Host driver for s573_resolve.c (support/s573/tests/test_s573_resolve.py):
- *   s573_rs_cli GAMES TMP ITEM...   -> one line per item: ITEM <tab> RC <tab> PATH-or-ERROR
+ *   s573_rs_cli GAMES TMP ITEM...   -> one line per item: ITEM <tab> RC <tab> PATH-or-ERROR <tab> NOTE
  *   s573_rs_cli GAMES TMP --rom CRC SIZE OUT ITEM...  -> the ROM from the title's zips */
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ int main(int argc, char **argv)
     for (int i = first; i < argc; i++) {
         char out[2048] = "";
         int rc = s573_rs_item(&e, title, argv[i], out, sizeof out);
-        printf("%s\t%d\t%s\n", argv[i], rc, rc < 0 ? e.err : out);
+        printf("%s\t%d\t%s\t%s\n", argv[i], rc, rc < 0 ? e.err : out, rc > 0 ? e.log : "");
     }
     return 0;
 }

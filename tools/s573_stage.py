@@ -3000,6 +3000,295 @@ TABLE = json.loads(r"""
 """)
 # ======== END GENERATED TABLE ========
 
+# ---- MAME's stand-ins (hand-maintained; tools/gen_s573_resolve.py copies it to the resolver)
+# Some ROMs MAME's sets list are not dumps of a chip but stand-ins whose bytes MAME
+# chose: every cassette DS2401 serial (.u6) in the table is one of two placeholder
+# serials (01 02 03 04 05 06 07 0f and 01 07 06 05 04 03 02 d2 in the order the chip
+# sends them: family 0x01, a made-up 48-bit serial, a good CRC-8), and
+# every flash ROM an upgrade title's save is preloaded from (r["seed"]) is 2 MB of
+# zeros but for its half of a 16-byte install header naming the game that is
+# "installed" (drmn4m: "GCA23 ... JAA", the DrumMania 3rd Mix its ERROR 194 asks for).
+# Sets from other MAME versions can lack them (a user's DrumMania sets, 2026-12-12:
+# no ge912ja.u6, so no install cassette and ERROR 147; no gea25jaa.27m/.31m, so ERROR
+# 194), so when no zip has one, Sources.rom builds it from here -- only ever giving the
+# bytes MAME's ROM table lists: the built ROM must match the table's CRC32 and SHA1.
+# Taken from illegalmp3's sets; each matches the SHA1 in dumps/mame573/ksys573.cpp.
+STANDINS = json.loads(r"""
+{
+ "1882418779a48b5aefd113895756116379a6a4f7": {
+  "at": [
+   [
+    0,
+    "4330"
+   ],
+   [
+    5,
+    "41"
+   ],
+   [
+    7,
+    "4a"
+   ]
+  ],
+  "crc": "7e7da9a9",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GCB06 JAA, Guitar Freaks 6th Mix installed)"
+ },
+ "4df9828150120762b99c5b212bc7a91b0d525bce": {
+  "at": [
+   [
+    0,
+    "474337"
+   ],
+   [
+    4,
+    "204a4193"
+   ]
+  ],
+  "crc": "7120d1ce",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*C07 JAA, DrumMania 7th Mix Ver. JAA installed)"
+ },
+ "61af3fcfe6119c1e8e18b92693855ab4fe708b30": {
+  "at": [
+   [
+    0,
+    "4532"
+   ],
+   [
+    5,
+    "41"
+   ],
+   [
+    7,
+    "46"
+   ]
+  ],
+  "crc": "345dc5f2",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GEA24 JAA, Guitar Freaks 4th Mix installed)"
+ },
+ "6bc6129e328f6f97a27b9f524066297b29efff5a": {
+  "at": [
+   [
+    0,
+    "4332"
+   ],
+   [
+    5,
+    "41"
+   ],
+   [
+    7,
+    "48"
+   ]
+  ],
+  "crc": "118fa45a",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GCA23 JAA, DrumMania 3rd Mix installed)"
+ },
+ "6c942820f915ea0e01f0e736d70780ad8408aa69": {
+  "at": [
+   [
+    0,
+    "474236"
+   ],
+   [
+    4,
+    "204a4195"
+   ]
+  ],
+  "crc": "1e1cbfe3",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GCB06 JAA, Guitar Freaks 6th Mix installed)"
+ },
+ "7c3a219eacf63f55894e81cb0e41753176191708": {
+  "at": [
+   [
+    0,
+    "474338"
+   ],
+   [
+    4,
+    "204a4192"
+   ]
+  ],
+  "crc": "ddef5efe",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*C08 JAA, Guitar Freaks 8th Mix Ver. JAA installed)"
+ },
+ "839e8ee080ecfc79021a06417d930e8b32dfc6a1": {
+  "at": [
+   [
+    0,
+    "d202030405060701"
+   ]
+  ],
+  "crc": "ce84419e",
+  "fill": 0,
+  "size": 8,
+  "used_by": 45,
+  "what": "DS2401 serial stand-in 01 07 06 05 04 03 02 d2 (chip order)"
+ },
+ "aad39cc25ce5279adac8a10fb10158f4f4418c0a": {
+  "at": [
+   [
+    0,
+    "2a30"
+   ],
+   [
+    4,
+    "0141"
+   ],
+   [
+    7,
+    "62"
+   ]
+  ],
+  "crc": "5696e133",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*B05 JAA, DrumMania 5th Mix installed)"
+ },
+ "bbb7a247bdd617a124330a946c2e8dd565b2a09c": {
+  "at": [
+   [
+    0,
+    "474235"
+   ],
+   [
+    4,
+    "204a4196"
+   ]
+  ],
+  "crc": "19de3e53",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*B05 JAA, DrumMania 5th Mix installed)"
+ },
+ "be4c1d3f2eb3c484b515be12b692c30cc780c36c": {
+  "at": [
+   [
+    0,
+    "474133"
+   ],
+   [
+    4,
+    "204a4199"
+   ]
+  ],
+  "crc": "a0dd0ef4",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GCA23 JAA, DrumMania 3rd Mix installed)"
+ },
+ "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc": {
+  "at": [
+   [
+    0,
+    "0f07060504030201"
+   ]
+  ],
+  "crc": "af09e43c",
+  "fill": 0,
+  "size": 8,
+  "used_by": 17,
+  "what": "DS2401 serial stand-in 01 02 03 04 05 06 07 0f (chip order)"
+ },
+ "dbd8fad0bac307723c70d00763cadf4261a7ed73": {
+  "at": [
+   [
+    0,
+    "474134"
+   ],
+   [
+    4,
+    "204a4198"
+   ]
+  ],
+  "crc": "1a25e660",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (GEA24 JAA, Guitar Freaks 4th Mix installed)"
+ },
+ "e62737fe8665d837c2cebd1dcf4577a021d8cdb1": {
+  "at": [
+   [
+    0,
+    "2a31"
+   ],
+   [
+    4,
+    "0241"
+   ],
+   [
+    7,
+    "60"
+   ]
+  ],
+  "crc": "49d27b57",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*B16 AAA, Percussion Freaks 6th Mix installed)"
+ },
+ "f60752e3e397121f3d4856a634e1c8ce5fc465b5": {
+  "at": [
+   [
+    0,
+    "2a30"
+   ],
+   [
+    4,
+    "0241"
+   ],
+   [
+    7,
+    "61"
+   ]
+  ],
+  "crc": "9393fe8e",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 2,
+  "what": "29F016A flash, all zero but its half of the install header (G*C07 JAA, DrumMania 7th Mix Ver. JAA installed)"
+ },
+ "fcdf8bc9ff2290350b2653588047c78ec6c5f4a8": {
+  "at": [
+   [
+    0,
+    "474236"
+   ],
+   [
+    4,
+    "2041419e"
+   ]
+  ],
+  "crc": "e32a680d",
+  "fill": 0,
+  "size": 2097152,
+  "used_by": 1,
+  "what": "29F016A flash, all zero but its half of the install header (G*B16 AAA, Percussion Freaks 6th Mix installed)"
+ }
+}
+""")
+
 MIB = 1 << 20
 
 
@@ -3427,6 +3716,7 @@ class Sources:
         self.chds = {}       # sha1 -> path
         self.other_chds = []
         self.sevenz = []
+        self.standins = []   # names of the ROMs built from STANDINS (no zip had them)
         sizes = {r["size"] for r in TABLE["roms"].values()} | {READER_ROM["size"]}
         for dp, dns, fns in os.walk(root):
             dns[:] = [d for d in dns if not d.startswith(".")]
@@ -3459,9 +3749,10 @@ class Sources:
                     if size in sizes:
                         self.loose.setdefault(size, []).append(p)
 
-    def rom(self, key):
+    def rom(self, key, standin=True):
         """The bytes of a ROM from the table (or READER_ROM), verified against MAME's
-        CRC32 + SHA1."""
+        CRC32 + SHA1. With no copy in the sets, MAME's own stand-in (STANDINS) when
+        it has one."""
         r = key if isinstance(key, dict) else TABLE["roms"][key]
         crc, size = int(r["crc"], 16), r["size"]
         cands = sorted(self.zips.get((crc, size), []),
@@ -3483,6 +3774,12 @@ class Sources:
                     data = f.read()
                 if hashlib.sha1(data).hexdigest() == r["sha1"]:
                     return data
+        if standin:
+            data = standin_rom(r)
+            if data is not None:
+                if r["name"] not in self.standins:
+                    self.standins.append(r["name"])
+                return data
         raise Fail(f"missing {r['name']} (CRC {r['crc']}) from the MAME set '{r['set']}'")
 
     def has_rom(self, key):
@@ -3497,6 +3794,22 @@ class Sources:
         if not p:
             raise Fail(f"missing disc {disc}.chd (SHA1 {sha1[:12]}...)")
         return p
+
+
+def standin_rom(r):
+    """MAME's stand-in for ROM `r` (STANDINS), or None. Only ever the bytes MAME's
+    table lists: the built ROM must have the table's size, CRC32 and SHA1."""
+    s = STANDINS.get(r.get("sha1", ""))
+    if not s or s["size"] != r["size"]:
+        return None
+    img = bytearray([s["fill"]]) * s["size"]
+    for at, hx in s["at"]:
+        b = bytes.fromhex(hx)
+        img[at:at + len(b)] = b
+    img = bytes(img)
+    if (zlib.crc32(img) & 0xFFFFFFFF) != int(r["crc"], 16) or hashlib.sha1(img).hexdigest() != r["sha1"]:
+        return None
+    return img
 
 
 # ------------------------------------------------------------------------ makers
@@ -3617,13 +3930,14 @@ def serial_from_dump(src, t, key):
 
 
 def serial(src, t, key):
-    """A ROM; when it is a ZS01 title's serial the set lacks, out of the ZS01 dump."""
+    """A ROM; when it is a ZS01 title's serial the set lacks, out of the ZS01 dump,
+    else MAME's stand-in (Sources.rom)."""
     try:
-        return src.rom(key)
-    except Fail as err:
+        return src.rom(key, standin=False)
+    except Fail:
         s = serial_from_dump(src, t, key)
         if s is None:
-            raise err
+            return src.rom(key)
         return s
 
 
@@ -4072,7 +4386,10 @@ def main():
         log = []
         say(f"\n{t['set']}: {t['title']}")
         try:
+            del src.standins[:]
             stage(src, t, out, a.dry_run, a.force, log)
+            if src.standins:
+                log.append("not in your sets, so MAME's stand-in was used: " + ", ".join(src.standins))
             if a.verify_chd and not a.dry_run:
                 for name, r in t["files"].items():
                     if r["make"] == "chd":

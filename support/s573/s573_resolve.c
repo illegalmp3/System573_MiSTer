@@ -17,6 +17,11 @@
  *          makes each raw sector as it is read (s573_mode1_head, the same recipe)
  *   sav    real zero bytes, an upgrade title's first 16 MB from its flash ROMs
  *          (make_sav)
+ * A ROM is looked for where MAME looks (the set, its parents, the ROM's own set,
+ * sys573, k573mcr) and then in the zips of the set's other versions (zip_sets);
+ * with none there, a ROM that is one of MAME's stand-ins (s573_stage.py STANDINS:
+ * the placeholder cassette serials, the install-header flash ROMs) is built from
+ * the table (standin_get), exactly as the stager's Sources.rom does.
  */
 #include "s573_resolve.h"
 
@@ -51,7 +56,12 @@ typedef struct {
     int nparts;
     const char *disc, *sha1, *bin;
 } s573_file_t;
-typedef struct { const char *set; const char *parent[2]; const s573_file_t *files; int nfiles; int ddrsbm; } s573_title_t;
+typedef struct { uint32_t at; uint16_t len; const uint8_t *b; } s573_run_t;
+typedef struct { int rom; uint8_t fill; const s573_run_t *run; int nrun; } s573_standin_t;
+typedef struct {
+    const char *set; const char *parent[2]; const s573_file_t *files; int nfiles; int ddrsbm;
+    const char *const *sib; int nsib;   /* the set's other versions (same top parent) */
+} s573_title_t;
 
 #include "s573_titles.inc"
 
@@ -159,24 +169,34 @@ static void roots_get(const s573_rs_t *e, roots_t *r)
     closedir(d);
 }
 
-/* The sets whose zips may hold a ROM of `title`, in MAME's order. */
-static int zip_sets(int title, const char *owner, const char **out)
+/* The sets whose zips may hold a ROM of `title`: MAME's order (the set, its
+ * parents, the ROM's own set, sys573, k573mcr), then the set's other versions --
+ * a ROM is taken by CRC32 + size, so a sibling clone's copy is the same bytes
+ * (2026-12-12: a user with drmn9m.zip but no drmn9ma.zip, whose JAA launcher
+ * failed on gcd09jaa.u1 though drmn9m.zip held it). `nmame` = how many are MAME's. */
+#define MAX_SETS (6 + S573_MAX_SIB)
+static int zip_sets(int title, const char *owner, const char **out, int *nmame)
 {
     const s573_title_t *t = &s573_titles[title];
-    int n = 0;
-    const char *c[6];
-    c[0] = t->set;
-    c[1] = NPARENT > 0 ? t->parent[0] : NULL;
-    c[2] = NPARENT > 1 ? t->parent[1] : NULL;
-    c[3] = owner;
-    c[4] = "sys573";
-    c[5] = "k573mcr";
-    for (int i = 0; i < 6; i++) {
+    int n = 0, nc = 0;
+    const char *c[MAX_SETS];
+    c[nc++] = t->set;
+    c[nc++] = NPARENT > 0 ? t->parent[0] : NULL;
+    c[nc++] = NPARENT > 1 ? t->parent[1] : NULL;
+    c[nc++] = owner;
+    c[nc++] = "sys573";
+    c[nc++] = "k573mcr";
+#ifndef S573_RS_MUT_NO_SIBLING      /* test mutation: the other versions' zips left out */
+    for (int i = 0; i < t->nsib && nc < MAX_SETS; i++) c[nc++] = t->sib[i];
+#endif
+    for (int i = 0; i < nc; i++) {
+        if (i == 6 && nmame) *nmame = n;
         int dup = 0;
         if (!c[i]) continue;
         for (int j = 0; j < n; j++) if (!strcmp(out[j], c[i])) dup = 1;
         if (!dup) out[n++] = c[i];
     }
+    if (nmame && nc <= 6) *nmame = n;
     return n;
 }
 
@@ -185,8 +205,8 @@ static int zip_sets(int title, const char *owner, const char **out)
 static uint8_t *rom_from_zips(s573_rs_t *e, int title, const char *owner, uint32_t crc, uint32_t size,
                               const char *name, char *where, size_t wn)
 {
-    const char *sets[6];
-    int ns = zip_sets(title, owner, sets);
+    const char *sets[MAX_SETS];
+    int nm = 0, ns = zip_sets(title, owner, sets, &nm);
     roots_t r;
     uint8_t *data = NULL;
     roots_get(e, &r);
@@ -212,17 +232,64 @@ static uint8_t *rom_from_zips(s573_rs_t *e, int title, const char *owner, uint32
     }
     roots_free(&r);
     if (!data) {
-        char list[256] = "";
-        for (int s = 0; s < ns; s++) {
+        char list[400] = "";
+        for (int s = 0; s < nm; s++) {
             size_t l = strlen(list);
             snprintf(list + l, sizeof list - l, "%s%s.zip", s ? ", " : "", sets[s]);
+        }
+        if (ns > nm) {
+            size_t l = strlen(list);
+            snprintf(list + l, sizeof list - l, " or another version's zip (");
+            for (int s = nm; s < ns; s++) {
+                l = strlen(list);
+                snprintf(list + l, sizeof list - l, "%s%s", s > nm ? ", " : "", sets[s]);
+            }
+            l = strlen(list);
+            snprintf(list + l, sizeof list - l, ")");
         }
         fail(e, "%s (CRC %08x) is not in %s", name, (unsigned)crc, list);
     }
     return data;
 }
 
-static uint8_t *rom_get(s573_rs_t *e, int title, int idx)
+/* How the item being made got its ROMs, for its note (s573_rs_item). */
+#define HOW_DUMP    1           /* a ZS01 serial read out of its dump (serial_get) */
+#define HOW_STANDIN 2           /* one of MAME's stand-ins, built (standin_get)    */
+static int made_how;
+static char standin_names[160];
+
+/* MAME's stand-in for ROM `idx` (s573_stage.py STANDINS, copied into
+ * s573_titles.inc by tools/gen_s573_resolve.py, which checks each against the
+ * table's CRC32 and SHA1): NULL if it has none. The bytes are checked again here
+ * against the table's CRC32, so only what MAME's ROM table lists comes out. */
+static uint8_t *standin_get(int idx)
+{
+#ifdef S573_RS_MUT_NO_STANDIN       /* test mutation: no stand-ins */
+    (void)idx;
+    return NULL;
+#else
+    const s573_rom_t *r = &s573_roms[idx];
+    for (int i = 0; i < S573_NSTANDINS; i++) {
+        const s573_standin_t *s = &s573_standins[i];
+        uint8_t *d;
+        if (s->rom != idx) continue;
+        if (!(d = (uint8_t *)malloc(r->size ? r->size : 1))) return NULL;
+        memset(d, s->fill, r->size);
+        for (int k = 0; k < s->nrun; k++)
+            if (s->run[k].at + (uint32_t)s->run[k].len <= r->size) memcpy(d + s->run[k].at, s->run[k].b, s->run[k].len);
+        if ((uint32_t)mz_crc32(MZ_CRC32_INIT, d, r->size) != r->crc) { free(d); return NULL; }
+        if (!strstr(standin_names, r->name)) {
+            size_t l = strlen(standin_names);
+            snprintf(standin_names + l, sizeof standin_names - l, "%s%s", l ? ", " : "", r->name);
+        }
+        made_how |= HOW_STANDIN;
+        return d;
+    }
+    return NULL;
+#endif
+}
+
+static uint8_t *rom_get_x(s573_rs_t *e, int title, int idx, int standin)
 {
     const s573_rom_t *r = &s573_roms[idx];
     uint8_t *d = rom_from_zips(e, title, r->set, r->crc, r->size, r->name, NULL, 0);
@@ -233,9 +300,13 @@ static uint8_t *rom_get(s573_rs_t *e, int title, int idx)
         if (c) memcpy(c, d, r->size);
         mz_free(d);
         d = c;
+    } else if (standin && (d = standin_get(idx))) {
+        e->err[0] = 0;
     }
     return d;
 }
+
+static uint8_t *rom_get(s573_rs_t *e, int title, int idx) { return rom_get_x(e, title, idx, 1); }
 
 /* ------------------------------------------------- a cassette's DS2401 serial */
 /* MAME ships each cassette's DS2401 serial as an 8-byte .u6 of its own, and its
@@ -251,7 +322,6 @@ static uint8_t *rom_get(s573_rs_t *e, int title, int idx)
  * its own CRC-8). An install cassette's serial (X76F041/X76F100) is not in any
  * dump and cannot be recovered this way. tools/s573_stage.py serial() is the twin. */
 #define ZS01_SERIAL_AT 68
-static int serial_from_dump;     /* set by serial_get for the item being made */
 
 static uint8_t ds2401_crc8(const uint8_t *p, int n)
 {
@@ -268,15 +338,16 @@ static uint8_t ds2401_crc8(const uint8_t *p, int n)
     return c;
 }
 
+/* A serial: from the zips, else out of the title's ZS01 dump, else MAME's stand-in. */
 static uint8_t *serial_get(s573_rs_t *e, int title, int idx)
 {
-    uint8_t *d = rom_get(e, title, idx);
+    uint8_t *d = rom_get_x(e, title, idx, 0);
     char err[sizeof e->err];
     if (d) return d;
 #ifdef S573_RS_MUT_NO_SERIAL        /* test mutation: no serial out of the dump */
-    return NULL;
+    return rom_get(e, title, idx);
 #endif
-    if (s573_roms[idx].size != 8) return NULL;
+    if (s573_roms[idx].size != 8) return rom_get(e, title, idx);
     snprintf(err, sizeof err, "%s", e->err);
     for (int i = 0; i < s573_titles[title].nfiles; i++) {
         const s573_file_t *z = &s573_titles[title].files[i];
@@ -290,14 +361,14 @@ static uint8_t *serial_get(s573_rs_t *e, int title, int idx)
             for (int k = 0; k < 8; k++) s[k] = rec[7 - k];
             free(u1);
             e->err[0] = 0;
-            serial_from_dump = 1;
+            made_how |= HOW_DUMP;
             return s;
         }
         free(u1);
         break;
     }
     snprintf(e->err, sizeof e->err, "%s", err);
-    return NULL;
+    return rom_get(e, title, idx);
 }
 
 int s573_rs_rom(s573_rs_t *e, int title, uint32_t crc, uint32_t size, uint8_t **buf)
@@ -540,7 +611,8 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
     int ok = 0;
 
     e->err[0] = e->log[0] = 0;
-    serial_from_dump = 0;
+    made_how = 0;
+    standin_names[0] = 0;
     if (!name || !*name || strchr(name, '/')) return 0;     /* not ours */
     snprintf(staged, sizeof staged, "%s/%s", e->games, name);
 #ifndef S573_RS_MUT_STAGED_LOSES
@@ -634,16 +706,21 @@ int s573_rs_item(s573_rs_t *e, int title, const char *name, char *out, size_t ou
     }
     case MK_SAV:
         if (!make_sav(e, title, f, staged)) break;
-        note(e, "%s: new save (%u bytes%s)", name, (unsigned)f->size, f->nparts ? ", flash preloaded with the previous game, as MAME does" : "");
+        note(e, "%s: new save (%u bytes%s%s%s%s)", name, (unsigned)f->size,
+             f->nparts ? ", flash preloaded with the previous game, as MAME does" : "",
+             (made_how & HOW_STANDIN) ? " -- the set has no " : "",
+             (made_how & HOW_STANDIN) ? standin_names : "",
+             (made_how & HOW_STANDIN) ? ": MAME's stand-in used" : "");
         snprintf(out, outn, "%s", staged);
         return 1;
     }
     free(a); free(b); free(c);
     if (!ok) return -1;
-    if (serial_from_dump)
-        note(e, "%s: made from the MAME set (the cassette's DS2401 serial read out of its ZS01 dump: the set has no .u6 with MAME's CRC)", name);
-    else
-        note(e, "%s: made from the MAME set", name);
+    note(e, "%s: made from the MAME set%s%s%s%s", name,
+         (made_how & HOW_DUMP) ? " (the cassette's DS2401 serial read out of its ZS01 dump: the set has no .u6 with MAME's CRC)" : "",
+         (made_how & HOW_STANDIN) ? " (the set has no " : "",
+         (made_how & HOW_STANDIN) ? standin_names : "",
+         (made_how & HOW_STANDIN) ? ": MAME's stand-in used)" : "");
     snprintf(out, outn, "%s", made);
     return 1;
 }

@@ -1,0 +1,89 @@
+# MAME's stand-in ROMs built from the table; other versions' zips searched (2026-12-12)
+
+## The report
+
+The tester whose DrumMania Cassette Errors led to `2026-12-12-cassette-serial-from-dump.md`
+ran the test build (session logs 6-8):
+
+* **DrumMania 2nd Mix: ERROR 147** ("checksum error", every onboard flash chip BAD).
+  The game cassette now authenticates (ZS01: 12 packets, `crc_ok=1`), but
+  `drmn2m.cas: NOT MADE -- ge912ja.u6 (CRC af09e43c) is not in drmn2m.zip, pcnfrk2m.zip,
+  sys573.zip, k573mcr.zip` and `index-5 file drmn2m.cas: cannot open`: no install
+  cassette, so nothing could be installed and the game found the flash empty.
+* **DrumMania 4th Mix: ERROR 194** ("a different game is installed -- G*A23JA*
+  drummania 3rdMIX must be installed first"). The cassette authenticates (16 packets,
+  `crc_ok=1`), but `drmn4m.sav: NOT MADE -- gea25jaa.27m (CRC 118fa45a) is not in
+  drmn4m.zip, ...`: no save preloaded with the previous game, as MAME preloads it.
+* **DrumMania 9th Mix**, with the JAA launcher (`drmn9ma`): `drmn9ma.u1: NOT MADE --
+  gcd09jaa.u1 (CRC f73f2f6b) is not in drmn9ma.zip, pcnfrk9m.zip, sys573.zip,
+  k573mcr.zip`. Their disc is in a `drmn9m` folder: their set is the JAB version,
+  `drmn9m.zip`, which holds that same `gcd09jaa.u1` (ksys573.cpp lists it in both).
+
+## What those ROMs are
+
+Neither missing file is a dump of a chip; both are stand-ins MAME chose:
+
+* **Cassette serials.** Every DS2401 `.u6` the launchers use (62 ROM entries in the
+  table) is one of two placeholders: `01 02 03 04 05 06 07 0f` (CRC af09e43c, 17
+  entries) and `01 07 06 05 04 03 02 d2` (CRC ce84419e, 45 entries), in the order the
+  chip sends them -- family 0x01, a made-up 48-bit serial, a good CRC-8.
+* **Upgrade titles' flash.** Every 29F016A ROM an upgrade title's save is preloaded
+  from (14 entries: drmn4m, drmn6m, drmn7m, gtrfrk5m, gtrfrk7m, gtrfrk8m, pcnfrk7m, two
+  each) is 2 MB of zeros but for 3-4 bytes: interleaved, the two chips' first 8 bytes
+  are a 16-byte install header naming the game that is "installed". drmn4m's reads
+  `GCA23 ... JAA` -- the DrumMania 3rd Mix its ERROR 194 asks for; drmn6m's `G*B05`
+  (5th Mix), gtrfrk5m's `GEA24` (GF 4th Mix), gtrfrk7m's `GCB06`, pcnfrk7m's `G*B16`,
+  drmn7m's / gtrfrk8m's their own JAA versions (the sets are JBA).
+
+Sets made for other MAME versions need not carry them. So they are now in the tools:
+`tools/s573_stage.py STANDINS` (hand-maintained, taken from illegalmp3's sets, each
+matching the SHA1 in `dumps/mame573/ksys573.cpp`), copied into the resolver's table by
+`tools/gen_s573_resolve.py`, which checks every one against the table's CRC32 and SHA1.
+
+## The rules
+
+* **Stand-ins** (`s573_resolve.c standin_get`, twin `s573_stage.py standin_rom` /
+  `Sources.rom`): a ROM no zip has, that is one of MAME's stand-ins, is built from the
+  table -- and only if the built bytes have the table's CRC32 (the resolver checks
+  again at launch; the stager checks CRC32 and SHA1). Order for a serial: the zips,
+  then the title's ZS01 dump (unchanged), then the stand-in. The log says so:
+  `made from the MAME set (the set has no ge912ja.u6: MAME's stand-in used)`;
+  `drmn4m.sav: new save (..., flash preloaded with the previous game, as MAME does --
+  the set has no gea25jaa.31m, gea25jaa.27m: MAME's stand-in used)`. The stager prints
+  `not in your sets, so MAME's stand-in was used: ...`.
+* **Other versions' zips** (`zip_sets`): after MAME's own places (the set, its parents,
+  the ROM's own set, sys573, k573mcr) the resolver searches the zips of the set's other
+  versions -- the sets with the same top parent in ksys573.cpp's GAME() lines
+  (`tools/gen_s573_resolve.py`; at most 16 -- the largest family, gtrfrks, has 12 sets). ROMs are taken by CRC32 +
+  size, so a sibling's copy is the same bytes. The stager already searched every zip.
+  The error names them: `... is not in drmn9ma.zip, pcnfrk9m.zip, sys573.zip,
+  k573mcr.zip or another version's zip (drmn9m)`.
+
+This replaces the plan of seeding an upgrade title's save from the user's own
+installed previous mix: MAME's preload is only the header, and building it exactly
+needs no earlier install.
+
+What it does not cover: a set missing a real dump (a cassette `.u1`, the BIOS, a
+disc) still fails with the resolver's message.
+
+## Evidence (job 995)
+
+* RED: the a82b244 resolver (the test build the tester ran) in the new `bare` layout
+  (every stand-in taken out of every zip) fails with the tester's own messages --
+  `drmn2m.cas: ge912ja.u6 (CRC af09e43c) is not in drmn2m.zip, ...`, `drmn4m.sav:
+  gea25jaa.31m ... is not in drmn4m.zip, ...` -- 0/17 titles; in the new `sibling`
+  layout (a ROM two versions share kept in one of their zips) 14/17, failing drmn9ma
+  with `gcd09jaa.u1 (CRC f73f2f6b) is not in drmn9ma.zip, pcnfrk9m.zip, sys573.zip,
+  k573mcr.zip`, as in session 8.
+* GREEN: the same 17 titles byte-equal in both layouts. illegalmp3's collection: 45/45
+  byte-equal in split, merged, noserial, bare and sibling, 44/44 in asis and parent
+  (gchgchmp's BIOS is only in other sets' zips there, reported as MAME would), 44/44
+  staged folders untouched, the card reader ROM found. Dumps: 25-26/26 in all eight
+  layouts.
+* `standin:` 76/76 stand-ins built to MAME's CRC32 + SHA1, all 76 equal to the file
+  in illegalmp3's sets; `serial:` 36/36 ZS01 serials out of their dumps equal MAME's.
+* Notes: in `bare`, every item needing a stand-in says so, every ZS01 serial still
+  comes out of its dump (it is tried before the stand-in).
+* Mutations, on the dumps and on the collection, all RED with a check failing (a
+  crash of the test no longer counts as RED: it exits 2): the six older ones,
+  `S573_RS_MUT_NO_STANDIN` and `S573_RS_MUT_NO_SIBLING`. Host suites PASS.

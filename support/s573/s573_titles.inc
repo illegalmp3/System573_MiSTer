@@ -157,6 +157,135 @@ static const s573_rom_t s573_roms[] = {
 #define S573_NROMS 151
 static const s573_rom_t s573_reader_rom = { "k573mcr", "885a01.bin", 0xE22D093Fu, 524288u };
 
+static const uint8_t SB_0_0[] = { 0x43, 0x30 };
+static const uint8_t SB_0_1[] = { 0x41 };
+static const uint8_t SB_0_2[] = { 0x4A };
+static const s573_run_t SR_0[] = { { 0u, 2, SB_0_0 }, { 5u, 1, SB_0_1 }, { 7u, 1, SB_0_2 } };
+static const uint8_t SB_1_0[] = { 0x47, 0x43, 0x37 };
+static const uint8_t SB_1_1[] = { 0x20, 0x4A, 0x41, 0x93 };
+static const s573_run_t SR_1[] = { { 0u, 3, SB_1_0 }, { 4u, 4, SB_1_1 } };
+static const uint8_t SB_2_0[] = { 0x45, 0x32 };
+static const uint8_t SB_2_1[] = { 0x41 };
+static const uint8_t SB_2_2[] = { 0x46 };
+static const s573_run_t SR_2[] = { { 0u, 2, SB_2_0 }, { 5u, 1, SB_2_1 }, { 7u, 1, SB_2_2 } };
+static const uint8_t SB_3_0[] = { 0x43, 0x32 };
+static const uint8_t SB_3_1[] = { 0x41 };
+static const uint8_t SB_3_2[] = { 0x48 };
+static const s573_run_t SR_3[] = { { 0u, 2, SB_3_0 }, { 5u, 1, SB_3_1 }, { 7u, 1, SB_3_2 } };
+static const uint8_t SB_4_0[] = { 0x47, 0x42, 0x36 };
+static const uint8_t SB_4_1[] = { 0x20, 0x4A, 0x41, 0x95 };
+static const s573_run_t SR_4[] = { { 0u, 3, SB_4_0 }, { 4u, 4, SB_4_1 } };
+static const uint8_t SB_5_0[] = { 0x47, 0x43, 0x38 };
+static const uint8_t SB_5_1[] = { 0x20, 0x4A, 0x41, 0x92 };
+static const s573_run_t SR_5[] = { { 0u, 3, SB_5_0 }, { 4u, 4, SB_5_1 } };
+static const uint8_t SB_6_0[] = { 0xD2, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x01 };
+static const s573_run_t SR_6[] = { { 0u, 8, SB_6_0 } };
+static const uint8_t SB_7_0[] = { 0x2A, 0x30 };
+static const uint8_t SB_7_1[] = { 0x01, 0x41 };
+static const uint8_t SB_7_2[] = { 0x62 };
+static const s573_run_t SR_7[] = { { 0u, 2, SB_7_0 }, { 4u, 2, SB_7_1 }, { 7u, 1, SB_7_2 } };
+static const uint8_t SB_8_0[] = { 0x47, 0x42, 0x35 };
+static const uint8_t SB_8_1[] = { 0x20, 0x4A, 0x41, 0x96 };
+static const s573_run_t SR_8[] = { { 0u, 3, SB_8_0 }, { 4u, 4, SB_8_1 } };
+static const uint8_t SB_9_0[] = { 0x47, 0x41, 0x33 };
+static const uint8_t SB_9_1[] = { 0x20, 0x4A, 0x41, 0x99 };
+static const s573_run_t SR_9[] = { { 0u, 3, SB_9_0 }, { 4u, 4, SB_9_1 } };
+static const uint8_t SB_10_0[] = { 0x0F, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01 };
+static const s573_run_t SR_10[] = { { 0u, 8, SB_10_0 } };
+static const uint8_t SB_11_0[] = { 0x47, 0x41, 0x34 };
+static const uint8_t SB_11_1[] = { 0x20, 0x4A, 0x41, 0x98 };
+static const s573_run_t SR_11[] = { { 0u, 3, SB_11_0 }, { 4u, 4, SB_11_1 } };
+static const uint8_t SB_12_0[] = { 0x2A, 0x31 };
+static const uint8_t SB_12_1[] = { 0x02, 0x41 };
+static const uint8_t SB_12_2[] = { 0x60 };
+static const s573_run_t SR_12[] = { { 0u, 2, SB_12_0 }, { 4u, 2, SB_12_1 }, { 7u, 1, SB_12_2 } };
+static const uint8_t SB_13_0[] = { 0x2A, 0x30 };
+static const uint8_t SB_13_1[] = { 0x02, 0x41 };
+static const uint8_t SB_13_2[] = { 0x61 };
+static const s573_run_t SR_13[] = { { 0u, 2, SB_13_0 }, { 4u, 2, SB_13_1 }, { 7u, 1, SB_13_2 } };
+static const uint8_t SB_14_0[] = { 0x47, 0x42, 0x36 };
+static const uint8_t SB_14_1[] = { 0x20, 0x41, 0x41, 0x9E };
+static const s573_run_t SR_14[] = { { 0u, 3, SB_14_0 }, { 4u, 4, SB_14_1 } };
+static const s573_standin_t s573_standins[] = {
+    { 1, 0, SR_10, 1 },   /* ddr3ma/ge887aa.u6 */
+    { 3, 0, SR_6, 1 },   /* ddr3ma/gn887aa.u6 */
+    { 5, 0, SR_10, 1 },   /* ddr3mj/ge887ja.u6 */
+    { 7, 0, SR_6, 1 },   /* ddr3mj/gn887ja.u6 */
+    { 9, 0, SR_10, 1 },   /* ddr3mk/ge887kb.u6 */
+    { 11, 0, SR_6, 1 },   /* ddr3mk/gn887kb.u6 */
+    { 13, 0, SR_10, 1 },   /* ddr3mka/ge887ka.u6 */
+    { 15, 0, SR_6, 1 },   /* ddr3mka/gn887ka.u6 */
+    { 17, 0, SR_6, 1 },   /* ddr3mp/gca22ja.u6 */
+    { 19, 0, SR_10, 1 },   /* ddr3mp/gea22ja.u6 */
+    { 21, 0, SR_6, 1 },   /* ddr4m/gca33aa.u6 */
+    { 23, 0, SR_10, 1 },   /* ddr4m/gea33aa.u6 */
+    { 25, 0, SR_10, 1 },   /* ddr4mj/a33jaa.u6 */
+    { 27, 0, SR_6, 1 },   /* ddr4mj/gca33ja.u6 */
+    { 29, 0, SR_6, 1 },   /* ddr4mp/gca34ja.u6 */
+    { 31, 0, SR_10, 1 },   /* ddr4mp/gea34ja.u6 */
+    { 33, 0, SR_6, 1 },   /* ddr4mps/gca34jb.u6 */
+    { 35, 0, SR_10, 1 },   /* ddr4mps/gea34jb.u6 */
+    { 37, 0, SR_6, 1 },   /* ddr4ms/gca33ab.u6 */
+    { 39, 0, SR_10, 1 },   /* ddr4ms/gea33ab.u6 */
+    { 41, 0, SR_10, 1 },   /* ddr4msj/a33jba.u6 */
+    { 43, 0, SR_6, 1 },   /* ddr4msj/gca33jb.u6 */
+    { 45, 0, SR_6, 1 },   /* ddr5m/gca27ja.u6 */
+    { 47, 0, SR_6, 1 },   /* ddrextrm/gcc36ja.u6 */
+    { 49, 0, SR_6, 1 },   /* ddrmax/gcb19ja.u6 */
+    { 51, 0, SR_6, 1 },   /* ddrmax2/gcb20ja.u6 */
+    { 53, 0, SR_6, 1 },   /* ddrs2k/gc905aa.u6 */
+    { 55, 0, SR_10, 1 },   /* ddrs2k/ge905aa.u6 */
+    { 57, 0, SR_6, 1 },   /* ddrsbm/gq894ja.u6 */
+    { 59, 0, SR_6, 1 },   /* ddrusa/gka44ua.u6 */
+    { 61, 0, SR_6, 1 },   /* drmn10m/gcd40jaa.u6 */
+    { 63, 0, SR_10, 1 },   /* drmn2m/ge912ja.u6 */
+    { 65, 0, SR_6, 1 },   /* drmn2m/gn912ja.u6 */
+    { 67, 0, SR_10, 1 },   /* drmn3m/a23jaa.u6 */
+    { 69, 0, SR_6, 1 },   /* drmn3m/gca23ja.u6 */
+    { 70, 0, SR_3, 3 },   /* drmn4m/gea25jaa.27m */
+    { 71, 0, SR_9, 2 },   /* drmn4m/gea25jaa.31m */
+    { 73, 0, SR_6, 1 },   /* drmn4m/gea25jaa.u6 */
+    { 75, 0, SR_6, 1 },   /* drmn5m/gcb05jaa.u6 */
+    { 76, 0, SR_7, 3 },   /* drmn6m/gcb16jaa.27m */
+    { 77, 0, SR_8, 2 },   /* drmn6m/gcb16jaa.31m */
+    { 79, 0, SR_6, 1 },   /* drmn6m/gcb16jaa.u6 */
+    { 80, 0, SR_13, 3 },   /* drmn7m/gcc07jba.27m */
+    { 81, 0, SR_1, 2 },   /* drmn7m/gcc07jba.31m */
+    { 83, 0, SR_6, 1 },   /* drmn7m/gcc07jba.u6 */
+    { 85, 0, SR_6, 1 },   /* drmn8m/gcc38jaa.u6 */
+    { 87, 0, SR_6, 1 },   /* drmn9m/gcd09jaa.u6 */
+    { 89, 0, SR_6, 1 },   /* drmn9ma/gcd09jaa.u6 */
+    { 91, 0, SR_6, 1 },   /* dsem/ge936ea.u6 */
+    { 93, 0, SR_6, 1 },   /* dsem2/gkc23ea.u6 */
+    { 95, 0, SR_6, 1 },   /* dsfdct/gc910jc.u6 */
+    { 97, 0, SR_6, 1 },   /* dsfdct/ge887ja_gn887ja.u6 */
+    { 99, 0, SR_6, 1 },   /* dsfdr/gca37ja.u6 */
+    { 101, 0, SR_10, 1 },   /* dsfdr/gea37ja.u6 */
+    { 103, 0, SR_6, 1 },   /* gtfrk10m/gcd10jab.u6 */
+    { 105, 0, SR_6, 1 },   /* gtfrk11m/gcd39ja.u6 */
+    { 107, 0, SR_10, 1 },   /* gtrfrk3m/949jaa.u6 */
+    { 109, 0, SR_6, 1 },   /* gtrfrk3m/ge949jab.u6 */
+    { 111, 0, SR_10, 1 },   /* gtrfrk4m/a24jaa.u6 */
+    { 113, 0, SR_6, 1 },   /* gtrfrk4m/gea24ja.u6 */
+    { 114, 0, SR_2, 3 },   /* gtrfrk5m/gea26jaa.27m */
+    { 115, 0, SR_11, 2 },   /* gtrfrk5m/gea26jaa.31m */
+    { 117, 0, SR_6, 1 },   /* gtrfrk5m/gea26jaa.u6 */
+    { 119, 0, SR_6, 1 },   /* gtrfrk6m/gcb06ja.u6 */
+    { 120, 0, SR_0, 3 },   /* gtrfrk7m/gcb17jaa.27m */
+    { 121, 0, SR_4, 2 },   /* gtrfrk7m/gcb17jaa.31m */
+    { 123, 0, SR_6, 1 },   /* gtrfrk7m/gcb17jaa.u6 */
+    { 124, 0, SR_13, 3 },   /* gtrfrk8m/gcc08jba.27m */
+    { 125, 0, SR_5, 2 },   /* gtrfrk8m/gcc08jba.31m */
+    { 127, 0, SR_6, 1 },   /* gtrfrk8m/gcc08jba.u6 */
+    { 129, 0, SR_6, 1 },   /* gtrfrk9m/gcc39jaa.u6 */
+    { 142, 0, SR_6, 1 },   /* pcnfrk4mk/gka25kaa.u6 */
+    { 143, 0, SR_12, 3 },   /* pcnfrk7m/gcc07aaa.27m */
+    { 144, 0, SR_14, 2 },   /* pcnfrk7m/gcc07aaa.31m */
+    { 146, 0, SR_6, 1 },   /* pcnfrk7m/gcc07aaa.u6 */
+    { 148, 0, SR_6, 1 },   /* pcnfrk8m/gcc38aaa.u6 */
+};
+#define S573_NSTANDINS 76
+
 static const uint8_t T_ddr3ma__ddr3ma_cas[] = { 0x53, 0x35, 0x37, 0x33, 0x43, 0x00, 0x81, 0xA0 };
 static const s573_file_t F_ddr3ma[] = {
     { "573bios.bin", MK_ROM, 150, -1, -1, -1, -1, 0, 0, 0, 0, 0u, 0u, 0, 0, 0, 0, 0 },
@@ -570,54 +699,81 @@ static const s573_file_t F_pcnfrk8m[] = {
     { "pcnfrk8m.u6", MK_ROM, 148, -1, -1, -1, -1, 0, T_pcnfrk8m__pcnfrk8m_u6, 8, 0, 0u, 0u, 0, 0, 0, 0, 0 },
 };
 
+static const char *const S_ddr3ma[] = { "ddr3mj", "ddr3mka" };
+static const char *const S_ddr3mj[] = { "ddr3ma", "ddr3mka" };
+static const char *const S_ddr3mk[] = { "ddr3ma", "ddr3mj", "ddr3mka" };
+static const char *const S_ddr3mka[] = { "ddr3ma", "ddr3mj" };
+static const char *const S_ddr4m[] = { "ddr4mj" };
+static const char *const S_ddr4ms[] = { "ddr4msj" };
+static const char *const S_ddrs2k[] = { "ddrs2kj" };
+static const char *const S_drmn2m[] = { "drmn2mpu", "pcnfrk2mk" };
+static const char *const S_drmn3m[] = { "pcnfrk3mk" };
+static const char *const S_drmn4m[] = { "pcnfrk4mk" };
+static const char *const S_drmn5m[] = { "pcnfrk5mk" };
+static const char *const S_drmn7m[] = { "drmn7ma" };
+static const char *const S_drmn9m[] = { "drmn9ma" };
+static const char *const S_drmn9ma[] = { "drmn9m" };
+static const char *const S_dsfdct[] = { "dsfdcta" };
+static const char *const S_gtfrk10m[] = { "gtfrk10ma" };
+static const char *const S_gtrfrk3m[] = { "gtfrk3ma", "gtfrk3mb" };
+static const char *const S_gtrfrk5m[] = { "gtrfrk5ma" };
+static const char *const S_gtrfrk8m[] = { "gtrfrk8ma" };
+static const char *const S_hypbbc2p[] = { "hypbbc2pk" };
+static const char *const S_hyperbbc[] = { "hyperbbca", "hyperbbck" };
+static const char *const S_konam80s[] = { "konam80a", "konam80j", "konam80k", "konam80u" };
+static const char *const S_pcnfrk4mk[] = { "drmn4m" };
+static const char *const S_pcnfrk7m[] = { "drmn7m", "drmn7ma" };
+static const char *const S_pcnfrk8m[] = { "drmn8m" };
+#define S573_MAX_SIB 16
+
 static const s573_title_t s573_titles[] = {
-    { "ddr3ma", { "ddr3mk", 0 }, F_ddr3ma, 5, 0 },
-    { "ddr3mj", { "ddr3mk", 0 }, F_ddr3mj, 5, 0 },
-    { "ddr3mk", { 0, 0 }, F_ddr3mk, 5, 0 },
-    { "ddr3mka", { "ddr3mk", 0 }, F_ddr3mka, 5, 0 },
-    { "ddr3mp", { 0, 0 }, F_ddr3mp, 5, 0 },
-    { "ddr4m", { 0, 0 }, F_ddr4m, 5, 0 },
-    { "ddr4mj", { "ddr4m", 0 }, F_ddr4mj, 5, 0 },
-    { "ddr4mp", { 0, 0 }, F_ddr4mp, 5, 0 },
-    { "ddr4mps", { 0, 0 }, F_ddr4mps, 5, 0 },
-    { "ddr4ms", { 0, 0 }, F_ddr4ms, 5, 0 },
-    { "ddr4msj", { "ddr4ms", 0 }, F_ddr4msj, 5, 0 },
-    { "ddr5m", { 0, 0 }, F_ddr5m, 5, 0 },
-    { "ddrextrm", { 0, 0 }, F_ddrextrm, 5, 0 },
-    { "ddrmax", { 0, 0 }, F_ddrmax, 5, 0 },
-    { "ddrmax2", { 0, 0 }, F_ddrmax2, 5, 0 },
-    { "ddrs2k", { 0, 0 }, F_ddrs2k, 5, 0 },
-    { "ddrsbm", { 0, 0 }, F_ddrsbm, 5, 1 },
-    { "ddrusa", { 0, 0 }, F_ddrusa, 5, 0 },
-    { "drmn10m", { "pcnfrk10m", 0 }, F_drmn10m, 5, 0 },
-    { "drmn2m", { "pcnfrk2m", 0 }, F_drmn2m, 5, 0 },
-    { "drmn3m", { "pcnfrk3m", 0 }, F_drmn3m, 5, 0 },
-    { "drmn4m", { "pcnfrk4m", 0 }, F_drmn4m, 5, 0 },
-    { "drmn5m", { "pcnfrk5m", 0 }, F_drmn5m, 5, 0 },
-    { "drmn6m", { "pcnfrk6m", 0 }, F_drmn6m, 5, 0 },
-    { "drmn7m", { "pcnfrk7m", 0 }, F_drmn7m, 5, 0 },
-    { "drmn8m", { "pcnfrk8m", 0 }, F_drmn8m, 5, 0 },
-    { "drmn9m", { "pcnfrk9m", 0 }, F_drmn9m, 5, 0 },
-    { "drmn9ma", { "pcnfrk9m", 0 }, F_drmn9ma, 5, 0 },
-    { "dsem", { 0, 0 }, F_dsem, 5, 0 },
-    { "dsem2", { 0, 0 }, F_dsem2, 5, 0 },
-    { "dsfdct", { 0, 0 }, F_dsfdct, 5, 0 },
-    { "dsfdr", { 0, 0 }, F_dsfdr, 5, 0 },
-    { "gchgchmp", { 0, 0 }, F_gchgchmp, 1, 0 },
-    { "gtfrk10m", { 0, 0 }, F_gtfrk10m, 5, 0 },
-    { "gtfrk11m", { 0, 0 }, F_gtfrk11m, 5, 0 },
-    { "gtrfrk3m", { 0, 0 }, F_gtrfrk3m, 5, 0 },
-    { "gtrfrk4m", { 0, 0 }, F_gtrfrk4m, 5, 0 },
-    { "gtrfrk5m", { 0, 0 }, F_gtrfrk5m, 5, 0 },
-    { "gtrfrk6m", { 0, 0 }, F_gtrfrk6m, 5, 0 },
-    { "gtrfrk7m", { 0, 0 }, F_gtrfrk7m, 5, 0 },
-    { "gtrfrk8m", { 0, 0 }, F_gtrfrk8m, 5, 0 },
-    { "gtrfrk9m", { 0, 0 }, F_gtrfrk9m, 5, 0 },
-    { "hypbbc2p", { 0, 0 }, F_hypbbc2p, 6, 0 },
-    { "hyperbbc", { 0, 0 }, F_hyperbbc, 3, 0 },
-    { "konam80s", { 0, 0 }, F_konam80s, 4, 0 },
-    { "pcnfrk4mk", { "pcnfrk4m", 0 }, F_pcnfrk4mk, 5, 0 },
-    { "pcnfrk7m", { 0, 0 }, F_pcnfrk7m, 5, 0 },
-    { "pcnfrk8m", { 0, 0 }, F_pcnfrk8m, 5, 0 },
+    { "ddr3ma", { "ddr3mk", 0 }, F_ddr3ma, 5, 0, S_ddr3ma, 2 },
+    { "ddr3mj", { "ddr3mk", 0 }, F_ddr3mj, 5, 0, S_ddr3mj, 2 },
+    { "ddr3mk", { 0, 0 }, F_ddr3mk, 5, 0, S_ddr3mk, 3 },
+    { "ddr3mka", { "ddr3mk", 0 }, F_ddr3mka, 5, 0, S_ddr3mka, 2 },
+    { "ddr3mp", { 0, 0 }, F_ddr3mp, 5, 0, 0, 0 },
+    { "ddr4m", { 0, 0 }, F_ddr4m, 5, 0, S_ddr4m, 1 },
+    { "ddr4mj", { "ddr4m", 0 }, F_ddr4mj, 5, 0, 0, 0 },
+    { "ddr4mp", { 0, 0 }, F_ddr4mp, 5, 0, 0, 0 },
+    { "ddr4mps", { 0, 0 }, F_ddr4mps, 5, 0, 0, 0 },
+    { "ddr4ms", { 0, 0 }, F_ddr4ms, 5, 0, S_ddr4ms, 1 },
+    { "ddr4msj", { "ddr4ms", 0 }, F_ddr4msj, 5, 0, 0, 0 },
+    { "ddr5m", { 0, 0 }, F_ddr5m, 5, 0, 0, 0 },
+    { "ddrextrm", { 0, 0 }, F_ddrextrm, 5, 0, 0, 0 },
+    { "ddrmax", { 0, 0 }, F_ddrmax, 5, 0, 0, 0 },
+    { "ddrmax2", { 0, 0 }, F_ddrmax2, 5, 0, 0, 0 },
+    { "ddrs2k", { 0, 0 }, F_ddrs2k, 5, 0, S_ddrs2k, 1 },
+    { "ddrsbm", { 0, 0 }, F_ddrsbm, 5, 1, 0, 0 },
+    { "ddrusa", { 0, 0 }, F_ddrusa, 5, 0, 0, 0 },
+    { "drmn10m", { "pcnfrk10m", 0 }, F_drmn10m, 5, 0, 0, 0 },
+    { "drmn2m", { "pcnfrk2m", 0 }, F_drmn2m, 5, 0, S_drmn2m, 2 },
+    { "drmn3m", { "pcnfrk3m", 0 }, F_drmn3m, 5, 0, S_drmn3m, 1 },
+    { "drmn4m", { "pcnfrk4m", 0 }, F_drmn4m, 5, 0, S_drmn4m, 1 },
+    { "drmn5m", { "pcnfrk5m", 0 }, F_drmn5m, 5, 0, S_drmn5m, 1 },
+    { "drmn6m", { "pcnfrk6m", 0 }, F_drmn6m, 5, 0, 0, 0 },
+    { "drmn7m", { "pcnfrk7m", 0 }, F_drmn7m, 5, 0, S_drmn7m, 1 },
+    { "drmn8m", { "pcnfrk8m", 0 }, F_drmn8m, 5, 0, 0, 0 },
+    { "drmn9m", { "pcnfrk9m", 0 }, F_drmn9m, 5, 0, S_drmn9m, 1 },
+    { "drmn9ma", { "pcnfrk9m", 0 }, F_drmn9ma, 5, 0, S_drmn9ma, 1 },
+    { "dsem", { 0, 0 }, F_dsem, 5, 0, 0, 0 },
+    { "dsem2", { 0, 0 }, F_dsem2, 5, 0, 0, 0 },
+    { "dsfdct", { 0, 0 }, F_dsfdct, 5, 0, S_dsfdct, 1 },
+    { "dsfdr", { 0, 0 }, F_dsfdr, 5, 0, 0, 0 },
+    { "gchgchmp", { 0, 0 }, F_gchgchmp, 1, 0, 0, 0 },
+    { "gtfrk10m", { 0, 0 }, F_gtfrk10m, 5, 0, S_gtfrk10m, 1 },
+    { "gtfrk11m", { 0, 0 }, F_gtfrk11m, 5, 0, 0, 0 },
+    { "gtrfrk3m", { 0, 0 }, F_gtrfrk3m, 5, 0, S_gtrfrk3m, 2 },
+    { "gtrfrk4m", { 0, 0 }, F_gtrfrk4m, 5, 0, 0, 0 },
+    { "gtrfrk5m", { 0, 0 }, F_gtrfrk5m, 5, 0, S_gtrfrk5m, 1 },
+    { "gtrfrk6m", { 0, 0 }, F_gtrfrk6m, 5, 0, 0, 0 },
+    { "gtrfrk7m", { 0, 0 }, F_gtrfrk7m, 5, 0, 0, 0 },
+    { "gtrfrk8m", { 0, 0 }, F_gtrfrk8m, 5, 0, S_gtrfrk8m, 1 },
+    { "gtrfrk9m", { 0, 0 }, F_gtrfrk9m, 5, 0, 0, 0 },
+    { "hypbbc2p", { 0, 0 }, F_hypbbc2p, 6, 0, S_hypbbc2p, 1 },
+    { "hyperbbc", { 0, 0 }, F_hyperbbc, 3, 0, S_hyperbbc, 2 },
+    { "konam80s", { 0, 0 }, F_konam80s, 4, 0, S_konam80s, 4 },
+    { "pcnfrk4mk", { "pcnfrk4m", 0 }, F_pcnfrk4mk, 5, 0, S_pcnfrk4mk, 1 },
+    { "pcnfrk7m", { 0, 0 }, F_pcnfrk7m, 5, 0, S_pcnfrk7m, 2 },
+    { "pcnfrk8m", { 0, 0 }, F_pcnfrk8m, 5, 0, S_pcnfrk8m, 1 },
 };
 #define S573_NTITLES 48

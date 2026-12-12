@@ -24,6 +24,19 @@ For every title of the stager's table:
                        MAME's serial, 2026-12-12): the resolver must read each such
                        serial out of its ZS01 dump and still match the stager's
                        reference (staged from the complete set) byte for byte
+               bare    as split, with every ROM MAME's sets carry as a stand-in
+                       (s573_stage.py STANDINS: every cassette serial .u6, every
+                       install-header flash ROM of an upgrade title) taken out of
+                       every zip (a user's older sets, 2026-12-12): every title must
+                       still come out byte-equal, the stand-ins built from the table
+               sibling as split, with a ROM two versions of a game share (sets with
+                       the same top parent) kept in ONE of their zips only, the first
+                       by name: the resolver must find it in the other version's zip
+                       (a user's drmn9ma launcher, gcd09jaa.u1 only in drmn9m.zip;
+                       ddr3mka's ge887ka.u1 only in ddr3ma.zip)
+  NOTES      noserial/bare: an item whose serial must come out of the ZS01 dump says
+             so, and one that needs a stand-in says so (the resolver's note)
+  STANDINS   each stand-in the stager builds equals MAME's file in the sets
   CHECK      the resolver (through s573_rs_cli) makes every file the launcher names,
              and each is byte-equal to the reference; a disc resolves to the CHD
              the stager would have copied; a .sav / MODE1 cue+bin land in the games
@@ -106,6 +119,19 @@ def zs01_serials(S):
     return keys, {(int(S.TABLE["roms"][k]["crc"], 16), S.TABLE["roms"][k]["size"]) for k in keys}
 
 
+def standin_keys(S):
+    """The ROM keys MAME's sets carry as stand-ins (s573_stage.py STANDINS), and their
+    (crc, size)."""
+    keys = {k for k, r in S.TABLE["roms"].items() if r["sha1"] in S.STANDINS}
+    return keys, {(int(S.TABLE["roms"][k]["crc"], 16), S.TABLE["roms"][k]["size"]) for k in keys}
+
+
+def top(s, parent):
+    while parent.get(s, "0") not in ("0", "sys573"):
+        s = parent[s]
+    return s
+
+
 def build_layout(kind, S, roots, games, parent):
     if os.path.exists(games):
         shutil.rmtree(games)
@@ -137,7 +163,7 @@ def build_layout(kind, S, roots, games, parent):
     bios = {(int(r["crc"], 16), r["size"]) for k, r in S.TABLE["roms"].items() if r["set"] == "sys573"}
     bios |= {(0x131E0359, 64), (0x508B057D, 64), (0x11812EF8, 0x80000), (0x39EBB0CA, 0x80000), (0x6CF852AF, 0x80000)}
     reader = (int(S.READER_ROM["crc"], 16), S.READER_ROM["size"])
-    drop = zs01_serials(S)[1] if kind == "noserial" else set()
+    drop = zs01_serials(S)[1] if kind == "noserial" else standin_keys(S)[1] if kind == "bare" else set()
     sys_members, rdr_members, members = {}, {}, {}
     for s, p in zips.items():
         with zipfile.ZipFile(p) as z:
@@ -154,6 +180,17 @@ def build_layout(kind, S, roots, games, parent):
                     rdr_members[i.filename] = data
                 else:
                     members.setdefault(s, {})[i.filename] = data
+    if kind == "sibling":
+        # a ROM two versions of a game share: kept in one zip of the family only
+        keep = {}
+        for s in sorted(members):
+            for n, d in members[s].items():
+                key = (zlib.crc32(d) & 0xFFFFFFFF, len(d))
+                fam = top(s, parent)
+                keep.setdefault((fam, key), s)
+        for s in list(members):
+            members[s] = {n: d for n, d in members[s].items()
+                          if keep[(top(s, parent), (zlib.crc32(d) & 0xFFFFFFFF, len(d)))] == s}
     out = {"sys573": dict(sys_members), "k573mcr": dict(rdr_members)}
     for s, m in members.items():
         dest = s
@@ -172,11 +209,14 @@ def build_layout(kind, S, roots, games, parent):
                 z.writestr(n, d)
 
 
-def mame_missing(S, t, games, parent, recoverable=frozenset()):
-    """An independent model of where MAME looks: the ROMs of `t` that are NOT in the
-    zips of its set, its parents, the ROM's own set, sys573 or k573mcr, in the games
-    folder or a folder directly inside it. The stager takes a ROM from any zip, so a
-    title it can stage may still be one MAME (and the resolver) cannot."""
+def mame_missing(S, t, games, parent, recoverable=frozenset(), standins=frozenset()):
+    """An independent model of where the resolver looks: the ROMs of `t` that are
+    NOT in the zips of its set, its parents, the ROM's own set, sys573, k573mcr or
+    another version of the game (a set with the same top parent, from the driver's
+    GAME() lines), in the games folder or a folder directly inside it -- and are not
+    a ZS01 serial whose dump is found (`recoverable`) or one of MAME's stand-ins
+    (`standins`, built from the table). The stager takes a ROM from any zip, so a
+    title it can stage may still be one the resolver cannot."""
     roots = [games] + [os.path.join(games, d) for d in sorted(os.listdir(games))
                        if not d.startswith(".") and os.path.isdir(os.path.join(games, d))]
     cache = {}
@@ -195,15 +235,18 @@ def mame_missing(S, t, games, parent, recoverable=frozenset()):
     while p not in ("0", "sys573"):
         chain.append(p)
         p = parent.get(p, "0")
+    sib = sorted(s for s in parent if s not in chain and s != "sys573" and top(s, parent) == top(t["set"], parent))
     out = []
     serial_of = {r["ds2401"]: r["rom"] for r in t["files"].values() if r["make"] == "zs01" and r.get("ds2401")}
     for key in dict.fromkeys(S.needs(t)[0]):
+        if key in standins:
+            continue
         r = S.TABLE["roms"][key]
         if key in recoverable and key in serial_of:
             # a ZS01 game serial: found when its ZS01 dump is (serial_from_dump)
             r = S.TABLE["roms"][serial_of[key]]
         want = (int(r["crc"], 16), r["size"])
-        sets = chain + [r["set"], "sys573", "k573mcr"]
+        sets = chain + [r["set"], "sys573", "k573mcr"] + sib
         if not any(want in members(os.path.join(d, s + ".zip")) for s in sets for d in roots
                    if os.path.isfile(os.path.join(d, s + ".zip"))):
             out.append(r["name"])
@@ -219,8 +262,15 @@ def run_cli(cli, games, tmp, items, extra=()):
     for line in r.stdout.splitlines():
         p = line.split("\t")
         if len(p) >= 3:
-            rows[p[0]] = (int(p[1]), p[2])
+            rows[p[0]] = (int(p[1]), p[2], p[3] if len(p) > 3 else "")
     return rows, r.stderr
+
+
+def item_keys(r):
+    """The ROM keys one launcher item is made from."""
+    ks = [r.get(k) for k in ("rom", "ds2401", "game_u6", "install_u6", "install_u1")]
+    ks += [p["rom"] for p in r.get("parts", [])] + [p["rom"] for p in r.get("seed", {}).get("parts", [])]
+    return [k for k in ks if k]
 
 
 def tree_state(d):
@@ -319,6 +369,28 @@ def main():
                 n_ser += 1
     print(f"serial: {n_ser - n_bad}/{n_ser} ZS01 serials read out of their dumps equal MAME's .u6")
 
+    # ---- MAME's stand-ins (s573_stage.py STANDINS): each built ROM is MAME's file --
+    # the table's CRC32 + SHA1, and byte-equal to the copy in the sets where there is one
+    sk = standin_keys(S)[0]
+    n_si, n_cmp = 0, 0
+    for k in sorted(sk):
+        r = S.TABLE["roms"][k]
+        b = S.standin_rom(r)
+        if b is None:
+            bad(f"standin: {k}: not built (its bytes do not give the table's CRC/SHA1)")
+            continue
+        n_si += 1
+        try:
+            have = src.rom(k, standin=False)
+        except S.Fail:
+            continue
+        n_cmp += 1
+        if have != b:
+            bad(f"standin: {k}: differs from the file in the sets")
+    print(f"standin: {n_si}/{len(sk)} stand-ins built to MAME's CRC32+SHA1, {n_cmp} compared equal to the file in the sets")
+    if not sk:
+        bad("standin: the stager has no stand-ins")
+
     def items_of(t):
         out = []
         for l in t["launchers"]:
@@ -342,7 +414,7 @@ def main():
             if rows is None:
                 bad(f"{kind}/{t['set']}: the resolver crashed ({err.strip()[:200]})")
                 continue
-            gone = mame_missing(S, t, games, parent, zs01_serials(S)[0])
+            gone = mame_missing(S, t, games, parent, zs01_serials(S)[0], sk)
             if gone:
                 # not loadable the MAME way in this layout: the resolver must say so
                 fails = [it for it in items if rows.get(it, (0,))[0] < 0]
@@ -360,7 +432,7 @@ def main():
                 bad(f"{kind}/{t['set']}: Solo Bass Mix MP3 scheme flag = {rows.get('DDRSBM')}")
             good = True
             for it in items:
-                rc, path = rows.get(it, (None, ""))
+                rc, path = rows.get(it, (None, ""))[:2]
                 r = t["files"][it]
                 if rc != 1:
                     bad(f"{kind}/{t['set']}: {it}: rc={rc} {path}")
@@ -383,6 +455,17 @@ def main():
                 else:
                     if not same(path, os.path.join(ref, it)):
                         bad(f"{kind}/{t['set']}: {it} differs from the stager's ({path})")
+                        good = False
+                # the note says how: a serial out of its ZS01 dump, MAME's stand-in
+                if kind in ("noserial", "bare"):
+                    keys = item_keys(r)
+                    ser = zs01_serials(S)[0] & set(keys)
+                    note = rows[it][2]
+                    if ser and "ZS01 dump" not in note:
+                        bad(f"{kind}/{t['set']}: {it}: its serial is not read out of the ZS01 dump: {note!r}")
+                        good = False
+                    if kind == "bare" and (set(keys) & sk) - ser and "stand-in" not in note:
+                        bad(f"{kind}/{t['set']}: {it}: no stand-in noted: {note!r}")
                         good = False
             n_ok += good
         print(f"   {n_ok}/{len(ready) - len(n_mame)} titles byte-equal to the stager")
@@ -463,4 +546,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # exit 1 = a check failed (RED); a crash of the test itself is exit 2, so a
+    # mutation run (make resolve-mutate) never counts a broken test as RED
+    try:
+        main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        traceback.print_exc()
+        sys.exit(2)

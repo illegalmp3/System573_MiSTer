@@ -14,9 +14,14 @@ shipped launchers by tools/gen_s573_titles.py, and checked by --check there). Th
 two facts the stager's table does not carry come from ksys573.cpp, the same file:
 each set's MAME parent (the GAME() lines; the resolver searches MAME's way -- the
 set, then its parent, then the BIOS and device sets) and whether its machine config
-turns on the DDR Solo Bass Mix MP3 scheme (set_ddrsbm_fpga(true)).
+turns on the DDR Solo Bass Mix MP3 scheme (set_ddrsbm_fpga(true)). Also from the
+GAME() lines: each set's other versions (the sets with the same top parent), whose
+zips the resolver searches after MAME's own places -- a user with DrumMania 9th Mix
+JAB's drmn9m.zip but no drmn9ma.zip still has every ROM the JAA launcher needs
+(2026-12-12). And the stager's STANDINS, MAME's stand-in ROMs, are copied over, each
+checked here against the table's CRC32 and SHA1.
 """
-import argparse, json, os, re, sys
+import argparse, hashlib, json, os, re, sys, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -42,6 +47,22 @@ def stager_table():
     if not m:
         die("no TABLE in tools/s573_stage.py")
     return json.loads(m.group(1))
+
+
+def stager_standins():
+    s = open(STAGER, encoding="utf-8").read()
+    m = re.search(r'STANDINS = json.loads\(r"""(.*?)"""\)', s, re.S)
+    if not m:
+        die("no STANDINS in tools/s573_stage.py")
+    return json.loads(m.group(1))
+
+
+def standin_bytes(sd):
+    img = bytearray([sd["fill"]]) * sd["size"]
+    for at, hx in sd["at"]:
+        b = bytes.fromhex(hx)
+        img[at:at + len(b)] = b
+    return bytes(img)
 
 
 def parents(driver):
@@ -110,6 +131,35 @@ def generate(driver):
     w(f'static const s573_rom_t s573_reader_rom = {{ {c_str(READER[0])}, {c_str(READER[1])}, 0x{READER[2]:08X}u, {READER[3]}u }};')
     w("")
 
+    # MAME's stand-ins (s573_stage.py STANDINS): runs of bytes over a fill
+    SI = stager_standins()
+    runs_of = {}
+    for i, sha in enumerate(sorted(SI)):
+        sd = SI[sha]
+        img = standin_bytes(sd)
+        if hashlib.sha1(img).hexdigest() != sha or "%08x" % (zlib.crc32(img) & 0xFFFFFFFF) != sd["crc"]:
+            die(f"stand-in {sha[:12]}: its bytes do not give its SHA1/CRC")
+        for j, (at, hx) in enumerate(sd["at"]):
+            w(f"static const uint8_t SB_{i}_{j}[] = {{ " + ", ".join(f"0x{b:02X}" for b in bytes.fromhex(hx)) + " };")
+        w(f"static const s573_run_t SR_{i}[] = {{ " + ", ".join(
+            f"{{ {at}u, {len(bytes.fromhex(hx))}, SB_{i}_{j} }}" for j, (at, hx) in enumerate(sd["at"])) + " };")
+        runs_of[sha] = (i, len(sd["at"]))
+    used = 0
+    w("static const s573_standin_t s573_standins[] = {")
+    for k in roms:
+        r = T["roms"][k]
+        sd = SI.get(r["sha1"])
+        if not sd:
+            continue
+        if sd["size"] != r["size"] or sd["crc"] != r["crc"]:
+            die(f"stand-in for {k}: size/CRC do not match the table")
+        i, n = runs_of[r["sha1"]]
+        w(f"    {{ {ridx[k]}, {sd['fill']}, SR_{i}, {n} }},   /* {k} */")
+        used += 1
+    w("};")
+    w(f"#define S573_NSTANDINS {used}")
+    w("")
+
     def ri(key):
         if key is None:
             return -1
@@ -176,11 +226,31 @@ def generate(driver):
                 f["size"], f.get("seed_size", 0), f["parts"], f["nparts"], f["disc"], f["sha1"], f["bin"]))
         w("};")
     w("")
-    w("static const s573_title_t s573_titles[] = {")
+    def top(s):
+        while par.get(s, "0") not in ("0", "sys573"):
+            s = par[s]
+        return s
+
+    MAX_SIB = 16
     for t in titles:
         sid = t["set"]
         if sid not in par:
             die(f"{sid}: no GAME() line in the driver")
+        chain, p = [sid], par[sid]
+        while p and p != "0" and p != "sys573":
+            chain.append(p)
+            p = par.get(p, "0")
+        sib = sorted(s for s in par if s not in chain and s != "sys573" and top(s) == top(sid))
+        if len(sib) > MAX_SIB:
+            die(f"{sid}: {len(sib)} other versions, more than the resolver keeps ({MAX_SIB})")
+        t["_sib"] = sib
+        if sib:
+            w(f"static const char *const S_{sid}[] = {{ " + ", ".join(c_str(x) for x in sib) + " };")
+    w(f"#define S573_MAX_SIB {MAX_SIB}")
+    w("")
+    w("static const s573_title_t s573_titles[] = {")
+    for t in titles:
+        sid = t["set"]
         chain = []
         p = par[sid]
         while p and p != "0" and p != "sys573":
@@ -190,7 +260,9 @@ def generate(driver):
             die(f"{sid}: parent chain {chain} longer than the resolver keeps")
         chain += ["0"] * (2 - len(chain))
         cp = ", ".join(c_str(c) if c != "0" else "0" for c in chain)
-        w(f'    {{ {c_str(sid)}, {{ {cp} }}, F_{sid}, {len(t["files"])}, {1 if sid in sbm else 0} }},')
+        sib = t.pop("_sib")
+        w(f'    {{ {c_str(sid)}, {{ {cp} }}, F_{sid}, {len(t["files"])}, {1 if sid in sbm else 0}, '
+          f'{f"S_{sid}" if sib else "0"}, {len(sib)} }},')
     w("};")
     w(f"#define S573_NTITLES {len(titles)}")
     return "\n".join(L) + "\n"

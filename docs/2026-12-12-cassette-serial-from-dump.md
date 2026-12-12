@@ -41,8 +41,10 @@ says when it happened ("the cassette's DS2401 serial read out of its ZS01 dump")
 
 Not recoverable this way: an X76F041/X76F100 cassette's serial (no dump holds it) --
 DrumMania 2nd/3rd Mix's install cassette, and the titles job 993's `noserial` layout
-reports incomplete: ddr3ma, ddr3mj, ddr3mk, ddr3mka, ddrs2k, ddrsbm, dsem, dsfdct. A set
-without those `.u6` files still fails with the resolver's message.
+reports incomplete: ddr3ma, ddr3mj, ddr3mk, ddr3mka, ddrs2k, ddrsbm, dsem, dsfdct.
+(Superseded the same day: every `.u6` the launchers use is one of MAME's two placeholder
+serials, now built from the table when a set lacks it --
+`docs/2026-12-12-mame-standins-and-sibling-zips.md`.)
 
 ## DrumMania 9th Mix JAB
 

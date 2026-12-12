@@ -129,19 +129,22 @@ msu: test_msu
 # The launch-time resolver (s573_resolve.c): MiSTer_System573 makes the files a
 # launcher names out of the user's MAME zip + CHD folder when they are not staged.
 # test_s573_resolve.py holds it byte-equal to tools/s573_stage.py on every title,
-# in six drop-in layouts (noserial: the ZS01 serials taken out of the zips), and checks a stager user's folder is left untouched.
+# in eight drop-in layouts (noserial: the ZS01 serials taken out of the zips; bare: every
+# MAME stand-in taken out; sibling: a ROM two versions share in one of their zips only),
+# and checks a stager user's folder is left untouched.
 #   make resolve [RS_ROMS="dir1 dir2"]    (needs Main's lib/ for miniz + libchdr)
 #   make resolve-mutate                   each mutation must turn the test RED
 MAIN_TREE ?= /root/s573build/Main_MiSTer
 RS_ROMS   ?= ../../../dumps/mame573
 RS_WORK   ?= /root/rs_work
-RS_LAYOUTS ?= asis,flat,parent,split,merged,noserial
+RS_LAYOUTS ?= asis,flat,parent,split,merged,noserial,bare,sibling
 RS_INC     = -I.. -I$(MAIN_TREE)/lib/miniz -I$(MAIN_TREE)/lib/libchdr/include -I$(MAIN_TREE)/lib/lzma -I$(MAIN_TREE)/lib/zstd/lib
 RS_DFLAGS  = -DZSTD_DISABLE_ASM -D_7ZIP_ST -DHAVE_LROUND -DHAVE_STDINT_H -DHAVE_STDLIB_H -DHAVE_SYS_PARAM_H -DENABLE_64_BIT_WORDS=0 -D_FILE_OFFSET_BITS=64 -D_LARGEFILE64_SOURCE
 RS_LIBSRC  = $(MAIN_TREE)/lib/miniz/miniz.c $(wildcard $(MAIN_TREE)/lib/libchdr/*.c) $(wildcard $(MAIN_TREE)/lib/lzma/*.c) \
              $(wildcard $(MAIN_TREE)/lib/zstd/lib/common/*.c) $(wildcard $(MAIN_TREE)/lib/zstd/lib/decompress/*.c)
-RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY S573_RS_MUT_NO_SERIAL
-RS_QUICK   = --only ddr3mj,ddr4mj,ddrextrm,dsem,dsfdct --layouts parent,merged,noserial
+RS_MUTS    = S573_RS_MUT_NONE S573_RS_MUT_NO_PARENT S573_RS_MUT_STAGED_LOSES S573_RS_MUT_NO_PAD S573_RS_MUT_NO_REMARRY S573_RS_MUT_NO_SERIAL \
+             S573_RS_MUT_NO_STANDIN S573_RS_MUT_NO_SIBLING
+RS_QUICK   = --only ddr3mj,ddr3mka,ddr4mj,ddrextrm,dsem,dsfdct,gtrfrk5m --layouts parent,merged,noserial,bare,sibling
 
 rs_libs.a: $(RS_LIBSRC)
 	rm -rf rs_obj && mkdir -p rs_obj
@@ -158,8 +161,10 @@ resolve: s573_rs_cli
 resolve-mutate: rs_libs.a
 	@rc=0; for m in $(RS_MUTS); do \
 	  $(CC) -std=gnu99 -O1 -w -D$$m $(RS_DFLAGS) $(RS_INC) s573_rs_cli.c ../s573_resolve.c rs_libs.a -lz -lm -o rs_$$m || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
-	  if python3 test_s573_resolve.py --cli ./rs_$$m --work $(RS_WORK)-mut $(RS_QUICK) $(foreach r,$(RS_ROMS),--roms "$(r)") >/dev/null 2>&1; then \
-	    echo "$$m: *** STILL PASSES - not tested ***"; rc=1; else echo "$$m: RED (good)"; fi; \
+	  python3 test_s573_resolve.py --cli ./rs_$$m --work $(RS_WORK)-mut $(RS_QUICK) $(foreach r,$(RS_ROMS),--roms "$(r)") > rs_$$m.log 2>&1; t=$$?; \
+	  if [ $$t -eq 0 ]; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  elif [ $$t -eq 1 ]; then echo "$$m: RED (good) -- $$(grep -c '  FAIL ' rs_$$m.log) failures, first: $$(grep -m1 '  FAIL ' rs_$$m.log | cut -c1-140)"; \
+	  else echo "$$m: *** the test itself broke (exit $$t) ***"; tail -3 rs_$$m.log; rc=1; fi; rm -f rs_$$m.log; \
 	done; rm -f rs_S573_RS_MUT_*; \
 	if [ $$rc -eq 0 ]; then echo "RESOLVE MUTATION CHECK: PASS"; else echo "RESOLVE MUTATION CHECK: FAIL"; fi; exit $$rc
 
