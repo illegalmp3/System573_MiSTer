@@ -69,10 +69,11 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | Dancing Stage featuring Disney's Rave | `dsfdr` | credit |
 | Dancing Stage featuring Dreams Come True | `dsfdct` | installs (see below) and plays a credit |
 | Hyper Bishi Bashi Champ, 2 Player | `hyperbbc`, `hypbbc2p` | boot (no MP3 board) |
-| DDR 3rd Mix Korea / Plus, 4th Mix Solo / Plus Solo, Euro Mix 2 | | staged, not yet reported |
+| DDR 3rd Mix Ver.Korea2 | `ddr3mk` | installs from its MAME files and plays a credit |
+| DDR 3rd Mix Ver.Korea / Plus, 4th Mix Solo / Plus Solo, Euro Mix 2 | | staged, not yet reported |
 | DrumMania 5th Mix, 10th Mix | `drmn5m`, `drmn10m` | credit (see *Guitar Freaks and DrumMania* below) |
 | DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn9ma`, `pcnfrk4mk`/`7m`/`8m` | boot to attract |
-| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; some played to a credit (which ones was not recorded) |
+| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; some others played to a credit (which ones was not recorded) |
 
 Not supported: the analog-I/O-board titles (DDR 1st/2nd Mix and others) -- they play
 their music as CD audio, which the core does not have yet -- and anything needing
