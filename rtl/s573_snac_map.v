@@ -19,10 +19,20 @@
 //   Test, Service     -> never (the keyboard / USB pad keep them)
 //
 // Profiles (emu.sv ctl_profile): 0 DDR, 1 DDR Solo, 2 DrumMania, 3 Guitar Freaks.
-// Only the DDR profiles take SNAC input: no DrumMania / Guitar Freaks controller
-// has been read yet, so they get nothing rather than a guess. A Solo cab is one
-// player -- its P2 JAMMA lines are player 1's extra panels -- so port 2 is
-// ignored there.
+// A Solo cab is one player -- its P2 JAMMA lines are player 1's extra panels -- so
+// port 2 is ignored there. DrumMania takes nothing: no PS1 drum controller has
+// been read yet, so it gets nothing rather than a guess.
+//
+// Guitar Freaks (2026-12-13): Konami's PS1 Guitar Freaks controller, read on a
+// tester's SNAC port 1 (session 24, docs/2026-11-27-snac-pads.md): ID 41, a digital
+// pad that holds Left + Right (0x00a0) all the time; one control per pad bit:
+//   Red fret -> R2 (bit 9)    Green -> Circle (13)    Blue -> Triangle (12)
+//   Pick, either direction -> Up (4)    Wailing (tilt) -> L2 (8)
+//   Start -> Start (3)        Select -> Select (0)
+// onto the Guitar Freaks profile's joy bits (emu.sv p1_gf / p2_gf, MAME
+// INPUT_PORTS gtrfrks): 4 R, 5 G, 6 B, 7 Wailing, 3 / 2 Pick (Up / Down, as the
+// USB map), 9 Start, 8 Coin. Left / Right are dropped: the guitar holds both, and
+// in this profile they step the Effect Knob. Port 1 = player 1, port 2 = player 2.
 //
 // Verilog-2005. Released under the GNU GPL v2.
 // -----------------------------------------------------------------------------
@@ -43,13 +53,29 @@ module s573_snac_map (
                solo & b[14],               //  4 Up-Left panel (Solo)
                b[4], b[6], b[7], b[5]};    //  3 Up, 2 Down, 1 Left, 0 Right
     endfunction
+    function [11:0] map_gf(input [15:0] b);
+        map_gf = {2'b00,                   // 11 Test, 10 Service
+                  b[3],                    //  9 Start
+                  b[0],                    //  8 Coin    <- Select
+                  b[8],                    //  7 Wailing <- L2
+                  b[12],                   //  6 B       <- Triangle
+                  b[13],                   //  5 G       <- Circle
+                  b[9],                    //  4 R       <- R2
+                  b[4], b[6],              //  3 / 2 Pick <- Up / Down
+                  2'b00};                  //  1 / 0 Left / Right: dropped (Effect Knob)
+    endfunction
+    wire gf = (profile == 2'd3);
 `ifdef SNAC_MAP_NAIVE
     // one map for every game and both ports (no Solo panels, port 2 always live):
     // the RED build for tb_s573_snac_map
     assign joy1 = map(btn1, 1'b0);
     assign joy2 = map(btn2, 1'b0);
-`else
+`elsif SNAC_MAP_NO_GF
+    // the map before 2026-12-13 (Guitar Freaks took nothing): RED for the GF rows
     assign joy1 = (profile[1] == 1'b0) ? map(btn1, profile == 2'd1) : 12'd0;
     assign joy2 = (profile == 2'd0)    ? map(btn2, 1'b0)            : 12'd0;
+`else
+    assign joy1 = gf ? map_gf(btn1) : (profile[1] == 1'b0) ? map(btn1, profile == 2'd1) : 12'd0;
+    assign joy2 = gf ? map_gf(btn2) : (profile == 2'd0)    ? map(btn2, 1'b0)            : 12'd0;
 `endif
 endmodule

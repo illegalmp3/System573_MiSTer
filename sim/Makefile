@@ -416,6 +416,11 @@ endif
 ifeq ($(SNAC_MAP_NAIVE),1)
 DEFS += -DSNAC_MAP_NAIVE
 endif
+# Optional `make SNAC_MAP_NO_GF=1 s573_snac_map`: the map before 2026-12-13, Guitar Freaks
+# taking nothing from SNAC. tb_s573_snac_map's Guitar Freaks rows are RED under it.
+ifeq ($(SNAC_MAP_NO_GF),1)
+DEFS += -DSNAC_MAP_NO_GF
+endif
 
 # Template: compile tb_<name>.v + SRC_<name>, run, require "RESULT: PASS".
 # A compile FAILURE must fail the test. It used to not: iverilog's exit status was

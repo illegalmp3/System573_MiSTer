@@ -2,7 +2,11 @@
 // row against the table agreed 2026-11-27 (see the module header): every single
 // pad button on both ports in all four control profiles, plus Left+Right at once
 // (a mat allows it, psx-spx "Dance Mats").
-// RED: `make SNAC_MAP_NAIVE=1 s573_snac_map` -- one map for every game and port.
+// Guitar Freaks (2026-12-13): the rows read from Konami's PS1 Guitar Freaks
+// controller (session 24), and that log's own button words replayed -- at rest
+// (Left + Right held) the guitar must press nothing, or it would turn the Effect Knob.
+// RED: `make SNAC_MAP_NAIVE=1 s573_snac_map` -- one map for every game and port;
+//      `make SNAC_MAP_NO_GF=1 s573_snac_map` -- the map before Guitar Freaks.
 `timescale 1ns/1ps
 module tb_s573_snac_map;
     reg  [1:0]  profile;
@@ -12,13 +16,26 @@ module tb_s573_snac_map;
 
     // joy bits
     localparam R = 0, L = 1, D = 2, U = 3, UL = 4, SL = 5, SR = 6, UR = 7, COIN = 8, START = 9;
+    // the Guitar Freaks profile's roles on the same joy bits (emu.sv p1_gf / p2_gf)
+    localparam GF_PICK_U = 3, GF_PICK_D = 2, GF_R = 4, GF_G = 5, GF_B = 6, GF_WAIL = 7;
     integer fails = 0, checks = 0;
 
     // the agreed table: which joy bit one pad button gives (-1 = none)
     function integer want(input integer pbit, input integer prof, input integer port);
         begin
             want = -1;
-            if (prof == 2 || prof == 3) want = -1;          // DrumMania / Guitar Freaks
+            if (prof == 2) want = -1;                       // DrumMania: not read yet
+            else if (prof == 3) case (pbit)                 // Guitar Freaks, both ports
+                0:  want = COIN;                             // Select
+                3:  want = START;                            // Start
+                4:  want = GF_PICK_U;                        // Up    = the pick
+                6:  want = GF_PICK_D;                        // Down  (the USB map's pick too)
+                8:  want = GF_WAIL;                          // L2    = wailing
+                9:  want = GF_R;                             // R2    = red fret
+                13: want = GF_G;                             // Circle = green
+                12: want = GF_B;                             // Triangle = blue
+                default: want = -1;                          // Left/Right (always held) etc.
+            endcase
             else if (prof == 1 && port == 2) want = -1;     // Solo: one player
             else case (pbit)
                 0:  want = COIN;                             // Select
@@ -34,6 +51,23 @@ module tb_s573_snac_map;
     endfunction
 
     integer prof, port, pb, w;
+    // one Guitar Freaks button word on each port in turn: that port's player only
+    task gfcase(input [15:0] word, input [11:0] want_joy, input [8*20-1:0] what);
+        integer pp;
+        begin
+            for (pp = 1; pp <= 2; pp = pp + 1) begin
+                b1 = (pp == 1) ? word : 16'd0;
+                b2 = (pp == 2) ? word : 16'd0;
+                #1;
+                checks = checks + 1;
+                if (((pp == 1) ? j1 : j2) !== want_joy || ((pp == 1) ? j2 : j1) !== 12'd0) begin
+                    fails = fails + 1;
+                    $display("FAIL GF port %0d %0s (%h): joy %b / other %b, want %b", pp, what, word,
+                             (pp == 1) ? j1 : j2, (pp == 1) ? j2 : j1, want_joy);
+                end
+            end
+        end
+    endtask
     reg [11:0] got, exp;
     initial begin
         for (prof = 0; prof < 4; prof = prof + 1)
@@ -56,6 +90,21 @@ module tb_s573_snac_map;
         profile = 0; b1 = 16'h00a0; b2 = 0; #1;
         checks = checks + 1;
         if (j1 !== ((12'd1 << L) | (12'd1 << R))) begin fails = fails + 1; $display("FAIL Left+Right: %b", j1); end
+        // Guitar Freaks: session 24's own button words, port 1 then port 2
+        profile = 3;
+        gfcase(16'h00a0, 12'd0,                                             "at rest (Left+Right)");
+        gfcase(16'h02a0, 12'd1 << GF_R,                                     "red");
+        gfcase(16'h20a0, 12'd1 << GF_G,                                     "green");
+        gfcase(16'h10a0, 12'd1 << GF_B,                                     "blue");
+        gfcase(16'h00b0, 12'd1 << GF_PICK_U,                                "pick");
+        gfcase(16'h00a8, 12'd1 << START,                                    "start");
+        gfcase(16'h00a1, 12'd1 << COIN,                                     "select");
+        gfcase(16'h01a0, 12'd1 << GF_WAIL,                                  "wailing");
+        gfcase(16'h22a0, (12'd1 << GF_R) | (12'd1 << GF_G),                 "red+green");
+        gfcase(16'h12a0, (12'd1 << GF_R) | (12'd1 << GF_B),                 "red+blue");
+        gfcase(16'h30a0, (12'd1 << GF_G) | (12'd1 << GF_B),                 "green+blue");
+        gfcase(16'h32a0, (12'd1 << GF_R) | (12'd1 << GF_G) | (12'd1 << GF_B), "all three");
+        gfcase(16'h32b0, (12'd1 << GF_R) | (12'd1 << GF_G) | (12'd1 << GF_B) | (12'd1 << GF_PICK_U), "all three + pick");
         if (fails) $display("RESULT: FAIL (s573_snac_map, %0d of %0d checks)", fails, checks);
         else       $display("RESULT: PASS (s573_snac_map, %0d checks)", checks);
         $finish;
