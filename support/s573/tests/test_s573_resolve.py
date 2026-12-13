@@ -532,7 +532,8 @@ def main():
                     for f in mine:
                         os.rename(os.path.join(folder, f + ".hidden"), os.path.join(folder, f))
                 rc, msg = (rows or {}).get(it, (None, ""))[:2]
-                if rc != -1 or "is there, but it is not MAME's" not in msg:
+                want = f"{os.path.relpath(fake, games)} is there, but it is not MAME's"
+                if rc != -1 or want not in msg:
                     bad(f"hint/{t['set']}: {it}: a wrong {r['disc']}.chd is not reported as such: rc={rc} {msg!r}")
         print(f"   {n_chk} titles checked")
         shutil.rmtree(games)
