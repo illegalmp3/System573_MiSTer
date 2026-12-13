@@ -177,7 +177,7 @@ Guitar Freaks or DrumMania layout from the title being launched. On a pad:
 
 The layouts follow MAME's input definitions; which wire of a real guitar or drum kit
 is which is not in the hardware documentation, so check them in the game's I/O CHECK
-in test mode. SNAC pads work in the DDR and Guitar Freaks layouts (see below).
+in test mode. SNAC pads work in the DDR, Guitar Freaks and DrumMania layouts (see below).
 
 DrumMania 4th-10th Mix check for the **Multisession Unit**, the box that linked a Guitar
 Freaks and a DrumMania cabinet for session play. `MiSTer_System573` answers as the
@@ -206,7 +206,7 @@ for those titles: set the option to On, or move that title's old `.u6` / `.cas` 
 of `games/System573/` (with its MAME zip there, it is made again at launch, tag included). Details:
 [`docs/2026-10-26-white-io-reader.md`](docs/2026-10-26-white-io-reader.md).
 
-### PS1 controllers on SNAC (DDR, Guitar Freaks)
+### PS1 controllers on SNAC (DDR, Guitar Freaks, DrumMania)
 
 With OSD *573 SNAC Pads* = On, a PS1 controller or dance mat on a SNAC port (a
 SuperStation One's own ports, or a SNAC adapter) works as the arcade controls; the
@@ -242,7 +242,18 @@ Start and Select, read from a tester's controller; not yet played on hardware.
 
 The controller holds Left and Right pressed all the time, so they are ignored there
 (in this layout they would turn the Effect knob, which the home guitar does not have).
-DrumMania drum controllers are not mapped yet. Details:
+Konami's DrumMania drum controller (DrumMania games, player 1 on port 1), read from a
+tester's controller; not yet played on hardware:
+
+| DrumMania controller | sends | DrumMania games |
+|---|---|---|
+| Hi-Hat / Snare | △ / ○ | Hi-Hat / Snare |
+| High Tom / Low Tom | R2 / R1 | High Tom / Low Tom |
+| Cymbal / Bass pedal | ✕ / L2 | Cymbal / Bass Drum |
+| Start / Select | Start / Select | Start / Coin |
+
+The drum controller holds Up, Left and Right all the time, so those are ignored there;
+Select L / R stay on the keyboard or USB pad. Details:
 [`docs/2026-11-27-snac-pads.md`](docs/2026-11-27-snac-pads.md).
 
 ### Music level

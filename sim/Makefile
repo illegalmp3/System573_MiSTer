@@ -421,6 +421,11 @@ endif
 ifeq ($(SNAC_MAP_NO_GF),1)
 DEFS += -DSNAC_MAP_NO_GF
 endif
+# Optional `make SNAC_MAP_NO_DM=1 s573_snac_map`: the Guitar Freaks map with DrumMania
+# taking nothing (eebbf03). tb_s573_snac_map's DrumMania rows are RED under it.
+ifeq ($(SNAC_MAP_NO_DM),1)
+DEFS += -DSNAC_MAP_NO_DM
+endif
 
 # Template: compile tb_<name>.v + SRC_<name>, run, require "RESULT: PASS".
 # A compile FAILURE must fail the test. It used to not: iverilog's exit status was
