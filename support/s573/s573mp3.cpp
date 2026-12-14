@@ -141,6 +141,7 @@ static int   opt_cdtrace = 0;    /* cdtrace=1  log every CD sector read         
  * which bounds the blocking time no matter how slow a frame decodes. */
 static int   opt_frames    = S573_FRAMES_PER_POLL;  /* mp3_frames=N  frames per poll */
 static int   opt_pcprof    = 0;   /* pcprof=1         pull the PC profile every second */
+static int   opt_npu       = 0;   /* npu=1            e-Amusement network unit, stage 1 (s573npu.cpp) */
 static int   opt_log_fsync = 1;   /* log_fsync=0      do not fsync every log line  */
 static uint32_t log_us_max = 0, log_us_sum = 0, log_writes = 0;
 static int   opt_budget_us = 0;   /* mp3_budget_us=N  0 = no time bound           */
@@ -413,6 +414,7 @@ static int s573_read_debug_file(void)
         else if (sscanf(p, "mp3_budget_us=%d", &v) == 1) { if (v >= 0 && v <= 50000) opt_budget_us = v; }
         else if (sscanf(p, "log_fsync=%d", &v) == 1) opt_log_fsync = (v != 0);
         else if (sscanf(p, "pcprof=%d", &v) == 1) opt_pcprof = (v != 0);
+        else if (sscanf(p, "npu=%d", &v) == 1) opt_npu = (v != 0);
     }
     fclose(f);
     return 1;
@@ -1472,6 +1474,8 @@ int s573_keep_card_slots(void)
 static void s573mp3_poll_body(void);
 extern void s573wio_poll(void);
 extern void s573msu_poll(void);
+extern void s573npu_poll(void);
+int s573_opt_npu(void) { return opt_npu; }
 extern void s573ctl_poll(void);
 extern void s573resolve_poll(void);         /* s573resolve.cpp */
 /* s573ctl.cpp asks before it opens a launcher file: the same gate as everything here */
@@ -1577,6 +1581,8 @@ void s573mp3_poll(void)
     if (is_573()) s573wio_poll();
     /* SIO1's cable to the Multisession Unit (s573msu.cpp) */
     if (is_573()) s573msu_poll();
+    /* the e-Amusement network unit in PCMCIA slot 2 (s573npu.cpp), opt-in npu=1 */
+    if (is_573()) s573npu_poll();
     /* the per-title control layout: button names and input map (s573ctl.cpp) */
     if (is_573()) s573ctl_poll();
     /* the launch-time resolver's report (s573resolve.cpp): log + OSD, once */

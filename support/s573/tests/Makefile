@@ -6,7 +6,7 @@ MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_TAIL_STRICT S573_MUT_NO_WP_GATE S573_MUT_HOLD_SKIP S573_MUT_KEEP_TAIL \
            S573_MUT_SNAC_BYTES S573_MUT_SNAC_NARROW
 
-all: test test_logdir ctl msu
+all: test test_logdir ctl msu npu
 	./test
 	./test_logdir
 
@@ -124,6 +124,20 @@ msu: test_msu
 	@$(CC) $(CFLAGS) -DMSU_TEST_RED test_s573_msu.c ../s573_msu.c -o test_msu_red; \
 	if ./test_msu_red >/dev/null 2>&1; then echo "MSU_TEST_RED: *** STILL PASSES ***"; rm -f test_msu_red; exit 1; \
 	else echo "MSU_TEST_RED: RED (good)"; rm -f test_msu_red; fi
+
+# The e-Amusement network unit stand-in (s573_npu.c) against a model of the slot-2
+# window and the game's own driver (2026-12-14). Each mutation restores a defect
+# (the last one was found by this test) and must turn it RED.
+NPU_MUTS = S573_NPU_MUT_HS_ECHO S573_NPU_MUT_LINK_PLAIN S573_NPU_MUT_NO_PING S573_NPU_MUT_RESET_EATS_CTL
+test_npu: test_s573_npu.c ../s573_npu.c ../s573_npu.h
+	$(CC) $(CFLAGS) test_s573_npu.c ../s573_npu.c -o $@
+npu: test_npu
+	./test_npu
+	@rc=0; for m in $(NPU_MUTS); do \
+	  $(CC) $(CFLAGS) -D$$m test_s573_npu.c ../s573_npu.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if ./test_$$m >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  else echo "$$m: RED (good)"; fi; rm -f test_$$m; \
+	done; exit $$rc
 
 # ---------------------------------------------------------------------------
 # The launch-time resolver (s573_resolve.c): MiSTer_System573 makes the files a

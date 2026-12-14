@@ -54,6 +54,15 @@ the analog-board titles (2nd Mix family, dsfdcta, dsftkd) -- they play songs as
 CD-DA tracks, which the core does not have (PCMCIA slot 1, the other thing they
 need, is in since 2026-10-20: OSD "573 PCMCIA Card").
 
+## e-Amusement network unit (2026-12-14, stage 1, opt-in, not yet on hardware)
+
+GF 11th Mix and DM 10th Mix reach e-AMUSEMENT through a network unit in PCMCIA slot 2;
+78 of their songs live only on its hard drive (their e-Amusement discs install them
+there). Stage 1 emulates the unit's start-up as the game drives it: `rtl/s573_npu.v`
+(the slot-2 window, CMD_573_NPU 0x65) + `support/s573/s573_npu.c` (the unit). Opt-in:
+`npu=1` in `s573mp3.debug`. Network and hard-drive requests are not served yet.
+docs/2026-12-14-e-amusement-network-unit-research.md.
+
 ## Memory cards (2026-10-26)
 
 DDR's memory card reader (the White I/O board on the JVS port) is in, for card files

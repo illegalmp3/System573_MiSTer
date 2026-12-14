@@ -1,0 +1,135 @@
+/* -----------------------------------------------------------------------------
+ * s573npu.cpp - the e-Amusement Network PCB Unit in PCMCIA slot 2
+ *
+ * GuitarFreaks 11thMIX and drummania 10thMIX reach e-AMUSEMENT through a separate
+ * computer cabled into PCMCIA slot 2 (MAME bus/pccard/k573npu: a stub; NaokiS28's
+ * documentation: "memory mapped only"). The fabric gives the game the unit's
+ * register window (rtl/s573_npu.v) and carries it to CMD_573_NPU (0x65); the unit
+ * itself is s573_npu.c, read out of the game's driver and of the program the game
+ * uploads into the unit. This file plugs it in.
+ *
+ * STAGE 1 (2026-12-14), OPT-IN: the unit is plugged in only for gtfrk11m and
+ * drmn10m, and only when /media/fat/s573mp3.debug has the line `npu=1`. It brings
+ * the unit up as the game expects -- reset, handshake, link self test, upload and
+ * start of the unit's program, its first ping, its identity -- and answers the
+ * game's socket and file requests with an error, which the log lists. With no
+ * `npu=1` the slot stays empty, exactly as before.
+ *
+ * Docs: docs/2026-12-14-e-amusement-network-unit-research.md.
+ * Released under the GNU GPL v2.
+ * ---------------------------------------------------------------------------- */
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include <time.h>
+
+#include "../../spi.h"
+#include "../../user_io.h"
+#include "../../menu.h"      /* GetIdx_S: the CD image Main mounted */
+
+#include "s573_npu.h"
+
+extern void s573_logf(const char *fmt, ...);
+extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=1 */
+extern const char *s573_resolve_cd_set(const char *cd);    /* s573resolve.cpp */
+
+/* MAME ksys573.cpp: `// KONAMI_573_NETWORK_PCB_UNIT(config, "k573npu");` in the
+ * gtfrk11m and drmn10m machine configs (also gtfrk10m / drmn9m, not yet read). */
+static const char *const unit_titles[] = { "gtfrk11m", "drmn10m", 0 };
+
+static uint64_t mono_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000ull + (uint64_t)(ts.tv_nsec / 1000000);
+}
+
+static npu_t    unit;
+static int      inited, old_rtl, decided, fitted;
+static char     cd_seen[1024];
+static uint64_t decide_after_ms, next_summary_ms;
+static uint32_t last_in, last_out, last_unknown, last_up;
+static int      last_state = -1;
+
+static void     io_begin(void *c) { (void)c; EnableIO(); }
+static uint16_t io_xfer(void *c, uint16_t d) { (void)c; return spi_w(d); }
+static void     io_end(void *c) { (void)c; DisableIO(); }
+static const npu_io_t IO = { 0, io_begin, io_xfer, io_end };
+
+static void decide(void)
+{
+    const char *cd = GetIdx_S(1), *b, *e;
+    char stem[64];
+    size_t n;
+    int i, title = 0;
+    decided = 1;
+    fitted = 0;
+    if (cd && *cd) {
+        b = strrchr(cd, '/'); b = b ? b + 1 : cd;
+        if (s573_resolve_cd_set(cd)) b = s573_resolve_cd_set(cd);
+        e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
+        if (n >= sizeof stem) n = sizeof stem - 1;
+        memcpy(stem, b, n); stem[n] = 0;
+        for (i = 0; unit_titles[i]; i++) if (!strcmp(stem, unit_titles[i])) title = 1;
+    } else {
+        snprintf(stem, sizeof stem, "%s", "(no CD)");
+    }
+    fitted = title && s573_opt_npu();
+    if (title)
+        s573_logf("s573npu: %s: e-Amusement network unit %s\n", stem,
+                  fitted ? "plugged into PCMCIA slot 2 (npu=1, stage 1)" : "NOT plugged in (add npu=1 to s573mp3.debug to try it)");
+}
+
+void s573npu_poll(void)
+{
+    uint64_t now = mono_ms();
+    const char *cd, *nt;
+
+    if (old_rtl) return;
+    if (!inited) {
+        /* a fixed identity for now: a locally administered MAC, a serial number
+         * the game turns into its PCB id ("0140" + hex) */
+        static const uint8_t serial[6] = { 0x57, 0x35, 0x73, 0x00, 0x00, 0x01 };
+        static const uint8_t mac[6]    = { 0x02, 0x00, 0x57, 0x35, 0x73, 0x01 };
+        npu_init(&unit, serial, mac);
+        inited = 1;
+    }
+
+    /* which title: once Main has mounted the CD, and again whenever a launcher
+     * mounts another (as s573msu.cpp) */
+    cd = GetIdx_S(1);
+    if (!cd) cd = "";
+    if (decided && strcmp(cd, cd_seen) != 0) { decided = 0; decide_after_ms = 0; }
+    if (!decided) {
+        if (!decide_after_ms) decide_after_ms = now + 10000;
+        if (*cd || now >= decide_after_ms) {
+            snprintf(cd_seen, sizeof cd_seen, "%s", cd);
+            decide();
+            npu_set_fitted(&unit, 0);
+            npu_set_fitted(&unit, fitted);
+        }
+    }
+
+    if (npu_service(&unit, &IO) < 0) {
+        old_rtl = 1;
+        s573_logf("s573npu: this core has no network unit window (CMD 0x65 unanswered) -- off\n");
+        return;
+    }
+    while (*(nt = npu_take_note(&unit))) {
+        s573_logf("s573%s\n", nt);
+        break;
+    }
+    if (unit.state != last_state) last_state = unit.state;
+
+    if (fitted && now >= next_summary_ms) {
+        if (unit.pkts_in != last_in || unit.pkts_out != last_out || unit.unknown != last_unknown || unit.upload_bytes != last_up)
+            s573_logf("s573npu: 10 s: state %s; packets in %u, out %u; %u not served yet (last type %02x); "
+                      "%u bytes uploaded, program at %08x; link test %u words; %u resets; %u pings answered\n",
+                      npu_state_name(unit.state), (unsigned)unit.pkts_in, (unsigned)unit.pkts_out,
+                      (unsigned)unit.unknown, unit.last_unknown, (unsigned)unit.upload_bytes,
+                      (unsigned)unit.exec_addr, (unsigned)unit.link_in, (unsigned)unit.resets,
+                      (unsigned)unit.pings_back);
+        last_in = unit.pkts_in; last_out = unit.pkts_out; last_unknown = unit.unknown; last_up = unit.upload_bytes;
+        next_summary_ms = now + 10000;
+    }
+}
