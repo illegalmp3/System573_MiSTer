@@ -83,6 +83,16 @@ module tb_s573_hps_ext;
     wire [9:0]  sio1_idx;
     wire [15:0] sio1_din;
     integer     sio1_n = 0;
+    wire        npu_stb;
+    wire [9:0]  npu_idx;
+    wire [15:0] npu_din;
+    integer     npu_n = 0;
+    reg  [9:0]  npu_log_idx [0:7];
+    reg  [15:0] npu_log_din [0:7];
+    always @(posedge clk) if (npu_stb) begin
+        if (npu_n < 8) begin npu_log_idx[npu_n] = npu_idx; npu_log_din[npu_n] = npu_din; end
+        npu_n = npu_n + 1;
+    end
     reg  [9:0]  sio1_log_idx [0:7];
     reg  [15:0] sio1_log_din [0:7];
     always @(posedge clk) if (sio1_stb) begin
@@ -108,6 +118,7 @@ module tb_s573_hps_ext;
         .pcprof_addr(pc_addr), .pcprof_data(pc_data), .pcprof_samples(pc_samples),
         .pcprof_ram_hi(pc_ram_hi), .pcprof_bios(pc_bios), .pcprof_other(pc_other),
         .wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout({8'hA5, wio_idx[7:0]}),
+        .npu_stb(npu_stb), .npu_idx(npu_idx), .npu_din(npu_din), .npu_dout({8'h6E, npu_idx[7:0]}),
         .sio1_stb(sio1_stb), .sio1_idx(sio1_idx), .sio1_din(sio1_din), .sio1_dout({8'h5C, sio1_idx[7:0]}),
         .snac_dbg(snac_dbg),
         .ctrl_flags(ctrl_flags), .dec_frame_sync(dec_frame_sync),
@@ -230,8 +241,8 @@ module tb_s573_hps_ext;
         chk(dut_en == 0,            "P2 foreign 0x14 data word: dout_en stays low");
         spi_end;
         spi_begin;
-        spi_word(16'h0065, r0);     // one below CMD_573_SIO1 (the new bottom)
-        chk(dut_en == 0,            "P2 boundary 0x65: not claimed");
+        spi_word(16'h0064, r0);     // one below CMD_573_NPU (the new bottom)
+        chk(dut_en == 0,            "P2 boundary 0x64: not claimed");
         spi_end;
         spi_begin;
         spi_word(16'h0070, r0);     // one above CMD_573_WIO (the new top)
@@ -758,6 +769,23 @@ module tb_s573_hps_ext;
         spi_begin; spi_word(16'h006F, r0); spi_word(16'h0000, r1); spi_end;
         naked_strobe(16'h0066);
         chk(sio1_n == 0, "P15 SIO1: no strobe for WIO or a strobe outside a transaction");
+
+        // ---------- P16: CMD_573_NPU (0x65) -- the e-Amusement unit's window (s573_npu) ----------
+        npu_n = 0; sio1_n = 0; wio_n = 0;
+        spi_begin;
+        spi_word(16'h0065, r0); chk(dut_en == 1 && r0 == 16'h6E00, "P16 NPU word0: the window's answer to idx 0 (dout_en)");
+        spi_word(16'hC005, r1); chk(r1 == 16'h6E01, "P16 NPU word1: answer to idx 1");
+        spi_word(16'h0003, r2); chk(r2 == 16'h6E02, "P16 NPU word2: answer to idx 2");
+        spi_end;
+        chk(npu_n == 3, "P16 NPU: three strobes reached the window");
+        chk(npu_log_idx[0] == 0 && npu_log_din[0] == 16'h0065, "P16 NPU: strobe 0 = the command word");
+        chk(npu_log_idx[1] == 1 && npu_log_din[1] == 16'hC005, "P16 NPU: strobe 1, idx 1");
+        chk(npu_log_idx[2] == 2 && npu_log_din[2] == 16'h0003, "P16 NPU: strobe 2, idx 2");
+        chk(sio1_n == 0 && wio_n == 0, "P16 NPU: SIO1 and the card reader are not strobed");
+        npu_n = 0;
+        spi_begin; spi_word(16'h0066, r0); spi_word(16'h0000, r1); spi_end;
+        naked_strobe(16'h0065);
+        chk(npu_n == 0, "P16 NPU: no strobe for SIO1 or a strobe outside a transaction");
 
         if (errors == 0) $display("RESULT: PASS (s573_hps_ext)");
         else             $display("RESULT: FAIL (s573_hps_ext, %0d errors)", errors);

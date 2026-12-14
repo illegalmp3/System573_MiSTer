@@ -24,6 +24,19 @@ module tb_system573_top;
     reg  [9:0]  wio_idx = 0;
     reg  [15:0] wio_din = 0;
     wire [15:0] wio_dout;
+    // the e-Amusement unit's window (s573_npu), as s573_hps_ext forwards CMD_573_NPU
+    reg         npu_stb = 0;
+    reg  [9:0]  npu_idx = 0;
+    reg  [15:0] npu_din = 0;
+    wire [15:0] npu_dout;
+    wire        npu_attached;
+    task npu_word(input [9:0] k, input [15:0] d);
+        begin
+            @(negedge clk); npu_stb = 1; npu_idx = k; npu_din = d;
+            @(negedge clk); npu_stb = 0;
+            repeat (4) @(negedge clk);
+        end
+    endtask
     // one CMD_573_WIO transaction, as s573_hps_ext forwards it
     reg  [15:0] wtx [0:15];
     integer     wn, wk;
@@ -42,6 +55,7 @@ module tb_system573_top;
         // the card reader (s573_wio): Off for parts 1-4, On for part 5
         .wio_osd_en(wio_on), .wio_snac_en(1'b0), .wio_card_btn(2'b00), .wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din),
         .wio_dout(wio_dout), .wio_user_out(), .wio_user_in(7'h7f), .wio_pad_hold(1'b0), .wio_port_quiet(),
+        .npu_stb(npu_stb), .npu_idx(npu_idx), .npu_din(npu_din), .npu_dout(npu_dout), .npu_attached(npu_attached),
         .exp1_addr(exp1_addr), .exp1_reqsize(exp1_reqsize), .exp1_wdata(exp1_wdata),
         .exp1_we(exp1_we), .exp1_re(exp1_re), .exp1_rdata(exp1_rdata),
         .dip_sw(dip_sw), .stage_mux_en(1'b0), .stage_trace_addr(7'd0), .stage_trace_data(), .stage_trace_count(), .p1_ctrl(p1_ctrl), .p2_ctrl(p2_ctrl),
@@ -272,6 +286,32 @@ module tb_system573_top;
         if (r !== 16'h0105) begin $display("FAIL: second word %h (want 0105)", r); errors = errors + 1; end
         exp1_write(24'h400000, 16'h0000);                           // leave the ctrl reg as found
         wio_on = 0;
+
+        // 3c) The e-Amusement network unit in PCMCIA slot 2 (s573_npu): bank-control
+        //     bits [5:4] = 2 select it. Unplugged, slot 2 is the empty slot (0xffff);
+        //     plugged in by the HPS, its window answers there, and the onboard flash
+        //     neither answers nor takes its writes.
+        exp1_write(24'h500000, 16'h0020);   // slot 2, bank 0
+        exp1_read(24'h00003a, r);
+        if (r !== 16'hffff) begin $display("FAIL: slot 2 unplugged reads %04h (want ffff)", r); errors = errors + 1; end
+        npu_word(0, 16'h0065); npu_word(1, 16'hE005);   // apply, attached, magic, status 5
+        if (npu_attached !== 1'b1) begin $display("FAIL: unit not plugged in"); errors = errors + 1; end
+        exp1_read(24'h00003a, r);
+        if (r !== 16'h5963) begin $display("FAIL: unit magic %04h (want 5963)", r); errors = errors + 1; end
+        exp1_read(24'h000006, r);
+        if (r[3:0] !== 4'h5) begin $display("FAIL: unit board ID %04h (want 5)", r); errors = errors + 1; end
+        exp1_write(24'h00003c, 16'hbeef);
+        exp1_read(24'h00003c, r);
+        if (r !== 16'hbeef) begin $display("FAIL: unit scratch %04h (want beef)", r); errors = errors + 1; end
+        exp1_write(24'h000010, 16'h00aa);   // into the unit's window, not the flash
+        exp1_write(24'h500000, 16'h0000);   // onboard bank 0
+        exp1_read(24'h000010, r);
+        if (r !== 16'h1234) begin $display("FAIL: onboard flash %04h with the unit plugged in (want 1234)", r); errors = errors + 1; end
+        npu_word(0, 16'h0065); npu_word(1, 16'h8000);   // unplug
+        exp1_write(24'h500000, 16'h0020);
+        exp1_read(24'h00003a, r);
+        if (r !== 16'hffff) begin $display("FAIL: slot 2 after unplugging reads %04h (want ffff)", r); errors = errors + 1; end
+        exp1_write(24'h500000, 16'h0000);
 
         // 4) Watchdog: kick, confirm no early bite, then let it bite.
         exp1_write(24'h5c0000, 16'h0000);   // kick

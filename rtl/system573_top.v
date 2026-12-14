@@ -254,7 +254,15 @@ module system573_top #(
     output wire [6:0]  wio_user_out,    // SNAC pins (emu.sv USER_OUT / USER_IN)
     input  wire [6:0]  wio_user_in,
     input  wire        wio_pad_hold,    // s573_snac_pad (emu.sv) has / is taking the cable
-    output wire        wio_port_quiet   // the card port is idle with both /SEL high
+    output wire        wio_port_quiet,  // the card port is idle with both /SEL high
+
+    // e-Amusement network unit in PCMCIA slot 2 (s573_npu.v): its window, carried to
+    // the HPS over CMD_573_NPU (0x65). npu_attached = the HPS has plugged it in.
+    input  wire        npu_stb,
+    input  wire [9:0]  npu_idx,
+    input  wire [15:0] npu_din,
+    output wire [15:0] npu_dout,
+    output wire        npu_attached
 );
     wire access = exp1_we | exp1_re;
 
@@ -299,12 +307,25 @@ module system573_top #(
     wire        flash_ready;
     // exp1_addr[21:1] = the full 21-bit (2 M-word = 4 MB) window offset. The old
     // [16:1] slice exposed only 128 KB of each 4 MB bank (a real bug).
+    // The e-Amusement network unit answers banks 32-47 (PCMCIA slot 2, bank-control
+    // bits [5:4] = 2) while the HPS has it plugged in; the flash never sees those
+    // accesses then. Unplugged, slot 2 is exactly as before (empty or the card).
+    wire        npu_sel = sel_flash & npu_attached & (flash_bank[5:4] == 2'b10);
+    wire [15:0] npu_rdata;
+    s573_npu u_npu (
+        .clk(clk), .rst(rst),
+        .sel(npu_sel), .we(exp1_we), .re(exp1_re), .off(exp1_addr[5:0]),
+        .wdata(exp1_wdata), .rdata(npu_rdata),
+        .stb(npu_stb), .idx(npu_idx), .din(npu_din), .dout(npu_dout),
+        .attached(npu_attached)
+    );
+
     s573_flash #(.SIM_BACKING(FLASH_SIM_BACKING)) u_flash (
         .clk(clk), .rst(rst),
         .ctl_we(sel_bankctl & exp1_we), .ctl_din(exp1_wdata),
         .bank(flash_bank), .sec_io0_dir(sec_io0_dir), .cpld_sig(flash_cpld),
-        .win_sel(sel_flash), .win_addr(exp1_addr[21:1]),
-        .win_we(sel_flash & exp1_we), .win_din(exp1_wdata), .win_dout(flash_dout),
+        .win_sel(sel_flash & ~npu_sel), .win_addr(exp1_addr[21:1]),
+        .win_we(sel_flash & exp1_we & ~npu_sel), .win_din(exp1_wdata), .win_dout(flash_dout),
         .flash_ready(flash_ready),
         .card_en(card_en), .card_slot1(card_slot1),
         .flash_mem_req(flash_mem_req), .flash_mem_addr(flash_mem_addr),
@@ -576,6 +597,7 @@ module system573_top #(
     always @(*) begin
         if (sel_asic)            rdata_mux = asic_dout;
         else if (sel_rtc)        rdata_mux = {8'h00, rtc_dout};
+        else if (npu_sel)        rdata_mux = npu_rdata;
         else if (sel_flash)      rdata_mux = flash_dout;
         else if (sel_ide0 | sel_ide1) rdata_mux = cd_present ? atapi_dout : 16'hFFFF;
         else if (sel_digio)      rdata_mux = digio_dout;

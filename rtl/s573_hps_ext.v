@@ -150,6 +150,12 @@
 //   16-bit counts (words 0 and 2 keep their 8-bit low bytes, so an older service
 //   still reads what it read before).
 //
+// CMD_573_NPU (0x65, 2026-12-14) -- the e-Amusement network unit's slot-2 window
+// (s573_npu.v, which documents the words). Like SIO1, every word, the command word
+// included, is handed over as {stb, idx, din} and answered combinationally. Free on
+// both sides (local/main_ref/user_io.h: nothing in 0x64..0x67; psx/sys/hps_io.sv:
+// nothing in 0x60..0x6F). It is now the BOTTOM of the range.
+//
 // CMD_573_SIO1 (0x66, 2026-12-03) -- SIO1's cable to the Multisession Unit
 // (s573_sio1_link.v, which documents the words). Like WIO, every word, the command
 // word included, is handed over as {stb, idx, din} and answered combinationally.
@@ -298,6 +304,11 @@ module s573_hps_ext
     output wire [15:0] wio_din,
     input      [15:0] wio_dout,        // the reader's answer to this word (combinational)
     // ---- CMD_573_SIO1: SIO1's cable to the Multisession Unit (s573_sio1_link.v) ----
+    // ---- CMD_573_NPU: the e-Amusement network unit's window (s573_npu.v) ----
+    output wire       npu_stb,         // one word of CMD_573_NPU (idx 0 = the command word)
+    output wire [9:0] npu_idx,
+    output wire [15:0] npu_din,
+    input      [15:0] npu_dout,        // the window's answer to this word (combinational)
     output wire       sio1_stb,        // one word of CMD_573_SIO1 (idx 0 = the command word)
     output wire [9:0] sio1_idx,
     output wire [15:0] sio1_din,
@@ -338,7 +349,8 @@ localparam CMD_573_SECTRACE   = 'h6D;
 localparam CMD_573_PCPROF     = 'h6E;
 localparam CMD_573_WIO        = 'h6F;  // must stay the TOP of the range (dout_en)
 localparam CMD_573_SNAC       = 'h67;
-localparam CMD_573_SIO1       = 'h66;  // the BOTTOM of the range (dout_en)
+localparam CMD_573_SIO1       = 'h66;
+localparam CMD_573_NPU        = 'h65;  // the BOTTOM of the range (dout_en)
 // CMD_573_SECTRACE (0x6D): word0 up = {armed, entries[8:0]} (0..256); word1 dn =
 // base index (8-bit), words 2..9 up = eight consecutive entries. Same shape as
 // STAGETRACE apart from the wider address and count.
@@ -355,6 +367,10 @@ assign wio_stb = io_enable & io_strobe &
                  ((byte_cnt == 0) ? (io_din == CMD_573_WIO) : (cmd_q == CMD_573_WIO));
 assign wio_idx = byte_cnt;
 assign wio_din = io_din;
+assign npu_stb = io_enable & io_strobe &
+                 ((byte_cnt == 0) ? (io_din == CMD_573_NPU) : (cmd_q == CMD_573_NPU));
+assign npu_idx = byte_cnt;
+assign npu_din = io_din;
 assign sio1_stb = io_enable & io_strobe &
                   ((byte_cnt == 0) ? (io_din == CMD_573_SIO1) : (cmd_q == CMD_573_SIO1));
 assign sio1_idx = byte_cnt;
@@ -451,7 +467,7 @@ always @(posedge clk_sys) begin
         if(byte_cnt == 0) begin
             cmd <= io_din;
             dout_en <= (io_din >= CD_GET && io_din <= CD_SET) ||
-                       (io_din >= CMD_573_SIO1 && io_din <= CMD_573_WIO);
+                       (io_din >= CMD_573_NPU && io_din <= CMD_573_WIO);
             case(io_din)
                 CMD_573_PTRS: begin
                     io_dout <= fab_pcm_rd;
@@ -533,6 +549,7 @@ always @(posedge clk_sys) begin
                 end
                 CMD_573_WIO: io_dout <= wio_dout;
                 CMD_573_SIO1: io_dout <= sio1_dout;
+                CMD_573_NPU:  io_dout <= npu_dout;
                 CMD_573_SNAC: begin
                     io_dout <= snac_dbg[15:0];
                     snap[1] <= snac_dbg[31:16];
@@ -654,6 +671,7 @@ always @(posedge clk_sys) begin
                 end
                 CMD_573_WIO: io_dout <= wio_dout;
                 CMD_573_SIO1: io_dout <= sio1_dout;
+                CMD_573_NPU:  io_dout <= npu_dout;
                 CMD_573_CTRL: begin
                     if(byte_cnt == 1) begin
                         if (rebaseline) begin

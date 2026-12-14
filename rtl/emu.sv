@@ -845,6 +845,13 @@ s573_sio1_link u_sio1_link (
 	.attached(sio1_attached)
 );
 
+// ---- the e-Amusement network unit's window in PCMCIA slot 2 (s573_npu.v inside
+// system573_top), carried to the HPS over CMD_573_NPU (0x65) ----
+wire        npu_stb;
+wire [9:0]  npu_idx;
+wire [15:0] npu_din, npu_dout;
+wire        npu_attached;
+
 // ---- the White I/O card reader (s573_wio.v inside system573_top) ----
 wire        wio_stb;
 wire [9:0]  wio_idx;
@@ -901,6 +908,7 @@ s573_hps_ext hps_ext
 	.sec_trace_addr(sec_trace_addr), .sec_trace_data(sec_trace_data), .sec_trace_count(sec_trace_count),
 	.stage_trace_addr(stage_trace_addr), .stage_trace_data(stage_trace_data), .stage_trace_count(stage_trace_count),
 	.wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout(wio_dout),
+	.npu_stb(npu_stb), .npu_idx(npu_idx), .npu_din(npu_din), .npu_dout(npu_dout),
 	.sio1_stb(sio1_stb), .sio1_idx(sio1_idx), .sio1_din(sio1_din), .sio1_dout(sio1_dout),
 	// CMD_573_SNAC words 0..7 (s573_hps_ext): {1, on, conn2, conn1, 000, wide=1, waits lo8},
 	// {id2, id1}, {polls2 lo8, polls1 lo8}, btn1, btn2, polls1, polls2, waits (16-bit)
@@ -2842,6 +2850,11 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .wio_user_in    (USER_IN),
    .wio_pad_hold   (snac_hold),           // s573_snac_pad has / is taking the cable
    .wio_port_quiet (wio_port_quiet),
+   .npu_stb        (npu_stb),             // the e-Amusement unit's window (CMD_573_NPU)
+   .npu_idx        (npu_idx),
+   .npu_din        (npu_din),
+   .npu_dout       (npu_dout),
+   .npu_attached   (npu_attached),
    .sec_ser_we     (sec_ser_we),
    .sec_ser_addr   (sec_ser_addr),
    .sec_ser_din    (sec_ser_din),
@@ -2911,7 +2924,9 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    // reported them ABSENT. Harmless for Tier 1/2 -- no title read it -- but wrong
    // against the oracle. If a working Tier-2 title regresses, this line is the
    // first suspect.)
-   .pcmcia_present ({~(card_en & ~card_slot1), ~(card_en & card_slot1)}),
+   // 2026-12-14: slot 2 also reads "inserted" while the HPS has the e-Amusement
+   // network unit plugged in there (s573_npu).
+   .pcmcia_present ({~((card_en & ~card_slot1) | npu_attached), ~(card_en & card_slot1)}),
    .cd_present     (1'b1),                 // CD drive present (empty). A real 573 -- even for flash/no_cdrom
                                            // games -- has a CR-589 on the IDE bus, and the GX700 POST "DRIVE
                                            // CHECK" probes it unconditionally (independent of the boot-device
