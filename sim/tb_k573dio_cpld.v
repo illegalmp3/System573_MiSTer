@@ -39,7 +39,7 @@ module tb_k573dio_cpld;
         .gain_ll(), .gain_rr(), .gain_stb(),
         .mp3_out_ready(1'b0), .mp3_out_byte(), .mp3_out_valid(),
         .dec_frame_sync(1'b0), .dec_frame_idle(1'b0), .pcm_sample_tick(1'b0),
-        .chart_ofs_ms(5'd0)
+        .chart_ofs_ms(5'd0), .mp3_model_b(1'b0)
     );
 
     always #5 clk = ~clk;

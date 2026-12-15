@@ -231,7 +231,13 @@ module k573dio #(
     // MiSTer audio output path, display) exactly the way the 512-sample elastic
     // buffer lag (docs/2026-09-12-ddr-playable.md) compensates it inside. The tick
     // itself already fires at the buffer's DRAIN, so the fabric is exact to 1 sample.
-    input  wire [4:0]  chart_ofs_ms
+    input  wire [4:0]  chart_ofs_ms,
+    // ---- 573 MP3 Board (OSD O[125], docs/2026-12-15-dio-mp3-bemani-model.md) ----
+    // 0 = the MAME model (mainline k573fpga/k573dio, unchanged since 0.270) -- every
+    // path below behaves exactly as before; 1 = 987123879113's bemani-branch rewrite
+    // ("after hardware testing", 2024). Sampled while rst is high only, so a change
+    // takes effect at the next core reset and never mixes the two mid-song.
+    input  wire        mp3_model_b
 );
     // `make DIO_RAM_STUB=1 k573dio_ram` red/green switch: force the pre-fix
     // aliasing inline array even when the TB asks for the external backing --
@@ -265,7 +271,23 @@ module k573dio #(
                             : ((mp3_sample_counter >= {21'd0, cofs_smp})
                                 ? (mp3_sample_counter - {21'd0, cofs_smp}) : 32'd0);
     reg        mpeg_playing;        // mpeg_status bit14
-    reg        mpeg_idle;           // mpeg_status bit13
+    reg        mpeg_idle;           // mpeg_status bit13 (model B: MAS CRC ERROR)
+
+    // ---- model B (bemani k573dio.cpp) state. The B counter reuses the A registers:
+    // mp3_sample_counter = m_mpeg_sample_counter, fpga_counter_lat =
+    // m_mpeg_sample_counter_last, mp3_synced = m_mpeg_sample_counter_enabled,
+    // mpeg_idle = PLAYBACK_STATE_CRC_ERROR. Only what A has no register for is new.
+    reg        mb;                  // model B selected (latched in reset)
+    reg        b_wait_sync;         // m_mpeg_sample_counter_wait_sync
+    reg [15:0] dev_ctrl;            // 0xe8 m_device_ctrl (bit13 = MAS DAC output/SOI)
+    wire       fpga_cfg_done;       // XC9536: the bitstream is in (k573dio_cpld)
+    // B: every register below 0xf0 reads 0xffff until the FPGA is configured
+    wire       b_unconf  = mb && !fpga_cfg_done;
+`ifdef MB_MUT_SBM_HIGH
+    wire       b_sbm     = 1'b0;    // mutation: no Solo Bass Mix register differences
+`else
+    wire       b_sbm     = mb && cfg_ddrsbm;
+`endif
 
     // ----- board DS2401 (1-wire), driven through register 0xee bit 12 -----
     reg         ow_master_low;
@@ -439,20 +461,48 @@ module k573dio #(
     wire fce_clr   = sel && we && (off == 8'hae) && ~din[15] && fpga_ctrl[15];
 
     // 0xaa: {ENABLED=0, PLAYING, IDLE, DEMAND, 12'b0}
-    wire [15:0] mpeg_status = {1'b0, mpeg_playing, mpeg_idle, mp3_out_ready, 12'b0};
+    //  model B: {ENABLED=1 (always), PLAYING, CRC_ERROR, DEMAND, 12'b0}
+    wire [15:0] mpeg_status = {mb, mpeg_playing, mpeg_idle, mp3_out_ready, 12'b0};
+
+    // ---- model B register events (bemani k573dio.cpp) ----
+    wire ca_end    = rd_end && (off_prev == 8'hca);
+    // mpeg_ctrl_w: "Both of these flags need to be enabled to start the sample
+    // counter again after it is cleared. Note: Does not reset the counter on ddrsbm"
+`ifdef MB_MUT_NO_AE_RESET
+    wire b_ae_start = 1'b0;
+`else
+    wire b_ae_start = mb && !b_sbm && sel && we && (off == 8'hae) && din[13] && din[14]
+                      && !(fpga_ctrl[13] && fpga_ctrl[14]);
+`endif
+    // SOI counting stops with the MAS3507D's DAC output (0xe8 bit 13: "SOI counting
+    // disabled, CLKO disabled so I2S output to DAC stops working too")
+`ifdef MB_MUT_NO_SOI_GATE
+    wire b_soi = pcm_sample_tick;
+`else
+    wire b_soi = pcm_sample_tick && dev_ctrl[13];
+`endif
+    // reset_fpga_state(): the B registers sit at their reset values until the FPGA
+    // is configured (and again from the moment a reconfiguration starts)
+    wire b_hold = mb && !fpga_cfg_done;
 
     always @(posedge clk) begin
-        if (rst) begin
+        if (rst || b_hold) begin
             mp3_frame_counter  <= 32'd0;
             mp3_sample_counter <= 32'd0;
-            mp3_synced         <= 1'b0;
+            // A: disarmed until the first frame sync; B: m_mpeg_sample_counter_enabled
+            // = true and wait_sync = true at reset_fpga_state()
+            mp3_synced         <= rst ? mp3_model_b : 1'b1;
+            b_wait_sync        <= 1'b1;
             fpga_counter_lat   <= 32'd0;
             mp3_diff_ref       <= 32'd0;
             mpeg_playing       <= 1'b0;
-            mpeg_idle          <= 1'b0;
+            // A: IDLE = 0; B: m_mpeg_status = 1 << PLAYBACK_STATE_CRC_ERROR
+            mpeg_idle          <= rst ? mp3_model_b : 1'b1;
             re_prev            <= 1'b0;
             off_prev           <= 8'd0;
-        end else begin
+            if (rst) mb        <= mp3_model_b;
+        end else if (!mb) begin
+            // ================= model A (MAME 0.285-0.289), unchanged ==============
             re_prev  <= rd_active;
             off_prev <= off;
 
@@ -489,6 +539,69 @@ module k573dio #(
             // ---- mpeg_status PLAYING / IDLE (MAME mpeg_frame_sync 1 / 0) ----
             if (dec_frame_sync)      begin mpeg_playing <= 1'b1; mpeg_idle <= 1'b0; end
             else if (dec_frame_idle) begin mpeg_playing <= 1'b0; mpeg_idle <= 1'b1; end
+        end else begin
+            // ================= model B (bemani k573dio.cpp) =======================
+            // MAS events. A failed fill_buffer() is frame_sync(0) + crc_error(1); a
+            // decoded frame is crc_error(0) + frame_sync(1). The core's HPS reports
+            // the first as dec_frame_idle and the second as dec_frame_sync
+            // (docs/2026-12-15-dio-mp3-bemani-model.md, "Mapping onto the core").
+            re_prev  <= rd_active;
+            off_prev <= off;
+
+            // ---- 0xa8 frame counter: only 0xae bit 15 1->0 clears it (setup
+            // writes no longer do -- B has no update_mp3_decode_state) ----
+`ifdef MB_MUT_FRAME_RELOAD
+            if (mp3_reload || fce_clr)
+`else
+            if (fce_clr)
+`endif
+                mp3_frame_counter <= 32'd0;
+            else if (dec_frame_sync && fpga_ctrl[15])
+                mp3_frame_counter <= mp3_frame_counter + 32'd1;
+
+            // ---- PLAYING / CRC_ERROR ----
+            if (dec_frame_sync)      begin mpeg_playing <= 1'b1; mpeg_idle <= 1'b0; end
+            else if (dec_frame_idle) begin mpeg_playing <= 1'b0; mpeg_idle <= 1'b1; end
+
+            // ---- sample counter, last, enabled, wait_sync ----
+            if (cnt_rst_w) begin
+                // mpeg_sample_counter_low_w: any value resets it; not sbm: enabled =
+                // the stream status (mpeg_ctrl_r bit 12); sbm keeps it running
+                mp3_sample_counter <= 32'd0;
+                fpga_counter_lat   <= 32'd0;
+                if (!b_sbm) mp3_synced <= fpga_ctrl_rb[12];
+            end else if (b_ae_start) begin
+                mp3_sample_counter <= 32'd0;
+                fpga_counter_lat   <= 32'd0;
+            end else if (ce_end) begin
+                // mpeg_sample_counter_diff_r: "clear out the bottom 16-bits of the
+                // sample counter register for further calculations"
+                mp3_sample_counter[15:0] <= 16'd0;
+                fpga_counter_lat[15:0]   <= 16'd0;
+            end else begin
+                if (cc_end || (ca_end && !b_sbm))
+                    fpga_counter_lat <= mp3_sample_counter;
+                if (b_soi && mp3_synced)
+                    mp3_sample_counter <= mp3_sample_counter + 32'd1;
+            end
+
+            if (!cnt_rst_w) begin
+                if (dec_frame_idle) begin
+                    // crc_error(1): wait for the next recognised frame
+                    b_wait_sync <= 1'b1;
+                    mp3_synced  <= 1'b0;
+                end else if (dec_frame_sync) begin
+                    // crc_error(0) clears wait_sync; frame_sync(1) with 0xae bit 15
+                    // set re-enables: (wait_sync || (!enabled && !wait_sync))
+                    // evaluated after crc_error(0) is (!enabled)
+                    b_wait_sync <= 1'b0;
+`ifdef MB_MUT_SYNC_ANY
+                    if (!mp3_synced) mp3_synced <= 1'b1;
+`else
+                    if (fpga_ctrl[15] && !mp3_synced) mp3_synced <= 1'b1;
+`endif
+                end
+            end
         end
     end
 
@@ -743,6 +856,7 @@ module k573dio #(
             ow2_master_low <= 1'b0;
             mas_scl <= 1'b1; mas_sda <= 1'b1;
             dac_en <= 1'b1;
+            dev_ctrl <= 16'd0;
         end else begin
             if (sel && we) begin
                 case (off)
@@ -764,6 +878,7 @@ module k573dio #(
                     8'he2: set_lamp(3'd0, din);
                     8'he4: set_lamp(3'd3, din);
                     8'he6: set_lamp(3'd7, din);
+                    8'he8: dev_ctrl         <= din;   // model B only (MAS DAC/SOI, RAM)
                     8'hea: crypto_key2      <= din;
                     8'hec: crypto_key3      <= din;
                     8'hee: begin ow_master_low <= din[12]; ow2_master_low <= din[8]; end
@@ -789,37 +904,38 @@ module k573dio #(
     k573dio_cpld u_cpld (
         .clk(clk), .rst(rst),
         .we(sel && we && (off[7:4] == 4'hf)), .off(off[3:0]), .din(din),
-        .status(cpld_status), .fpga_done()
+        .status(cpld_status), .fpga_done(fpga_cfg_done)
     );
 
-    // read mux (combinational)
+    // read mux (combinational): model A (as before), then model B's differences
+    reg [15:0] dout_a;
     always @(*) begin
         case (off)
-            8'h02:   dout = 16'h0001;
+            8'h02:   dout_a = 16'h0001;
             // Konami bitstream magic, mirrored over 0x80-0x9f and 0xd0-0xdf
             // (psx-spx "0x1f640090 ... Reading this register returns 0x1234")
             8'h80, 8'h82, 8'h84, 8'h86, 8'h88, 8'h8a, 8'h8c, 8'h8e,
             8'h90, 8'h92, 8'h94, 8'h96, 8'h98, 8'h9a, 8'h9c, 8'h9e,
             8'hd0, 8'hd2, 8'hd4, 8'hd6, 8'hd8, 8'hda, 8'hdc, 8'hde:
-                     dout = 16'h1234;
-            8'hc6, 8'hc8: dout = 16'h7654;    // psx-spx: unknown / FIFO reset reads
-            8'ha0:   dout = mp3_start[31:16];
-            8'ha2:   dout = mp3_start[15:0];
-            8'ha4:   dout = mp3_end[31:16];
-            8'ha6:   dout = mp3_end[15:0];
+                     dout_a = 16'h1234;
+            8'hc6, 8'hc8: dout_a = 16'h7654;    // psx-spx: unknown / FIFO reset reads
+            8'ha0:   dout_a = mp3_start[31:16];
+            8'ha2:   dout_a = mp3_start[15:0];
+            8'ha4:   dout_a = mp3_end[31:16];
+            8'ha6:   dout_a = mp3_end[15:0];
 `ifndef MP3_COUNTER_STUB
-            8'ha8:   dout = mp3_frame_counter[15:0];   // get_mp3_frame_count
-            8'haa:   dout = mpeg_status;               // get_mpeg_ctrl
+            8'ha8:   dout_a = mp3_frame_counter[15:0];   // get_mp3_frame_count
+            8'haa:   dout_a = mpeg_status;               // get_mpeg_ctrl
 `endif
 `ifndef DIO_I2C_STUB
-            8'hac:   dout = {2'b00, mas_scl, mas_sda & ~mas_sda_pd, 12'b0};
+            8'hac:   dout_a = {2'b00, mas_scl, mas_sda & ~mas_sda_pd, 12'b0};
 `endif
-            8'hae:   dout = fpga_ctrl_rb;    // get_fpga_ctrl: streaming status (bit 12)
-            8'hb4:   dout = b4_rdata;
+            8'hae:   dout_a = fpga_ctrl_rb;    // get_fpga_ctrl: streaming status (bit 12)
+            8'hb4:   dout_a = b4_rdata;
 `ifndef MP3_COUNTER_STUB
-            8'hca:   dout = fpga_counter_lat[31:16];    // mp3_counter_high_r (latched)
-            8'hcc:   dout = mp3_pos_rep[15:0];          // mp3_counter_low_r (latches on read)
-            8'hce:   dout = mp3_pos_rep[15:0] - mp3_diff_ref[15:0]; // mp3_counter_diff_r
+            8'hca:   dout_a = fpga_counter_lat[31:16];    // mp3_counter_high_r (latched)
+            8'hcc:   dout_a = mp3_pos_rep[15:0];          // mp3_counter_low_r (latches on read)
+            8'hce:   dout_a = mp3_pos_rep[15:0] - mp3_diff_ref[15:0]; // mp3_counter_diff_r
 `endif
             // 0xee: bit 12 = DS2401 bus, bit 8 = DS2433 bus (unfitted, pulled up).
             // 0xe0-0xec (the lamp registers, write-only) read the same 0x1100 that
@@ -828,12 +944,52 @@ module k573dio #(
             // constant is not stated; they are modelled as the mirror, which gives
             // 0x1100 in every state Konami's code can observe (it never reads them).
             8'he0, 8'he2, 8'he4, 8'he6, 8'he8, 8'hea, 8'hec, 8'hee:
-                     dout = {3'b000, ow_line, 3'b000, ~ow2_master_low, 8'h00};
+                     dout_a = {3'b000, ow_line, 3'b000, ~ow2_master_low, 8'h00};
             // CPLD: incomplete decode, every register reads the 0xf6 status
             8'hf0, 8'hf2, 8'hf4, 8'hf6, 8'hf8, 8'hfa, 8'hfc, 8'hfe:
-                     dout = cpld_status;
-            default: dout = 16'h0000;        // 0x00/04/06/0a + FPGA/MAS/net stubs
+                     dout_a = cpld_status;
+            default: dout_a = 16'h0000;        // 0x00/04/06/0a + FPGA/MAS/net stubs
         endcase
+    end
+
+    // Model B (bemani k573dio.cpp amap): "all registers default to 0xffff until FPGA
+    // is fully running the firmware"; the unmapped ones stay 0xffff after it is;
+    // 0xa0/a2 read the live stream address, 0xa4/a6 mirror 0xae (psx-spx agrees);
+    // the counter reads are live; Solo Bass Mix's program reads 0x7654 at 0xca.
+    // Not modelled: the 0xb0-0xbe RAM peek reads (no game reads them) -- 0xffff.
+    always @(*) begin
+        dout = dout_a;
+        if (mb) begin
+            if (b_unconf && off[7:4] != 4'hf)
+                dout = 16'hffff;
+            else case (off)
+                8'h00, 8'h02, 8'h04, 8'h06, 8'h0a:
+                         dout = 16'hffff;
+`ifndef MB_MUT_A0_START
+                8'ha0:   dout = {7'd0, mp3_cur_pos[24:16]};
+                8'ha2:   dout = {mp3_cur_pos[15:1], 1'b0};
+`endif
+                8'ha4, 8'ha6:
+                         dout = fpga_ctrl_rb;
+                8'hb0, 8'hb2, 8'hb6, 8'hb8, 8'hba, 8'hbc, 8'hbe:
+                         dout = 16'hffff;
+                8'hc0, 8'hc2, 8'hc4:
+                         dout = 16'h0000;      // network: no data, empty buffers
+`ifndef MP3_COUNTER_STUB
+                8'hca:   dout = b_sbm ? 16'h7654 : mp3_pos_rep[31:16];
+                8'hce:   dout = mp3_sample_counter[15:0] - fpga_counter_lat[15:0];
+`endif
+                default: begin
+                    // registers B maps that read as in A: 0x80-0x9f / 0xd0-0xdf (0x1234),
+                    // 0xa8-0xae, 0xb4, 0xc6/c8 (0x7654), 0xcc, 0xe0-0xff; the rest
+                    // (0x00-0x7f, 0xb0-0xbf peeks, 0xd? none) read 0xffff
+                    if (!(off[7:5] == 3'b100 || off[7:4] == 4'hd || off[7:4] == 4'he ||
+                          off[7:4] == 4'hf || (off >= 8'ha8 && off <= 8'haf) ||
+                          off == 8'hb4 || off == 8'hc6 || off == 8'hc8 || off == 8'hcc))
+                        dout = 16'hffff;
+                end
+            endcase
+        end
     end
 
 endmodule

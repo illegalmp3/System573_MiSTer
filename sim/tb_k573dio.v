@@ -36,7 +36,7 @@ module tb_k573dio;
         .mp3_out_byte(mp3_out_byte), .mp3_out_valid(mp3_out_valid),
         .dec_frame_sync(dec_frame_sync), .dec_frame_idle(dec_frame_idle),
         .pcm_sample_tick(pcm_sample_tick),
-        .chart_ofs_ms(chart_ofs_ms)
+        .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(1'b0)
     );
 
     // descramble reference (mirrors k573_mp3dec) for the streaming check

@@ -1,0 +1,109 @@
+# Digital I/O MP3 board: a second model from 987123879113's MAME `bemani` branch
+
+2026-12-15. illegalmp3 asked for 987123879113's newer Digital I/O model to be added
+next to the one the core has (the MAME model, tried and tested), with an OSD switch
+between the two -- as was done for the Board model (branch mp3-board).
+
+## Sources
+
+* **A = the model the core follows today.** Mainline MAME `src/mame/konami/k573fpga.cpp`,
+  `k573dio.cpp`, `src/devices/sound/mas3507d.cpp`. Checked 2026-12-15 by blob id:
+  these files are byte-identical in mame0285, mame0289 (the newest release, 2026-07-30)
+  and master (3fbae46, 2026-12-15). `k573fpga.cpp` last changed in 0.270 (Aug 2024,
+  spicyjpeg's Solo Bass Mix decryption); `k573dio.cpp` / `mas3507d.cpp` last changed
+  in 0.278 (Jun 2025), and that diff only ports them to the new sound API
+  (`add_route` to one speaker, `sound_stream::put`). Nothing in 0.289 touches the MP3
+  path.
+* **B = the new model.** github.com/987123879113/mame, branch `bemani` (head aa81616,
+  2025-06-24; last merge of mainline 2025-02). Its 573 commits, by AUTHOR date:
+  * 2024-05-01 d8447d48 "konami/k573dio: Complete rewrite after hardware testing and
+    more research" (k573fpga.cpp/.h deleted, folded into k573dio.cpp)
+  * 2024-05-01 55870b15 "sound/mas3507d: Expose SOI and CRC ERROR information"
+  * 2024-05-01 61132e92 "konami/ksys573: Implement sound enable registers"
+  * 2024-05-01 089ff68d k573dio networking (cabinet link) -- not in scope
+  * 2024-05-03 e9736f4d "Reset MP3 stream when appropriate to clean up playback"
+  * 2024-05-06 e4026b12 "Fix GFDM games"
+  * 2024-10-12 1f8d516b "Use new decryption algorithm for MP3s"
+  None of these is in mainline. So the branch is older than 0.285 by date, but its
+  Digital I/O model is newer than mainline's (which has not changed in behaviour
+  since 0.270).
+* ArcadeDuck (StillJC, dev branch) follows B for the end of stream; it is how B was
+  found. Its code is GPL-3.0-only and is NOT copied here.
+
+## Decryption: no difference
+
+B's `decrypt_common` / `decrypt_default` / `decrypt_ddrsbm` are character-for-character
+A's (bit-swap tables, key2 rotate on key1 bits 14^15, key1 rotate, key3++; Solo Bass Mix
+uses key1 alone and rotates it left). k573_mp3dec.v and s573_descramble.c stay as they
+are. The only key difference is WHEN keys are (re)loaded -- see B7.
+
+## Behaviour differences (B relative to A)
+
+Register offsets are within 0x1f640000. "sbm" = the Solo Bass Mix FPGA program
+(A: set_ddrsbm_fpga(true); B: detected from the uploaded bitstream's CRC32 0xc0d58bca --
+the core already knows the title, s573_resolve.c).
+
+**Counters and status (RTL, k573dio.v) -- stage 1**
+
+| # | Item | A (core today) | B |
+|---|------|----------------|---|
+| B1 | sample counter source | armed at the first frame sync after a reset/setup write; then +1 per PCM sample drained | +1 per I2S SOI (one per output sample, decoded or silent) while `enabled` |
+| B1a | counter enable | `synced` flag, set by the first frame sync | `enabled` / `wait_sync` pair: a decode failure (MAS CRC error) clears `enabled` and sets `wait_sync`; a frame sync with 0xae bit 15 set re-enables. Power-on: enabled=1, wait_sync=1 |
+| B1b | counter reset | 0xcc write, any setup write (a0-a6, a8, ea, ec) | 0xcc write, and (not sbm) 0xae writes that newly set both bits 13 and 14. Setup writes do NOT reset it |
+| B1c | 0xcc write | zero + disarm | zero; not sbm: `enabled` = the stream status (0xae bit 12); sbm: keeps running |
+| B1d | 0xca read | high word of the latch taken by the last 0xcc read | live high word; sbm: 0x7654 |
+| B1e | 0xcc read | live low word, latches 32 bits | live low word, `last` = counter |
+| B1f | 0xce read | live - reference | counter - last (16 bits), then clears the LOW 16 bits of both counter and last |
+| B1g | SOI gate | -- | 0xe8 bit 13 (MAS3507D DAC output / CLKO) = 0 stops SOI, so the counter stops |
+| B2 | frame counter 0xa8 | reset by 0xae bit 15 1->0 and by any setup write | reset by 0xae bit 15 1->0 only |
+| B3 | mpeg_status 0xaa | {0, PLAYING, IDLE, DEMAND} | {1 (ENABLED, always), PLAYING, CRC_ERROR, DEMAND}; power-on CRC_ERROR=1 |
+| B4 | reads before the FPGA is configured | registers live | every register below 0xf0 reads 0xffff until the bitstream is in |
+| B5 | unmapped reads | 0x00/04/06/0a = 0, 0x02 = 1, rest 0 | 0xffff (0x80-0x9f, 0xd0-0xdf 0x1234; 0xc6/c8 0x7654 -- same as A) |
+| B6 | 0xa0/a2/a4/a6 reads | the written start/end | 0xa0/a2 = the LIVE stream address; 0xa4/a6 mirror 0xae (psx-spx agrees on both) |
+
+**Stream (RTL k573_mp3stream.v + HPS s573mp3_core.c) -- stage 2**
+
+| # | Item | A | B |
+|---|------|---|---|
+| B7 | setup writes | any of a0-a6/a8/ea/ec re-arms: cur <- start, keys <- written values, counters reset, decoder flushed | 0xa0/a2 set the live address; 0xa4/a6 the end; key writes set the live keys (sbm: a key1 write zeroes key3, key2/key3 writes are ignored). Nothing else happens |
+| B8 | end of stream | cur >= end: stop; 2N-1 bytes of an N-word window | cur == end and both bytes of the last word sent: the FPGA clears 0xae bit 14 ITSELF and flags has_ended; 2N bytes |
+| B9 | stream status 0xae bit 12 | bit14 && start <= cur < end | bit14 && (cur != end or a byte still buffered) && !has_ended |
+| B10 | enable edges | either of bits 13/14 changing flushes the decoder | either falling flushes the decoder and clears has_ended; rising does not |
+| B11 | fetch gate | -- | 0xba bit 15 = 0: the stream reads zeros |
+| B12 | MP3 mute | 0xf4 bit 15 (DAC) | output gain 0 when 0xe8 bit 13 = 0, or 0xae bit 13 = 0, or the main board mutes it |
+
+B13 "Implement sound enable registers" (ksys573) is compared against s573_io.v (psx-spx /
+573in1 bits 5-7) in stage 2.
+
+## Mapping onto the core
+
+The core does not run a MAS3507D: the HPS decodes with minimp3 (s573mp3.cpp) and the
+fabric drains the PCM. B's MAS events map as:
+
+* SOI -> `pcm_sample_tick` (one per drained sample). A drained sample of silence is an
+  SOI too; an underrun replays and still ticks (s573_mp3_pcm.v), as B's MAS clocks SOI
+  through silence.
+* frame sync(1) -> `dec_frame_sync`.
+* CRC error(1) -> `dec_frame_idle`. The HPS raises it only when the window is spent
+  (s573mp3.cpp: "bytes not loaded yet" is a wait, not a failure -- the game streams the
+  song in while it plays, and B's MAS never sees bytes before they are written). B's
+  MAS also raises it on a corrupt frame; the HPS has none to report (minimp3 resyncs).
+* CRC error(0) -> the next `dec_frame_sync` (B's fill_buffer sends crc 0 then sync 1).
+
+## Switch
+
+OSD `O[125]` "573 MP3 Board: MAME,MAME (bemani)" (status[124] held the withdrawn
+Announcer option, so an old .cfg could have it set; 125 has never been used). Default
+= MAME = everything exactly as today: every B behaviour is gated by `mp3_model_b`, and
+A must stay bit-identical -- each stage's benches run under both settings, and the
+existing benches (all A) must stay green untouched.
+
+## Stages
+
+1. B1-B6 in k573dio.v (counters, status, readbacks). Benches: tb_k573dio_bemani (each
+   row above, GREEN under B), RED under a mutation per row; the whole suite unchanged
+   with the switch at A.
+2. B7-B12 (+B13) in k573_mp3stream.v and the HPS core, the HPS learning the switch from
+   CMD_573_MP3CFG word 8. Host tests + benches as in stage 1.
+3. One bitstream + firmware with both, the OSD switch, A/B on hardware (ddr4mp,
+   ddrextrm, ddrsbm, a GF and a DM title).

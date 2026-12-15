@@ -10,7 +10,7 @@ IVFLAGS := -g2005-sv -Wall
 RTL     := ../rtl
 BUILD   := build
 
-TESTS := emu_ddrsbm_wiring x76f100_datasheet s573_ddrsbm_auto s573_cfg_trailer s573_sio1_link s573_npu s573_npu_replay s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_ddram_arb_reset s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
+TESTS := emu_ddrsbm_wiring k573dio_bemani x76f100_datasheet s573_ddrsbm_auto s573_cfg_trailer s573_sio1_link s573_npu s573_npu_replay s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_ddram_arb_reset s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
 
 # `make` with no target must run the whole suite: the secdata/cddata helper
 # targets were added ABOVE `all`, silently turning `make -C sim` into a no-op
@@ -56,6 +56,7 @@ SRC_573in1_cart   := $(RTL)/s573_seccart.v $(RTL)/x76f100.v $(RTL)/x76f041.v $(R
 SRC_zs01_rtr      := $(RTL)/s573_seccart.v $(RTL)/x76f100.v $(RTL)/x76f041.v $(RTL)/zs01.v $(RTL)/ds2401.v
 SRC_zs01_cmd      := $(RTL)/s573_seccart.v $(RTL)/x76f100.v $(RTL)/x76f041.v $(RTL)/zs01.v $(RTL)/ds2401.v
 SRC_k573dio       := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
+SRC_k573dio_bemani := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
 SRC_k573dio_cpld  := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
 SRC_k573dio_ram   := $(RTL)/k573dio.v $(RTL)/k573dio_cpld.v $(RTL)/ds2401.v $(RTL)/k573_mp3stream.v $(RTL)/k573_mp3dec.v $(RTL)/mas3507d_i2c.v
 SRC_s573_ddram_arb := $(RTL)/s573_ddram_arb.v
@@ -369,6 +370,13 @@ DEFS += -DPCM_NO_STOP_FLUSH
 endif
 ifeq ($(MP3_COUNTER_STUB),1)
 DEFS += -DMP3_COUNTER_STUB
+endif
+# `make MB_MUT=<name> k573dio_bemani` compiles k573dio.v with -DMB_MUT_<name>, one
+# per model-B row (SYNC_ANY FRAME_RELOAD NO_AE_RESET NO_SOI_GATE SBM_HIGH A0_START):
+# tb_k573dio_bemani is RED under each (docs/2026-12-15-dio-mp3-bemani-model.md).
+MB_MUT ?=
+ifneq ($(MB_MUT),)
+DEFS += -DMB_MUT_$(MB_MUT)
 endif
 ifeq ($(MP3_RELOAD_RACE),1)
 DEFS += -DMP3_RELOAD_RACE
