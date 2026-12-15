@@ -76,6 +76,12 @@ extern "C" {
 #define S573_CFG_CTRL13      0x0002
 #define S573_CFG_CTRL14      0x0004   /* a1 = STREAMING_ENABLE (the start gate) */
 #define S573_CFG_CTRL15      0x0008
+/* word8 bits 15:8 (k573dio cfg_b8, 2026-12-15): model B = OSD 573 MP3 Board
+ * "MAME (bemani)", and a count of start/key writes mod 128 -- in model B a re-arm
+ * is a start or key write; an end write only moves the end
+ * (docs/2026-12-15-dio-mp3-bemani-model.md B7). Zero in model A. */
+#define S573_CFG_MODEL_B     0x8000
+#define S573_CFG_SWC(f)      ((uint8_t)(((f) >> 8) & 0x7Fu))
 
 /* Playback queue depth: frames decoded-but-not-yet-played. The ring holds
  * 32768 beats = 56.9 frames, so 128 is comfortably more than can ever be
@@ -254,6 +260,9 @@ typedef struct {
     uint16_t cons_ofs;             /* added to the reported credit word so a re-arm's first report differs */
     uint16_t key1, key2, key3;
     uint8_t  ddrsbm;
+    uint8_t  model_b;              /* the adopted config was model B          */
+    uint8_t  swc;                  /* its start/key write count               */
+    uint32_t b_flushes;            /* model B: decoder flushes on an enable fall */
 
     /* ---- input sliding window over the descrambled stream ---- */
     uint8_t  in_buf[S573_IN_BUF];

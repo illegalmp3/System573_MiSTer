@@ -203,7 +203,8 @@
 //   word5        up: key1
 //   word6        up: key2
 //   word7        up: key3
-//   word8        up: {12'd0, fpga_ctrl[15:13], cfg_ddrsbm}
+//   word8        up: {model_b, setup_wr_cnt[6:0], 4'd0, fpga_ctrl[15:13], cfg_ddrsbm}
+//                (bits 15:8 = 0 in model A: the A firmware never looked at them)
 // ALL EIGHT are snapshotted at the cmd strobe, so the HPS can never read a
 // TORN set (old start with new keys) even if the game rewrites the setup
 // registers mid-transaction -- one word-aligned start address descrambled with
@@ -260,6 +261,7 @@ module s573_hps_ext
     input      [15:0] mp3_key3,      // k573dio 0xec
     input             cfg_ddrsbm,    // descramble scheme select
     input       [2:0] fpga_ctrl_en,  // fpga_ctrl[15:13] as the game last wrote them
+    input       [7:0] cfg_b8,        // k573dio cfg_b8: {model B, setup-write count[6:0]}
     // MAS3507D output gain matrix (k573dio decodes it off the I2C bus). The game's
     // OWN output level; 0 = mute. gain_stb pulses when it is set, and gain_seen
     // below makes that sticky so the HPS can tell 'never told' from 'told 0'.
@@ -539,7 +541,7 @@ always @(posedge clk_sys) begin
                     snap[5] <= mp3_key1;
                     snap[6] <= mp3_key2;
                     snap[7] <= mp3_key3;
-                    snap[8] <= {12'd0, fpga_ctrl_en, cfg_ddrsbm};
+                    snap[8] <= {cfg_b8, 4'd0, fpga_ctrl_en, cfg_ddrsbm};
                     snap[9]  <= gain_ll[15:0];
                     snap[10] <= gain_rr[15:0];
                     snap[11] <= {7'd0, gain_seen, gain_rr[19:16], gain_ll[19:16]};

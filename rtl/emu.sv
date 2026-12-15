@@ -894,6 +894,7 @@ s573_hps_ext hps_ext
 	.mp3_key3(dio_key3),
 	.cfg_ddrsbm(mp3_ctrl_flags[0]),          // the title's MP3 scheme, from MiSTer_System573
 	.fpga_ctrl_en(dio_fpga_ctrl[15:13]),
+	.cfg_b8(dio_cfg_b8),
 	.gain_ll(dio_gain_ll), .gain_rr(dio_gain_rr), .gain_stb(dio_gain_stb),
 
 	.status_flags(mp3_status_flags),
@@ -2765,6 +2766,7 @@ wire [7:0] p2_gf = {~joy2[9], ~joy2[6], ~joy2[5], ~joy2[4], ~joy2[7], ~(joy2[3] 
 // Audio enables from the board (see s573_audio_mix.v): 0x1f400000 bit 7 gates
 // the SPU, Digital I/O 0x1f6400f4 bit 15 gates the MP3 PCM.
 wire s573_spu_dac_en, s573_dio_dac_en;
+wire [7:0] dio_cfg_b8;   // k573dio -> CMD_573_MP3CFG word 8 [15:8] (573 MP3 Board)
 system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
 (
    .clk            (clk_1x),
@@ -2973,6 +2975,7 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .audio_mute     (),
    .spu_dac_en     (s573_spu_dac_en),
    .dio_dac_en     (s573_dio_dac_en),
+   .dio_cfg_b8     (dio_cfg_b8),
    .wdog_reset     (),
    .cdrom_irq      (exp_irq10),
    .lamp_out       (),
@@ -3269,12 +3272,19 @@ wire        mp3_credit_ready;
 wire [15:0] mp3_credit_level;
 wire        mp3_credit_ovf;
 
+// Rebaseline trigger. Model A: every config epoch (every setup write re-arms the
+// stream and the HPS restarts its count). Model B (OSD 573 MP3 Board, dio_cfg_b8[7]):
+// only a start/key write re-arms; an end write or an enable change must NOT drop
+// the credit, or cur would fall behind the HPS and never reach the end
+// (docs/2026-12-15-dio-mp3-bemani-model.md B7/B10).
+wire [15:0] mp3_credit_epoch = dio_cfg_b8[7] ? {9'd0, dio_cfg_b8[6:0]} : dio_cfg_epoch;
+
 s573_mp3_credit #(.CRED_W(16)) u_mp3_credit
 (
 	.clk            (clk_1x),
 	.rst            (reset),
 	.hps_cons_bytes (mp3_hps_cons_bytes),
-	.cfg_epoch      (dio_cfg_epoch),
+	.cfg_epoch      (mp3_credit_epoch),
 	.out_valid      (dio_mp3_valid),
 	.out_ready      (mp3_credit_ready),
 	.credit         (mp3_credit_level),

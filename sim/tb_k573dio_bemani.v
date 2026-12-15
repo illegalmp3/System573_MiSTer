@@ -12,6 +12,10 @@
 //   MB_MUT_NO_SOI_GATE   the counter runs with 0xe8 bit 13 clear (B1g)
 //   MB_MUT_SBM_HIGH      Solo Bass Mix's 0xca reads the counter (B1d)
 //   MB_MUT_A0_START      0xa0/0xa2 read the written start, not the live address (B6)
+//   MB_MUT_2N1           the last word's low byte is dropped (B8)
+//   MB_MUT_NO_END_CLEAR  the end of stream leaves bit 14 set (B8/B10)
+//   MB_MUT_END_REARM     an end write re-arms the stream (B7)
+//   MB_MUT_NO_MUTE       the MAS mute conditions are ignored (B12)
 module tb_k573dio_bemani;
     reg        clk = 0, rst = 1;
     reg        sel = 0, we = 0, re = 0;
@@ -35,8 +39,13 @@ module tb_k573dio_bemani;
         .mp3_start(), .mp3_end(), .fpga_ctrl(), .network_id(),
         .cfg_epoch(), .gain_ll(), .gain_rr(), .gain_stb(), .mp3_cur_pos(),
         .mp3_out_ready(out_ready), .mp3_out_byte(), .mp3_out_valid(),
-        .dec_frame_sync(fsync), .dec_frame_idle(fidle), .pcm_sample_tick(tick)
+        .dec_frame_sync(fsync), .dec_frame_idle(fidle), .pcm_sample_tick(tick),
+        .mp3_mute_b(mute_b), .cfg_b8(cfg_b8)
     );
+    wire       mute_b;
+    wire [7:0] cfg_b8;
+    integer    nbytes = 0;
+    always @(posedge clk) if (dut.mp3_out_valid && out_ready) nbytes = nbytes + 1;
 
     always #5 clk = ~clk;
 
@@ -129,7 +138,9 @@ module tb_k573dio_bemani;
         rd(8'hcc, v); chk(v, 16'h000c, "B1b setup writes keep the sample counter");
         rd(8'ha8, v); chk(v, 16'h0001, "B2 setup writes keep the frame counter");
 
-        // B1b: 0xae writes that newly set bits 13 and 14 reset it (not sbm)
+        // B1b: 0xae writes that newly set bits 13 and 14 reset it (not sbm). The
+        // window must hold the live address, or the stream ends at once (B8)
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0200);
         wr(8'hae, 16'he000);
         rd(8'hcc, v); chk(v, 16'h0000, "B1b 0xae 13+14 rising resets the counter");
         ticks(3);
@@ -175,6 +186,61 @@ module tb_k573dio_bemani;
         chk(v2, v, "B6 0xa4 mirrors 0xae");
         rd(8'ha6, v2); chk(v2, v, "B6 0xa6 mirrors 0xae");
 
+        // ---------------- stage 2: the stream ----------------
+        // B8: an 8-word window streams 16 bytes (A: 15), then the FPGA drops bit 14
+        // itself: 0xae reads 0 and a rewrite of 0xe000 does not restart it
+        wr(8'hae, 16'h8000);                       // stop (13 falls: has_ended clear)
+        wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0000);
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0010);
+        nbytes = 0; out_ready = 1'b1;
+        wr(8'hae, 16'he000);
+        repeat (200) @(negedge clk);
+        chk(nbytes[15:0], 16'd16, "B8 bytes streamed from an 8-word window (2N)");
+        rd(8'hae, v); chk(v, 16'h0000, "B8 0xae after the end");
+        chk({15'd0, dut.b_ended}, 16'd1, "B8 has_ended");
+        wr(8'ha6, 16'h0020);                       // B7: an end write -- no re-arm
+        wr(8'hae, 16'he000);
+        repeat (50) @(negedge clk);
+        rd(8'hae, v); chk(v, 16'h0000, "B10 0xe000 again does not clear has_ended");
+        chk(nbytes[15:0], 16'd16, "B10 ... and nothing more streams");
+        wr(8'hae, 16'h8000);                       // bit 13 falls: has_ended cleared
+        wr(8'hae, 16'he000);
+        repeat (200) @(negedge clk);
+        chk(nbytes[15:0], 16'd32, "B7/B10 resumed from the live address to the new end");
+        rd(8'ha2, v); chk(v, 16'h0020, "B7 live address at the new end");
+
+        // B7: an end write mid-stream does not move the live address
+        wr(8'hae, 16'h8000);
+        wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0040);
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0080);
+        wr(8'hae, 16'he000);
+        repeat (30) @(negedge clk);
+        out_ready = 1'b0;
+        repeat (10) @(negedge clk);
+        rd(8'ha2, v);
+        wr(8'ha6, 16'h00c0);
+        repeat (10) @(negedge clk);
+        rd(8'ha2, v2); chk(v2, v, "B7 end write keeps the live address");
+        if (v == 16'h0040) begin
+            $display("FAIL: B7 the stream did not move before the end write");
+            errors = errors + 1;
+        end
+        // cfg_b8: {model B, count of a0/a2/a8/ea/ec writes}; end writes do not count
+        v = {8'd0, cfg_b8};
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0100);
+        chk({8'd0, cfg_b8}, v, "B7 cfg_b8: end writes do not count");
+        wr(8'ha8, 16'h1111);
+        chk({8'd0, cfg_b8[7], 7'd0}, 16'h0080, "B7 cfg_b8 bit 7 = model B");
+        chk({9'd0, cfg_b8[6:0]}, {9'd0, v[6:0] + 7'd1}, "B7 cfg_b8 counts a key write");
+
+        // B12: MP3 mute while 0xe8 bit 13 or 0xae bit 13 is clear
+        chk({15'd0, mute_b}, 16'd0, "B12 not muted (0xe8 b13, 0xae b13 set)");
+        wr(8'hae, 16'h4000);
+        chk({15'd0, mute_b}, 16'd1, "B12 muted with 0xae bit 13 clear");
+        wr(8'hae, 16'he000); wr(8'he8, 16'h0000);
+        chk({15'd0, mute_b}, 16'd1, "B12 muted with 0xe8 bit 13 clear");
+        wr(8'he8, 16'h2000);
+
         // B1d: Solo Bass Mix's program reads 0x7654 at 0xca, and its 0xae write keeps
         // the counter
         sbm = 1'b1;
@@ -203,6 +269,15 @@ module tb_k573dio_bemani;
         rd(8'ha8, v); chk(v, 16'h0000, "A setup write clears the frame counter");
         rd(8'hcc, v); chk(v, 16'h0000, "A setup write clears the sample counter");
         rd(8'ha2, v); chk(v, 16'h0040, "A 0xa2 reads the written start");
+        wr(8'hae, 16'h8000);
+        wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0000);
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0010);
+        nbytes = 0; out_ready = 1'b1;
+        wr(8'hae, 16'he000);
+        repeat (200) @(negedge clk);
+        chk(nbytes[15:0], 16'd15, "A bytes from an 8-word window (2N-1)");
+        chk({8'd0, cfg_b8[7], 7'd0}, 16'h0000, "A cfg_b8 bit 7 = 0");
+        chk({15'd0, mute_b}, 16'd0, "A never muted by the B rule");
 
         if (errors == 0) $display("RESULT: PASS");
         else             $display("RESULT: FAIL (%0d)", errors);

@@ -58,6 +58,7 @@ module tb_s573_hps_ext;
     reg  [15:0] mp3_key3     = 0;
     reg         cfg_ddrsbm   = 0;
     reg   [2:0] fpga_ctrl_en = 0;
+    reg   [7:0] cfg_b8 = 0;
     reg  [15:0] status_flags = 0;
     reg  [15:0] underrun_cnt = 0;
     reg  [15:0] buf_level    = 0;
@@ -113,7 +114,7 @@ module tb_s573_hps_ext;
         .fab_pos_lo(fab_pos_lo), .cfg_epoch(cfg_epoch), .hps_cons_bytes(hps_cons_bytes),
         .mp3_start(mp3_start), .mp3_end(mp3_end),
         .mp3_key1(mp3_key1), .mp3_key2(mp3_key2), .mp3_key3(mp3_key3),
-        .cfg_ddrsbm(cfg_ddrsbm), .fpga_ctrl_en(fpga_ctrl_en),
+        .cfg_ddrsbm(cfg_ddrsbm), .fpga_ctrl_en(fpga_ctrl_en), .cfg_b8(cfg_b8),
         .status_flags(status_flags), .underrun_cnt(underrun_cnt), .buf_level(buf_level), .stage_dbg(48'h0), .stage_trace_addr(), .stage_trace_data(16'h0), .stage_trace_count(8'd0),
         .pcprof_addr(pc_addr), .pcprof_data(pc_data), .pcprof_samples(pc_samples),
         .pcprof_ram_hi(pc_ram_hi), .pcprof_bios(pc_bios), .pcprof_other(pc_other),
@@ -579,6 +580,7 @@ module tb_s573_hps_ext;
         mp3_key3     = 16'h9BDF;
         cfg_ddrsbm   = 1'b1;
         fpga_ctrl_en = 3'b110;
+        cfg_b8       = 8'hA5;
         cfg_epoch    = 16'h0021;
         @(negedge clk);
 
@@ -593,6 +595,7 @@ module tb_s573_hps_ext;
         mp3_key3     = 16'hDDDD;
         cfg_ddrsbm   = 1'b0;
         fpga_ctrl_en = 3'b001;
+        cfg_b8       = 8'h00;
         cfg_epoch    = 16'h0022;
         spi_word(16'h0000, r1);
         chk(r1 == 16'h2468,         "P11 MP3CFG word1: mp3_start[15:0] snapshotted");
@@ -609,8 +612,8 @@ module tb_s573_hps_ext;
         spi_word(16'h0000, r1);
         chk(r1 == 16'h9BDF,         "P11 MP3CFG word7: key3 snapshotted");
         spi_word(16'h0000, r2);
-        chk(r2 == {12'd0, 3'b110, 1'b1},
-                                    "P11 MP3CFG word8: {fpga_ctrl[15:13], ddrsbm} snapshotted");
+        chk(r2 == {8'hA5, 4'd0, 3'b110, 1'b1},
+                                    "P11 MP3CFG word8: {cfg_b8, fpga_ctrl[15:13], ddrsbm} snapshotted");
         spi_end;
 
         // a SECOND exchange must serve the NEW values (the snapshot is per-cmd,

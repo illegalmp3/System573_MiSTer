@@ -891,6 +891,91 @@ int main(void)
         CHECKEQ(s573_snac_delta(3, 0xf0, 0), 19u, "8-bit wrap");
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: re-arm on a start/key write only; an end write moves the end");
+    {
+        uint16_t fb = (uint16_t)(FLAGS_PLAY & ~S573_CFG_DDRSBM);
+        uint16_t B  = (uint16_t)(S573_CFG_MODEL_B | fb);
+        s573_core_init(&c);
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(B | (5 << 8)), 1);
+        act = s573_core_apply_cfg(&c, &f, 1, 0);
+        CHECK(act & S573_ACT_FLUSH, "first adoption re-arms");
+        CHECK(c.desc.full_last, "model B streams 2N bytes");
+        c.in_len = 900; c.in_pos = 400; c.cons_bytes = 777; c.pulled_bytes = 900;
+        c.desc.cur = 0x1500;
+        /* end grows, same start/key write count: NOT a re-arm (A would re-arm) */
+        mkcfg(&f, 0x1000, 0x3000, 1, 2, 3, (uint16_t)(B | (5 << 8)), 3);
+        act = s573_core_apply_cfg(&c, &f, 3, 1);
+        CHECK(!(act & S573_ACT_FLUSH), "an end write keeps the buffered audio");
+        CHECKEQ(c.desc.cur, 0x1500, "the descrambler carries on from the live address");
+        CHECKEQ(c.desc.mp3_end, 0x3000, "with the new end");
+        CHECKEQ(c.in_len, 900, "and its input");
+        /* same values, but a start/key write happened: a re-arm (restart) */
+        mkcfg(&f, 0x1000, 0x3000, 1, 2, 3, (uint16_t)(B | (6 << 8)), 4);
+        act = s573_core_apply_cfg(&c, &f, 4, 0);
+        CHECK(act & S573_ACT_FLUSH, "a start/key write re-arms even with equal values");
+        CHECKEQ(c.desc.cur, 0x1000, "back at the start");
+        /* model A on the same sequence: an end write re-arms */
+        s573_core_init(&c);
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, fb, 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        c.desc.cur = 0x1500;
+        mkcfg(&f, 0x1000, 0x3000, 1, 2, 3, fb, 3);
+        act = s573_core_apply_cfg(&c, &f, 3, 0);
+        CHECK(act & S573_ACT_FLUSH, "model A: an end write re-arms (unchanged)");
+        CHECK(!c.desc.full_last, "model A streams 2N-1 bytes");
+    }
+
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: an enable fall flushes the decoder and credits what was sent");
+    {
+        uint16_t fb = (uint16_t)(FLAGS_PLAY & ~S573_CFG_DDRSBM);
+        uint16_t B  = (uint16_t)(S573_CFG_MODEL_B | (7 << 8));
+        s573_core_init(&c);
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(B | fb), 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        c.in_len = 900; c.in_pos = 400; c.cons_bytes = 300; c.pulled_bytes = 900;
+        c.desc.cur = 0x1384;
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(B | S573_CFG_CTRL15), 2);
+        act = s573_core_apply_cfg(&c, &f, 2, 1);
+        CHECK(act & S573_ACT_FLUSH, "bits 13/14 falling: the MAS drops its state");
+        CHECK(act & S573_ACT_FLUSH_DEFER, "... while draining: stop the reader first");
+        CHECK(act & S573_ACT_DRAIN_OFF, "and the drain goes off");
+        CHECKEQ(c.in_len, 0, "decoder input dropped");
+        CHECKEQ(c.cons_bytes, 900, "everything pulled is credited (it was fed)");
+        CHECKEQ(c.desc.cur, 0x1384, "no rewind: the live address stays");
+        CHECKEQ(c.b_flushes, 1, "counted");
+        /* model A: the same stop keeps the buffered audio (pause in place) */
+        s573_core_init(&c);
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, fb, 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        c.in_len = 900; c.in_pos = 400;
+        mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, S573_CFG_CTRL15, 2);
+        act = s573_core_apply_cfg(&c, &f, 2, 1);
+        CHECK(!(act & S573_ACT_FLUSH), "model A: a stop keeps the buffered audio");
+        CHECKEQ(c.in_len, 900, "model A: input kept");
+    }
+
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: 2N -- the last word's low byte is streamed");
+    {
+        s573_desc_t d;
+        uint8_t dram[64], out[64];
+        size_t n;
+        memset(dram, 0x5a, sizeof dram);
+        s573_desc_init(&d, 0, 16, 1, 2, 3, 0);
+        n = s573_desc_pull(&d, dram, out, sizeof out);
+        CHECKEQ(n, 15, "model A: 8 words -> 15 bytes");
+        s573_desc_init(&d, 0, 16, 1, 2, 3, 0);
+        s573_desc_set_full_last(&d, 1);
+        n = s573_desc_pull(&d, dram, out, sizeof out);
+        CHECKEQ(n, 16, "model B: 8 words -> 16 bytes");
+        s573_desc_seek(&d, dram, 15);
+        CHECK(d.hold_valid, "model B seek to byte 15: the last low byte is still held");
+        n = s573_desc_pull(&d, dram, out, sizeof out);
+        CHECKEQ(n, 1, "... and comes out");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

@@ -111,6 +111,11 @@ module k573_mp3stream (
     input  wire [15:0] key2,
     input  wire [15:0] key3,
     input  wire        reload,        // 1-cycle: re-init on start/end/key change
+    // model B (docs/2026-12-15-dio-mp3-bemani-model.md B8/B9): 2N bytes per N-word
+    // window (both bytes of the last word go out), and 0xae bit 12 = bit 14 &&
+    // cur < end (B has no start bound; its end-of-stream clear of bit 14 is applied
+    // by k573dio to fpga_ctrl before it reaches this module)
+    input  wire        model_b,
 
     // board DRAM read port (req/ready; rd_data held until the next request)
     output reg  [24:0] rd_addr,
@@ -132,7 +137,8 @@ module k573_mp3stream (
     // GREEN. Nothing in the fabric consumes it.
     output wire [24:0] cur_pos,
 
-    output wire [15:0] fpga_ctrl_rb    // get_fpga_ctrl read-back
+    output wire [15:0] fpga_ctrl_rb,   // get_fpga_ctrl read-back
+    output wire        busy            // a word is in flight (model B end detect)
 );
     localparam [2:0] S_IDLE=3'd0, S_LOAD=3'd1, S_ADDR=3'd2, S_REQ=3'd3,
                      S_STB=3'd4, S_CAP=3'd5, S_HI=3'd6, S_LO=3'd7;
@@ -146,7 +152,11 @@ module k573_mp3stream (
 
     // this in-window word is the window's LAST (its low byte is dropped -- MAME
     // update_stream checks cur>=end before feeding the buffered low byte).
+`ifdef MB_MUT_2N1
     wire last_word = (cur + 25'd2) >= mp3_end;
+`else
+    wire last_word = !model_b && ((cur + 25'd2) >= mp3_end);
+`endif
 
     // ---- enable gating (see ENABLE GATING / PAUSE-IN-PLACE in the header) ----
     // Once word_stb has fired the key schedule has advanced for the word in flight,
@@ -188,8 +198,16 @@ module k573_mp3stream (
     assign cur_pos = cur;
 
     // streaming while enabled and within the window (MAME get_fpga_ctrl, bit 14)
-    assign fpga_ctrl_rb =
-        (fpga_ctrl[14] && cur >= mp3_start && cur < mp3_end) ? 16'h1000 : 16'h0000;
+    // model B (bemani mpeg_ctrl_r): bit14 && (cur != end || a byte still buffered)
+    // && !has_ended -- k573dio clears bit 14 at the end; cur advances past a word
+    // only after its last byte went out, so cur < end covers the buffered byte.
+    assign fpga_ctrl_rb = model_b
+        ? ((fpga_ctrl[14] && cur < mp3_end) ? 16'h1000 : 16'h0000)
+        : ((fpga_ctrl[14] && cur >= mp3_start && cur < mp3_end) ? 16'h1000 : 16'h0000);
+
+    // a word is in flight (fetched/decoded, not all of its bytes out): the end of
+    // stream is only reached once it has drained (k573dio's has_ended)
+    assign busy = (state != S_IDLE) && (state != S_ADDR);
 
     always @(posedge clk) begin
         if (rst) begin

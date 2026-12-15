@@ -56,7 +56,8 @@ typedef struct {
     uint8_t  ddrsbm;         /* 0 = decrypt_default, 1 = DDR Solo Bass Mix */
     uint8_t  hold_valid;     /* a low byte is buffered and not yet handed out */
     uint8_t  hold;           /* that low byte */
-    uint8_t  _pad;
+    uint8_t  full_last;      /* 1 = both bytes of the last word go out (2N, the
+                              * bemani model: OSD 573 MP3 Board); 0 = MAME's 2N-1 */
 } s573_desc_t;
 
 /* Seed the descrambler and arm the window. Implies a reload. */
@@ -69,6 +70,7 @@ void s573_desc_init(s573_desc_t *s, uint32_t mp3_start, uint32_t mp3_end,
 void s573_desc_set_window(s573_desc_t *s, uint32_t mp3_start, uint32_t mp3_end);
 void s573_desc_set_keys(s573_desc_t *s, uint16_t key1, uint16_t key2, uint16_t key3);
 void s573_desc_set_ddrsbm(s573_desc_t *s, int ddrsbm);
+void s573_desc_set_full_last(s573_desc_t *s, int full_last);
 
 /* MAME update_mp3_decode_state(): cur <- mp3_start, re-seed the key schedule,
  * zero the position proxy, drop any buffered low byte. */

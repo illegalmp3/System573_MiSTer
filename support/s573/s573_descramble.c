@@ -106,6 +106,11 @@ void s573_desc_set_ddrsbm(s573_desc_t *s, int ddrsbm)
     s->ddrsbm = (uint8_t)(ddrsbm ? 1 : 0);
 }
 
+void s573_desc_set_full_last(s573_desc_t *s, int full_last)
+{
+    s->full_last = (uint8_t)(full_last ? 1 : 0);
+}
+
 void s573_desc_reload(s573_desc_t *s)
 {
     s->key1         = s->key1_seed;
@@ -120,7 +125,7 @@ void s573_desc_reload(s573_desc_t *s)
 void s573_desc_init(s573_desc_t *s, uint32_t mp3_start, uint32_t mp3_end,
                     uint16_t key1, uint16_t key2, uint16_t key3, int ddrsbm)
 {
-    s->_pad = 0;
+    s->full_last = 0;
     s573_desc_set_window(s, mp3_start, mp3_end);
     s573_desc_set_keys(s, key1, key2, key3);
     s573_desc_set_ddrsbm(s, ddrsbm);
@@ -167,7 +172,7 @@ size_t s573_desc_pull(s573_desc_t *s, const uint8_t *dram, uint8_t *dst, size_t 
 #ifdef S573_MUT_NO_2N1
         last = 0;
 #else
-        last = ((s->cur + 2u) >= s->mp3_end);
+        last = !s->full_last && ((s->cur + 2u) >= s->mp3_end);
 #endif
 
 #ifdef S573_MUT_LOW_FIRST
@@ -229,6 +234,9 @@ void s573_desc_seek(s573_desc_t *s, const uint8_t *dram, uint32_t idx)
     uint32_t len = s573_desc_stream_len(s->mp3_start, s->mp3_end);
     uint32_t words;
 
+    if (s->full_last && s->mp3_end > s->mp3_start)
+        len = ((s->mp3_end - s->mp3_start + 1u) >> 1) * 2u;   /* 2N: no dropped byte */
+
     if (idx > len) idx = len;
     words = idx >> 1;                        /* whole words already emitted */
     s573_desc_reload(s);                     /* seeds, cur = start, no hold */
@@ -240,7 +248,7 @@ void s573_desc_seek(s573_desc_t *s, const uint8_t *dram, uint32_t idx)
          * this is the last word, which has none (the 2N-1 rule) -- then idx
          * == len and the stream is parked at its end */
         uint32_t a   = s->cur & ~1u;
-        int      last = (s->cur + 2u) >= s->mp3_end;
+        int      last = !s->full_last && ((s->cur + 2u) >= s->mp3_end);
         uint16_t src = (uint16_t)((uint16_t)dram[a] | ((uint16_t)dram[a + 1] << 8));
         uint16_t v   = s573_desc_step(s, src);
         if (!last) { s->hold = (uint8_t)(v & 0xFFu); s->hold_valid = 1; }

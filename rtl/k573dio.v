@@ -237,7 +237,14 @@ module k573dio #(
     // path below behaves exactly as before; 1 = 987123879113's bemani-branch rewrite
     // ("after hardware testing", 2024). Sampled while rst is high only, so a change
     // takes effect at the next core reset and never mixes the two mid-song.
-    input  wire        mp3_model_b
+    input  wire        mp3_model_b,
+    // model B (B12): the MP3 output is muted while 0xe8 bit 13 (MAS3507D DAC
+    // output) or 0xae bit 13 (MPEG_ENABLE) is clear; always 0 in model A
+    output wire        mp3_mute_b,
+    // to the HPS (CMD_573_MP3CFG word 8 bits 15:8): {model B, count of 0xa0/a2/
+    // a8/ea/ec writes mod 128} -- in model B a re-arm is a start or key write, an
+    // end write only moves the end (docs/2026-12-15-dio-mp3-bemani-model.md B7)
+    output wire [7:0]  cfg_b8
 );
     // `make DIO_RAM_STUB=1 k573dio_ram` red/green switch: force the pre-fix
     // aliasing inline array even when the TB asks for the external backing --
@@ -339,9 +346,39 @@ module k573dio #(
     // registers -- start hi/lo (a0/a2), end hi/lo (a4/a6), key1/2/3 (a8/ea/ec) --
     // re-inits the stream (cur<-start, re-seed keys). One-cycle pulse (bus write is
     // one cycle). Fixes the pre-fix one-shot that ignored an mp3_end extension.
-    wire mp3_reload = sel && we &&
+    wire mp3_reload_a = sel && we &&
         (off == 8'ha0 || off == 8'ha2 || off == 8'ha4 || off == 8'ha6 ||
          off == 8'ha8 || off == 8'hea || off == 8'hec);
+    // Model B: an end write (a4/a6) only moves the end -- the stream carries on
+    // from the live address (bemani mpeg_end_adr_*_w). A start write sets the live
+    // address and a key write the live keys; the re-init covers both (the fabric's
+    // key schedule feeds nothing: the HPS descrambles, s573_mp3_credit paces cur).
+    wire end_wr    = sel && we && (off == 8'ha4 || off == 8'ha6);
+`ifdef MB_MUT_END_REARM
+    wire mp3_reload = mp3_reload_a;
+`else
+    wire mp3_reload = mp3_reload_a && !(mb && end_wr);
+`endif
+    reg  end_wr_q = 1'b0;
+    always @(posedge clk) end_wr_q <= rst ? 1'b0 : (mb && end_wr);
+    reg [6:0] setup_wr_cnt = 7'd0;
+    always @(posedge clk)
+        if (rst) setup_wr_cnt <= 7'd0;
+        else if (mp3_reload_a && !end_wr) setup_wr_cnt <= setup_wr_cnt + 7'd1;
+    assign cfg_b8 = {mb, setup_wr_cnt};
+
+    // ---- model B end of stream (B8/B10) ----
+    // "Once the last word of the stream has gone out, the FPGA drops streaming
+    // enable itself" (bemani mpeg_data_transfer): has_ended, and bit 14 reads 0 in
+    // the effective control register that the streamer, the 0xae status and B's
+    // enable-edge rules see. fpga_ctrl itself stays as the GAME wrote it -- the HPS
+    // drives its drain from that, and the MAS3507D keeps playing what it holds.
+    // has_ended is cleared when a 0xae write takes bit 13 or 14 from 1 to 0.
+    reg        b_ended = 1'b0;
+    wire       s_busy;
+    wire [15:0] eff_ctrl = mb ? (fpga_ctrl & ~{1'b0, b_ended, 14'd0}) : fpga_ctrl;
+    wire       ae_wr     = sel && we && (off == 8'hae);
+    wire       b_fall    = ae_wr && ((~din[14] & eff_ctrl[14]) | (~din[13] & eff_ctrl[13]));
 
     // ... but the STREAMER's copy of the pulse must arrive ONE CYCLE LATE. mp3_reload
     // is combinational on the bus write, while the register that write updates lands
@@ -366,7 +403,7 @@ module k573dio #(
 
     k573_mp3stream u_stream (
         .clk(clk), .rst(rst),
-        .fpga_ctrl(fpga_ctrl), .ddrsbm(cfg_ddrsbm),
+        .fpga_ctrl(eff_ctrl), .ddrsbm(cfg_ddrsbm), .model_b(mb),
         .mp3_start(mp3_start[24:0]), .mp3_end(mp3_end[24:0]),
         .key1(crypto_key1), .key2(crypto_key2), .key3(crypto_key3),
         .reload(mp3_reload_s),
@@ -374,7 +411,7 @@ module k573dio #(
         .rd_data(s_rd_data), .rd_ready(s_rd_ready),
         .out_ready(mp3_out_ready),
         .out_byte(mp3_out_byte), .out_valid(mp3_out_valid),
-        .byte_counter(), .fpga_ctrl_rb(fpga_ctrl_rb),
+        .byte_counter(), .fpga_ctrl_rb(fpga_ctrl_rb), .busy(s_busy),
         .cur_pos(mp3_cur_pos)
     );
 
@@ -410,7 +447,7 @@ module k573dio #(
         end else begin
             cfg_ddrsbm_q <= cfg_ddrsbm;
             fpga_en_q    <= fpga_ctrl[14:13];
-            if (mp3_reload_s || (cfg_ddrsbm != cfg_ddrsbm_q)
+            if (mp3_reload_s || end_wr_q || (cfg_ddrsbm != cfg_ddrsbm_q)
                              || (fpga_ctrl[14:13] != fpga_en_q))
                 cfg_epoch <= cfg_epoch + 16'd1;
         end
@@ -464,6 +501,26 @@ module k573dio #(
     //  model B: {ENABLED=1 (always), PLAYING, CRC_ERROR, DEMAND, 12'b0}
     wire [15:0] mpeg_status = {mb, mpeg_playing, mpeg_idle, mp3_out_ready, 12'b0};
 
+    // has_ended: set when the enabled stream has reached its end with no word in
+    // flight (an empty window ends at once, as in bemani); cleared by a falling
+    // enable write, a reset or a reconfiguration.
+    always @(posedge clk) begin
+        if (rst || !mb || !fpga_cfg_done)
+            b_ended <= 1'b0;
+        else if (b_fall)
+            b_ended <= 1'b0;
+`ifndef MB_MUT_NO_END_CLEAR
+        else if (eff_ctrl[14] && !s_busy && (mp3_cur_pos >= mp3_end[24:0]))
+            b_ended <= 1'b1;
+`endif
+    end
+
+`ifdef MB_MUT_NO_MUTE
+    assign mp3_mute_b = 1'b0;
+`else
+    assign mp3_mute_b = mb && !(dev_ctrl[13] && fpga_ctrl[13]);
+`endif
+
     // ---- model B register events (bemani k573dio.cpp) ----
     wire ca_end    = rd_end && (off_prev == 8'hca);
     // mpeg_ctrl_w: "Both of these flags need to be enabled to start the sample
@@ -472,7 +529,7 @@ module k573dio #(
     wire b_ae_start = 1'b0;
 `else
     wire b_ae_start = mb && !b_sbm && sel && we && (off == 8'hae) && din[13] && din[14]
-                      && !(fpga_ctrl[13] && fpga_ctrl[14]);
+                      && !(eff_ctrl[13] && eff_ctrl[14]);
 `endif
     // SOI counting stops with the MAS3507D's DAC output (0xe8 bit 13: "SOI counting
     // disabled, CLKO disabled so I2S output to DAC stops working too")

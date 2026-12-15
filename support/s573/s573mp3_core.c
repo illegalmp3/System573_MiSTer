@@ -65,6 +65,27 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
      * mirror image of the bleed-through bug. MAME draws the line in the same
      * place (update_mp3_decode_state touches cur+keys, set_fpga_ctrl does not).
      * docs/2026-08-02-mp3-stale-pcm-residue.md */
+    int model_b = (cfg->flags & S573_CFG_MODEL_B) ? 1 : 0;
+    int b_fall  = 0;
+
+    if (model_b) {
+        /* Model B (bemani k573dio.cpp): a start write sets the live address, a
+         * key write the live keys -- a re-arm; an end write only moves the end,
+         * and an enable write re-arms nothing. The fabric counts the start/key
+         * writes for us (cfg_b8), so no value or epoch heuristic is needed. */
+        uint16_t en_now  = cfg->flags & (S573_CFG_CTRL13 | S573_CFG_CTRL14);
+        uint16_t en_prev = c->flags_prev & (S573_CFG_CTRL13 | S573_CFG_CTRL14);
+        rearmed = (!c->have_cfg) || !c->model_b
+               || (S573_CFG_SWC(cfg->flags) != c->swc);
+#ifdef S573_MUT_B_END_REARM
+        rearmed = rearmed || (cfg->mp3_end != c->win_end);   /* model A's rule */
+#endif
+#ifndef S573_MUT_B_NO_FALL_FLUSH
+        /* mpeg_ctrl_w: bit 13 or 14 going 1 -> 0 resets the MAS3507D's state
+         * (mpeg_state_reset: its input buffer and decoded samples are dropped) */
+        b_fall = !rearmed && (en_prev & ~en_now) != 0;
+#endif
+    } else
     rearmed = (!c->have_cfg)
            || (cfg->mp3_start != c->win_start)
            || (cfg->mp3_end   != c->win_end)
@@ -78,7 +99,7 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
      * 0xae (+1); a setup sequence is at least two writes (start hi+lo), so an
      * epoch that moved by more than one, or that moved with the enables
      * unchanged, carries a setup write. (2026-09-28, previews playing once.) */
-    if (c->have_cfg && !rearmed) {
+    if (!model_b && c->have_cfg && !rearmed) {
         uint16_t delta = (uint16_t)(authoritative_epoch - c->cfg_epoch);
         int en_now  = (cfg->flags & (S573_CFG_CTRL13 | S573_CFG_CTRL14));
         int en_prev = c->flags_prev & (S573_CFG_CTRL13 | S573_CFG_CTRL14);
@@ -100,6 +121,30 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
     s573_desc_set_window(&c->desc, cfg->mp3_start, cfg->mp3_end);
     s573_desc_set_keys(&c->desc, cfg->key1, cfg->key2, cfg->key3);
     s573_desc_set_ddrsbm(&c->desc, c->ddrsbm);
+    /* model B streams both bytes of the last word (bemani mpeg_data_transfer
+     * drains m_mp3_remaining_bytes before has_ended) -- the fabric does too */
+    s573_desc_set_full_last(&c->desc, model_b);
+    c->model_b = (uint8_t)model_b;
+    c->swc     = S573_CFG_SWC(cfg->flags);
+
+    if (!rearmed && model_b) {
+        /* an end write without a re-arm: a spent window that grew may decode on */
+        c->tail_spent = 0;
+    }
+    if (b_fall) {
+        /* Model B enable fall: the MAS3507D drops what it holds. Everything
+         * pulled so far has been sent to it, so credit it all -- the fabric's
+         * cur already stands there in bemani, where the FPGA fed those bytes --
+         * and drop the decoder input, the decoded queue and (caller) the ring. */
+        c->in_len     = 0;
+        c->in_pos     = 0;
+        c->tail_spent = 0;
+        s573_core_pq_reset(c);
+        if (c->cons_bytes < c->pulled_bytes) c->cons_bytes = c->pulled_bytes;
+        c->b_flushes++;
+        act |= S573_ACT_FLUSH;
+        if (drain_before) act |= S573_ACT_FLUSH_DEFER;
+    }
 
     if (rearmed) {
         s573_desc_reload(&c->desc);

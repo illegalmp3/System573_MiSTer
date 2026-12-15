@@ -197,6 +197,7 @@ module system573_top #(
     output wire        audio_mute,
     output wire        spu_dac_en,
     output wire        dio_dac_en,      // Digital I/O 0xf4 bit 15 (1 = DAC running)
+    output wire [7:0]  dio_cfg_b8,      // k573dio cfg_b8 -> CMD_573_MP3CFG word 8 [15:8]
     output wire        wdog_reset,      // watchdog bite (board reset request)
     output wire        cdrom_irq,       // ATAPI INTRQ (IRQ10)
     output wire [31:0] lamp_out,        // BEMANI Digital I/O lamp lines
@@ -496,13 +497,17 @@ module system573_top #(
 
     // --- BEMANI Digital I/O board ---
     wire [15:0] digio_dout;
+    // The board DAC enable (0xf4 bit 15) gates the MP3 into the mix; in the bemani
+    // model (OSD 573 MP3 Board) the MAS3507D's own mute conditions do too (B12).
+    wire        dio_dac_en_raw, dio_mp3_mute_b;
+    assign      dio_dac_en = dio_dac_en_raw & ~dio_mp3_mute_b;
     k573dio #(.DS_SERIAL(CART_SERIAL + 48'd1), .DS_CLK_HZ(CLK_FREQ_HZ),
               .BACKING_EXTERNAL(DIO_SIM_BACKING ? 0 : 1)) u_digio (
         .clk(clk), .rst(rst),
         .sel(sel_digio), .off(exp1_addr[7:0]),
         .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout), .lamp(lamp_out),
-        .dio_wait(dio_wait), .dac_en(dio_dac_en), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
+        .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
         .mem_rd_req(dio_mem_rd_req), .mem_rd_addr(dio_mem_rd_addr),
         .mem_rd_q(dio_mem_rd_q), .mem_rd_ack(dio_mem_rd_ack),
         .mem_wr_req(dio_mem_wr_req), .mem_wr_addr(dio_mem_wr_addr),

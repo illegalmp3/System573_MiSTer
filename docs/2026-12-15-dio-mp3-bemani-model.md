@@ -72,8 +72,13 @@ the core already knows the title, s573_resolve.c).
 | B11 | fetch gate | -- | 0xba bit 15 = 0: the stream reads zeros |
 | B12 | MP3 mute | 0xf4 bit 15 (DAC) | output gain 0 when 0xe8 bit 13 = 0, or 0xae bit 13 = 0, or the main board mutes it |
 
-B13 "Implement sound enable registers" (ksys573) is compared against s573_io.v (psx-spx /
-573in1 bits 5-7) in stage 2.
+B13 "Implement sound enable registers" (ksys573 61132e92) puts SPU enable on 0x1f400000
+bit 5, external audio on bit 6 and the amplifier on bit 7. psx-spx and 573in1
+(registers573.h) -- both from real boards -- have bit 5 = amplifier, bit 6 = external,
+bit 7 = SPU DAC, which is what s573_io.v does; and DrumMania 5th Mix never sets bit 5
+(ArcadeDuck's trace), so B's assignment would silence it. Not adopted: the hardware
+sources rank above it. B's mirror of the board every 0x100 over 0x1f640000-0x1f67ffff is
+not modelled either (no game is known to use a mirror).
 
 ## Mapping onto the core
 
@@ -97,6 +102,24 @@ Announcer option, so an old .cfg could have it set; 125 has never been used). De
 = MAME = everything exactly as today: every B behaviour is gated by `mp3_model_b`, and
 A must stay bit-identical -- each stage's benches run under both settings, and the
 existing benches (all A) must stay green untouched.
+
+## Done, and what is not modelled (2026-12-15)
+
+* Stage 1 (5f8af08) and stage 2: B1-B10 and B12 behind `mp3_model_b`.
+  - fabric: k573dio.v (counters, status, readbacks, has_ended, the narrower re-arm,
+    the mute), k573_mp3stream.v (2N, the B status rule, `busy`), emu.sv (the credit
+    rebaselines on the start/key write count in B, not on every config epoch -- an end
+    or enable write must not drop credit, or cur falls behind and never ends).
+  - HPS: s573mp3_core.c (re-arm on a start/key write, from cfg_b8; an end write moves
+    the end; an enable fall drops the decoder input and decoded audio and credits all
+    that was pulled -- the FPGA had fed it), s573_descramble.c (2N), word 8 bits 15:8.
+* Not modelled: B11 (0xba bit 15 fetch gate -- the HPS reads the DRAM itself; a game
+  that streamed with it clear would play here and be silent in B), the 0xb0-0xbe RAM
+  peeks (read 0xffff), B's `cur != end` (the core keeps `cur < end`: they differ only if
+  an end is written below the live address), B13 and the mirror (above).
+* Benches: tb_k573dio_bemani (both models; GREEN, RED under each of 10 MB_MUT_*),
+  host T30-T32 (RED under S573_MUT_B_NO_FALL_FLUSH, _B_END_REARM, _NO_2N1); the suite
+  is otherwise unchanged (model A everywhere).
 
 ## Stages
 

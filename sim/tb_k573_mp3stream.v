@@ -62,7 +62,7 @@ module tb_k573_mp3stream;
     k573_mp3stream dut (
         .clk(clk), .rst(rst), .fpga_ctrl(fpga_ctrl), .ddrsbm(1'b0),
         .mp3_start(mp3_start), .mp3_end(mp3_end),
-        .key1(key1), .key2(key2), .key3(key3), .reload(reload),
+        .key1(key1), .key2(key2), .key3(key3), .reload(reload), .model_b(1'b0),
         .rd_addr(rd_addr), .rd_req(rd_req),
         .rd_data(rd_data_r), .rd_ready(rd_ready_r),
         .out_ready(out_ready), .out_byte(out_byte), .out_valid(out_valid),
