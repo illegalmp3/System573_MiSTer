@@ -296,6 +296,21 @@ void s573_core_song_end(s573_core_t *c)
 #endif
     if (c->have_cfg && c->win_end > c->win_start && c->cons_bytes < len)
         c->cons_bytes = len;
+#ifndef S573_MUT_B_IDLE_EARLY
+    /* model B: the last frame has played and the decoder has nothing more --
+     * the MAS's fill_buffer fails now: CRC error (k573dio: counter stops, waits
+     * for a frame). Sent at decode time it stopped the counter ~1.46 s before
+     * the music ended (ddr4mps AM-3P, trace 2026-12-17: 56 frames). */
+    if (c->model_b && c->have_cfg) c->frame_idle_cnt = (uint8_t)(c->frame_idle_cnt + 1u);
+#endif
+}
+
+void s573_core_no_frame_at_end(s573_core_t *c)
+{
+#ifndef S573_MUT_B_IDLE_EARLY
+    if (c->model_b) return;
+#endif
+    c->frame_idle_cnt = (uint8_t)(c->frame_idle_cnt + 1u);
 }
 
 int s573_core_should_stop(const s573_core_t *c)

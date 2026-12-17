@@ -507,6 +507,7 @@ module system573_top #(
     wire [3:0]  dio_trc_state;
     wire        dio_trc_fsync;
     wire [15:0] dio_trc_frames, dio_trc_cnt;
+    wire        dio_trc_aud;
     assign      dio_dac_en = dio_dac_en_raw & ~dio_mp3_mute_b;
     k573dio #(.DS_SERIAL(CART_SERIAL + 48'd1), .DS_CLK_HZ(CLK_FREQ_HZ),
               .BACKING_EXTERNAL(DIO_SIM_BACKING ? 0 : 1)) u_digio (
@@ -515,7 +516,7 @@ module system573_top #(
         .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout), .lamp(lamp_out),
         .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8),
-        .trc_state(dio_trc_state), .trc_fsync(dio_trc_fsync), .trc_frames(dio_trc_frames), .trc_cnt(dio_trc_cnt), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
+        .trc_state(dio_trc_state), .trc_fsync(dio_trc_fsync), .trc_frames(dio_trc_frames), .trc_cnt(dio_trc_cnt), .trc_aud(dio_trc_aud), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
         .mem_rd_req(dio_mem_rd_req), .mem_rd_addr(dio_mem_rd_addr),
         .mem_rd_q(dio_mem_rd_q), .mem_rd_ack(dio_mem_rd_ack),
         .mem_wr_req(dio_mem_wr_req), .mem_wr_addr(dio_mem_wr_addr),
@@ -542,7 +543,7 @@ module system573_top #(
         .clk(clk), .rst(rst),
         .sel(sel_digio), .off(exp1_addr[7:0]), .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout),
-        .state(dio_trc_state), .fsync(dio_trc_fsync), .frames(dio_trc_frames), .cnt_lo(dio_trc_cnt),
+        .state(dio_trc_state), .fsync(dio_trc_fsync), .frames(dio_trc_frames), .cnt_lo(dio_trc_cnt), .aud(dio_trc_aud),
         .fpga_ctrl(dio_fpga_ctrl),
         .rd_addr(dio_trace_addr), .rd_data(dio_trace_data), .count(dio_trace_count)
     );

@@ -573,7 +573,7 @@ static uint32_t dtr_last_t = 0;
 static uint64_t dtr_t_hi = 0;
 static void diotrace_poll(void)
 {
-    static const char *kind_name[16] = { "W", "R", "SYNC", "REL", "STRM+", "STRM-", "END", "?7",
+    static const char *kind_name[16] = { "W", "R", "SYNC", "REL", "STRM+", "STRM-", "END", "AUD",
                                          "?8", "?9", "?a", "?b", "?c", "?d", "?e", "?f" };
     static uint64_t next = 0;
     uint16_t cnt, n, base, w[34];
@@ -628,7 +628,7 @@ static void diotrace_poll(void)
                          (st & 8) ? 'B' : 'M', (st & 4) ? 'H' : '-', (st & 2) ? 'S' : '-', (st & 1) ? 'E' : '-');
             else
                 s573_log("s573mp3: diotrace %11.3f ms %-5s %s=%u [%c%c%c%c]\n", t / 1000.0,
-                         kind_name[kind], kind == 2 ? "frames" : (kind == 3 || kind == 6) ? "counter" : "ctrl", e[0],
+                         kind_name[kind], kind == 2 ? "frames" : (kind == 3 || kind == 6 || kind == 7) ? "counter" : "ctrl", e[0],
                          (st & 8) ? 'B' : 'M', (st & 4) ? 'H' : '-', (st & 2) ? 'S' : '-', (st & 1) ? 'E' : '-');
             dtr_seen++;
         }
@@ -1141,8 +1141,9 @@ static void decode_some(void)
                 break;
             }
             if (!avail) {
-                /* window spent and every byte consumed: the honest end */
-                core.frame_idle_cnt++;
+                /* window spent and every byte consumed: the honest end
+                 * (model B: the IDLE waits for the audio, s573_core_song_end) */
+                s573_core_no_frame_at_end(&core);
                 break;
             }
         }
@@ -1165,7 +1166,7 @@ static void decode_some(void)
                  * and only an explicit fpga_ctrl bit14 clear could stop the
                  * audio (hardware 2026-09-14, dsfdr). */
                 report_decode_stall("truncated tail at the window end");
-                core.frame_idle_cnt++;
+                s573_core_no_frame_at_end(&core);
             } else {
                 /* The bytes are NOT LOADED YET (the game streams the song in
                  * while it plays -- measured: the BIOS POST's memory-test

@@ -3,7 +3,7 @@
 // k573dio with the 573 MP3 Board option at MAME (bemani) (model B), through a
 // scripted preview: setup writes, stream start, 0xcc write, frame sync and counter
 // release, the stream reaching its end (has_ended, END), an end rewrite while ended
-// (the preview-loop case), and the stop. Checks what is kept, what is not, the
+// (the preview-loop case), and the stop; the first sample at the DAC (AUD). Checks what is kept, what is not, the
 // window, change-only status reads (kept outside the window too), the internal
 // events and the entry layout the firmware decodes. Phase A repeats a short part
 // with the option at MAME and checks the model bit.
@@ -23,6 +23,7 @@ module tb_s573_dio_trace;
     wire [3:0]  t_state;
     wire        t_fsync;
     wire [15:0] t_frames, t_cnt;
+    wire        t_aud;
     reg  [9:0]  rd_addr = 0;
     wire [15:0] rd_data, count;
     integer errors = 0;
@@ -39,7 +40,7 @@ module tb_s573_dio_trace;
         .mp3_cur_pos(), .mp3_out_ready(out_ready), .mp3_out_byte(), .mp3_out_valid(),
         .dec_frame_sync(fsync), .dec_frame_idle(fidle), .pcm_sample_tick(tick),
         .mp3_mute_b(), .cfg_b8(),
-        .trc_state(t_state), .trc_fsync(t_fsync), .trc_frames(t_frames), .trc_cnt(t_cnt)
+        .trc_state(t_state), .trc_fsync(t_fsync), .trc_frames(t_frames), .trc_cnt(t_cnt), .trc_aud(t_aud)
     );
 `ifdef DIOTRACE_RED
     assign rd_data = 16'd0;
@@ -48,7 +49,7 @@ module tb_s573_dio_trace;
     // 1 clock = 1 us, window 2000 us
     s573_dio_trace #(.CLK_HZ(1_000_000), .WINDOW_US(2000)) dut (
         .clk(clk), .rst(rst), .sel(sel), .off(off), .we(we), .re(re), .din(din), .dout(dout),
-        .state(t_state), .fsync(t_fsync), .frames(t_frames), .cnt_lo(t_cnt), .fpga_ctrl(fctl),
+        .state(t_state), .fsync(t_fsync), .frames(t_frames), .cnt_lo(t_cnt), .aud(t_aud), .fpga_ctrl(fctl),
         .rd_addr(rd_addr), .rd_data(rd_data), .count(count)
     );
 `endif
@@ -120,7 +121,7 @@ module tb_s573_dio_trace;
         wr(8'hcc, 16'h0000);           expect_ev(0, 8'hcc, 16'h0000, 1);   // counter held until a frame
         rd(8'hcc);                     expect_ev(1, 8'hcc, 16'h0000, 1);   // every counter read in the window
         i_held = n_exp - 1;
-        ticks(5);
+        ticks(5);                      expect_ev(7, 8'h00, 16'h0000, 1);   // AUD: first sample, counter held at 0 (once)
         sync1;                         expect_ev(2, 8'h00, 16'h0001, 1);   // frame sync, 0xa8 = 1
                                        expect_ev(3, 8'h00, 16'h0000, 1);   // counter released at 0
         i_rel = n_exp - 1;

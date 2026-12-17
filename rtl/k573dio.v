@@ -249,7 +249,8 @@ module k573dio #(
     output wire [3:0]  trc_state,       // {model B, counter held, streaming, has_ended}
     output wire        trc_fsync,       // HPS frame sync
     output wire [15:0] trc_frames,      // 0xa8 frame counter
-    output wire [15:0] trc_cnt          // sample counter low 16 bits
+    output wire [15:0] trc_cnt,         // sample counter low 16 bits
+    output wire        trc_aud          // a real PCM sample went to the DAC
 );
     // `make DIO_RAM_STUB=1 k573dio_ram` red/green switch: force the pre-fix
     // aliasing inline array even when the TB asks for the external backing --
@@ -536,6 +537,7 @@ module k573dio #(
     assign trc_fsync  = dec_frame_sync;
     assign trc_frames = mp3_frame_counter[15:0];
     assign trc_cnt    = mp3_sample_counter[15:0];
+    assign trc_aud    = pcm_sample_tick;
 
 `ifdef MB_MUT_NO_MUTE
     assign mp3_mute_b = 1'b0;

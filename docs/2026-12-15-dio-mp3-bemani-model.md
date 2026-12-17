@@ -155,3 +155,30 @@ streaming bit (0xae bit 12) up/down; kind 6 is END (B's has_ended rising) instea
 board model's DAC mark; state = {model B, counter held, streaming, has_ended}.
 Bench: tb_s573_dio_trace (model B preview, then A; `DIOTRACE_RED=1` RED);
 tb_s573_hps_ext P17 (the 0x64 read-out; RED with a dead read port).
+
+### Trace result (session 79, 2026-12-17: ddr4mps, MAME then MAME (bemani))
+
+* **AM-3P freeze (B).** At trace 229712 ms the counter stopped at 47086 and stayed held,
+  with a frame sync releasing it and an IDLE stopping it again every frame, until END at
+  231153 ms: 1.44 s, 56 frames. The HPS sends IDLE when its decoder runs dry, which is
+  ~1.46 s (the PCM ring) before that audio plays; B's k573dio stops the counter on IDLE
+  (CRC error). In bemani's mas3507d.cpp the CRC error comes from fill_buffer, which runs
+  only once the previous frame's samples have all gone out -- at the end of the audio.
+  The same 56-frame stop is at the end of every DM10 and GF11 song in sessions 80/81
+  (charts end earlier there). Fix (HPS): in B, s573_core_no_frame_at_end() sends no
+  IDLE; s573_core_song_end() (ring drained) sends one. A unchanged. Host T34, RED under
+  S573_MUT_B_IDLE_EARLY.
+* **Previews (B).** The game restarts a finished preview by rewriting a0-ec only (no
+  0xae write). A re-arms on that (cur reloads, bit 14 still set): seamless loops. B ends
+  the stream (has_ended, bit 14 cleared -- bemani d8447d48, "after hardware testing"),
+  so the rewrite starts nothing; ~8.7 s later the game falls back to a full 0xae
+  stop/start and the preview plays once more. B reproduces bemani's code here; whether
+  bemani MAME's ddr4mps previews also stop is to be checked (illegalmp3 will run it).
+  Not changed until then.
+* **Counter release after streaming starts** (STRM+ -> REL): A 41.6-46.3 ms (28 starts;
+  songs 42.5 / 43.4), B 21.6-26.2 ms (9; songs 25.3 / 25.3). B starts the counter
+  ~18-20 ms sooner. Whether the music also starts sooner in B is not in this trace: kind
+  7 AUD (the first real sample at the DAC after each stream start) is added for the next.
+* A's third-loop stutter: from the third loop the game restarts with a full 0xae
+  stop/start before the address rewrite (e.g. +68 ms, then the addresses +301 ms) instead
+  of the address rewrite alone. Not looked at further yet.

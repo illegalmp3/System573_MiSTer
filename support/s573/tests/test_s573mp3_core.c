@@ -1002,6 +1002,35 @@ int main(void)
         CHECKEQ(c.cons_bytes, 0x00564bc4 - 0x00529ae2, "model B even window: end - start");
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: the end-of-stream IDLE waits until the last frame has played");
+    {
+        /* bemani mas3507d.cpp: fill_buffer -- and its CRC error -- runs when the
+         * previous frame's samples are all out. Sent at decode time the IDLE
+         * stopped ddr4mps' counter 56 frames (~1.46 s) before the music ended:
+         * the AM-3P arrow freeze (trace 2026-12-17). */
+        uint16_t fb = (uint16_t)(FLAGS_PLAY & ~S573_CFG_DDRSBM);
+        uint8_t i0;
+        s573_core_init(&c);
+        mkcfg(&f, 0x00000000, 0x0013dc1b, 1, 2, 3, (uint16_t)(S573_CFG_MODEL_B | (3 << 8) | fb), 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        i0 = c.frame_idle_cnt;
+        s573_core_no_frame_at_end(&c);      /* the decoder ran dry, 56 frames still queued */
+        s573_core_no_frame_at_end(&c);      /* ... and again on the next polls */
+        CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 0, "model B: no IDLE while the tail is still playing");
+        s573_core_song_end(&c);             /* ring drained: the last frame has played */
+        CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 1, "model B: one IDLE when the audio has ended");
+        s573_core_init(&c);
+        mkcfg(&f, 0x00000000, 0x0013dc1b, 1, 2, 3, fb, 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        i0 = c.frame_idle_cnt;
+        s573_core_no_frame_at_end(&c);
+        s573_core_no_frame_at_end(&c);
+        CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 2, "model A: an IDLE per no-frame decode, as before");
+        s573_core_song_end(&c);
+        CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 2, "model A: the song end adds none");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

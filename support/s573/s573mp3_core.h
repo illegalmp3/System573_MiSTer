@@ -339,6 +339,12 @@ int      s573_core_should_stop(const s573_core_t *c);
 /* Call once when should_stop fires: credit the un-decodable tail so the fabric's
  * cur reaches mp3_end and 0xae bit 12 clears (the game's end-of-stream signal). */
 void     s573_core_song_end(s573_core_t *c);
+/* The window is spent and the decoder found no frame (the honest end, or the
+ * truncated last frame): one IDLE (k573dio dec_frame_idle = the MAS's CRC error /
+ * "no frame") -- in model A at once, as before; in model B not here: the MAS
+ * reports it from fill_buffer, i.e. only once the last decoded frame has PLAYED
+ * (bemani mas3507d.cpp), which s573_core_song_end() does. 2026-12-17. */
+void     s573_core_no_frame_at_end(s573_core_t *c);
 /* "the decoder was offered what is left and could not use it". Only takes
  * effect once the window is exhausted, so a mid-song sync loss (bytes not
  * loaded yet) can never cut a song short. */

@@ -8,7 +8,9 @@
 // writes; the status reads 0xaa (bits 15:13) and 0xa4/a6/ae are kept change-only AT
 // ALL TIMES, not only in the window (preview loops are ~10 s); kind 6 is now END -- model B's
 // has_ended rising (state[0]) -- instead of the board model's DAC mark; state is
-// {model B, counter held, streaming (0xae bit 12), has_ended}.
+// {model B, counter held, streaming (0xae bit 12), has_ended}. Kind 7 AUD (later the
+// same day): the first real sample at the DAC after each stream start, so the
+// counter release can be measured against the music in both models.
 //
 // Why: in ddr4mp the board model's chart sync is ~one MPEG frame early while the
 // MAME model's (an accident of when the HPS pays out frame syncs) plays right. No
@@ -26,6 +28,9 @@
 //                  4 streaming up      (0xae bit 12)  data = fpga_ctrl (0xae as written)
 //                  5 streaming down    data = fpga_ctrl
 //                  6 END: model B's has_ended rose  data = counter low 16 bits
+//                  7 AUD: the first PCM sample reached the DAC after streaming
+//                    went up (pcm_sample_tick: real samples only)
+//                                      data = counter low 16 bits
 //   [19:16] state  {model B, counter held, streaming (0xae bit 12), has_ended}
 //   [15:0]  data
 //
@@ -64,6 +69,7 @@ module s573_dio_trace #(
     input  wire        fsync,      // HPS frame sync (dec_frame_sync), 1 cycle
     input  wire [15:0] frames,     // frame count after fsync
     input  wire [15:0] cnt_lo,     // the sample counter, low 16 bits
+    input  wire        aud,        // a real PCM sample went to the DAC (1 cycle)
     input  wire [15:0] fpga_ctrl,
     // read-out
     input  wire [9:0]  rd_addr,
@@ -137,6 +143,14 @@ module s573_dio_trace #(
         else begin held_q <= state[2]; play_q <= state[1]; fsync_q <= fsync; end_q <= state[0]; end
     end
     wire dac = state[0] && !end_q;     // has_ended rose (kind 6 END; name kept from the DAC event)
+    // kind 7 AUD: armed when streaming goes up, fired by the next real sample
+    reg aud_arm;
+    always @(posedge clk) begin
+        if (rst) aud_arm <= 1'b0;
+        else if (play_up) aud_arm <= 1'b1;
+        else if (aud) aud_arm <= 1'b0;
+    end
+    wire aud_first = aud && aud_arm && !play_up;
     wire released = held_q && !state[2];
     wire play_up  = !play_q && state[1];
     wire play_dn  = play_q && !state[1];
@@ -146,13 +160,13 @@ module s573_dio_trace #(
     //      causes land in the SAME cycle, and both must be kept. The bus is never
     //      busy two cycles in a row here, so the wait (and the timestamp error) is a
     //      few clocks, well under a microsecond. ----
-    reg        p_fs, p_rel, p_up, p_dn, p_dac;
-    reg [15:0] d_fs, d_rel, d_up, d_dn, d_dac;
+    reg        p_fs, p_rel, p_up, p_dn, p_dac, p_aud;
+    reg [15:0] d_fs, d_rel, d_up, d_dn, d_dac, d_aud;
     reg        ev;
     reg [7:0]  ev_off;
     reg [3:0]  ev_kind;
     reg [15:0] ev_data;
-    reg [2:0]  take;     // 0 none, 1 fs, 2 rel, 3 up, 4 dn, 5 dac
+    reg [2:0]  take;     // 0 none, 1 fs, 2 rel, 3 up, 4 dn, 5 dac (END), 6 aud
     always @(*) begin
         ev = 1'b1; ev_off = 8'd0; ev_kind = 4'd0; ev_data = 16'd0; take = 3'd0;
         if (wr_start && wr_keep)      begin ev_off = off;    ev_kind = 4'd0; ev_data = din;    end
@@ -162,12 +176,13 @@ module s573_dio_trace #(
         else if (p_up)                begin ev_kind = 4'd4; ev_data = d_up;  take = 3'd3; end
         else if (p_dn)                begin ev_kind = 4'd5; ev_data = d_dn;  take = 3'd4; end
         else if (p_dac)               begin ev_kind = 4'd6; ev_data = d_dac; take = 3'd5; end
+        else if (p_aud)               begin ev_kind = 4'd7; ev_data = d_aud; take = 3'd6; end
         else ev = 1'b0;
     end
     always @(posedge clk) begin
         if (rst) begin
-            p_fs <= 1'b0; p_rel <= 1'b0; p_up <= 1'b0; p_dn <= 1'b0; p_dac <= 1'b0;
-            d_fs <= 16'd0; d_rel <= 16'd0; d_up <= 16'd0; d_dn <= 16'd0; d_dac <= 16'd0;
+            p_fs <= 1'b0; p_rel <= 1'b0; p_up <= 1'b0; p_dn <= 1'b0; p_dac <= 1'b0; p_aud <= 1'b0;
+            d_fs <= 16'd0; d_rel <= 16'd0; d_up <= 16'd0; d_dn <= 16'd0; d_dac <= 16'd0; d_aud <= 16'd0;
         end else begin
             // a cycle late, so the frame count is the one AFTER this sync
             if (fsync_q && win) begin p_fs  <= 1'b1; d_fs  <= frames;    end else if (take == 3'd1) p_fs  <= 1'b0;
@@ -175,6 +190,7 @@ module s573_dio_trace #(
             if (play_up)        begin p_up  <= 1'b1; d_up  <= fpga_ctrl; end else if (take == 3'd3) p_up  <= 1'b0;
             if (play_dn)        begin p_dn  <= 1'b1; d_dn  <= fpga_ctrl; end else if (take == 3'd4) p_dn  <= 1'b0;
             if (dac)            begin p_dac <= 1'b1; d_dac <= cnt_lo;    end else if (take == 3'd5) p_dac <= 1'b0;
+            if (aud_first)      begin p_aud <= 1'b1; d_aud <= cnt_lo;    end else if (take == 3'd6) p_aud <= 1'b0;
         end
     end
 
