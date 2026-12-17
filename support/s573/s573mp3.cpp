@@ -557,6 +557,83 @@ static uint16_t last_sec_cnt = 0;   /* word16: {0x1f400004 reads, latch writes} 
  * the game put on the wire and what the multiplexor made of it. */
 static uint16_t trace_dumped = 0;
 static uint16_t sectrace_dumped = 0;
+
+/* DIO event recorder (CMD_573_DIOTRACE, rtl/s573_dio_trace.v; built in only with
+ * S573_DIO_TRACE). 64-bit entries in a 256-deep ring: {t_us[31:0], off[7:0],
+ * kind[3:0], state[3:0], data[15:0]}. Each poll (at most every 20 ms) prints what
+ * was recorded since the last one, oldest first. A build without the recorder
+ * reads a count of 0 for ever and prints nothing. 0x64: 0x65 (the code on the
+ * mp3-board branch, 2026-12-09) is CMD_573_NPU here. */
+#ifndef CMD_573_DIOTRACE
+#define CMD_573_DIOTRACE 0x64
+#endif
+static uint16_t dtr_seen = 0;           /* entries printed (same 16-bit wrap as the fabric's count) */
+static int      dtr_reset = 1;          /* the fabric's count and clock restarted (core reset) */
+static uint32_t dtr_last_t = 0;
+static uint64_t dtr_t_hi = 0;
+static void diotrace_poll(void)
+{
+    static const char *kind_name[16] = { "W", "R", "SYNC", "REL", "STRM+", "STRM-", "END", "?7",
+                                         "?8", "?9", "?a", "?b", "?c", "?d", "?e", "?f" };
+    static uint64_t next = 0;
+    uint16_t cnt, n, base, w[34];
+    int i, chunks = 0;
+    uint64_t now = now_us();
+    if (now < next) return;
+    next = now + 20000ull;
+
+    cnt = spi_uio_cmd_cont(CMD_573_DIOTRACE);
+    DisableIO();
+    if (dtr_reset) {
+        dtr_reset = 0; dtr_last_t = 0; dtr_t_hi = 0;
+        dtr_seen = cnt > 256 ? (uint16_t)(cnt - 256) : 0;
+        if (cnt) s573_log("s573mp3: diotrace: recorder present, %u entries since reset "
+                          "(t = ms since the core reset; state = B/Mame model, Held counter, "
+                          "Streaming, Ended)\n", cnt);
+    }
+    n = (uint16_t)(cnt - dtr_seen);
+    if (!n) return;
+    if (n > 256 && cnt <= 256) {
+        /* the count went BACK: the fabric was reset without a core-reset ack we saw */
+        s573_log("s573mp3: diotrace: recorder restarted (count %u < %u printed)\n", cnt, dtr_seen);
+        dtr_seen = 0; dtr_last_t = 0; dtr_t_hi = 0;
+        n = cnt;
+    }
+    if (n > 256) {
+        s573_log("s573mp3: diotrace: %u entries lost (the 256-entry ring wrapped between polls)\n",
+                 (unsigned)(n - 256));
+        dtr_seen = (uint16_t)(cnt - 256);
+    }
+    while (dtr_seen != cnt && chunks++ < 32) {
+        base = (uint16_t)(dtr_seen & 0xff);
+        w[0] = spi_uio_cmd_cont(CMD_573_DIOTRACE);
+        w[1] = spi_w(base);
+        for (i = 2; i < 34; i++) w[i] = spi_w(0);
+        DisableIO();
+        if (w[1] != base) {
+            s573_log("s573mp3: diotrace: base echo %u != %u -- protocol out of step\n", w[1], base);
+            return;
+        }
+        for (i = 0; i < 8 && dtr_seen != cnt; i++) {
+            const uint16_t *e = &w[2 + 4 * i];
+            uint32_t t32  = (uint32_t)e[2] | ((uint32_t)e[3] << 16);
+            unsigned off  = e[1] >> 8, kind = (e[1] >> 4) & 0xf, st = e[1] & 0xf;
+            uint64_t t;
+            if (t32 < dtr_last_t) dtr_t_hi += 1ull << 32;
+            dtr_last_t = t32;
+            t = dtr_t_hi | t32;
+            if (kind <= 1)
+                s573_log("s573mp3: diotrace %11.3f ms %-5s %02x=%04x [%c%c%c%c]\n", t / 1000.0,
+                         kind_name[kind], off, e[0],
+                         (st & 8) ? 'B' : 'M', (st & 4) ? 'H' : '-', (st & 2) ? 'S' : '-', (st & 1) ? 'E' : '-');
+            else
+                s573_log("s573mp3: diotrace %11.3f ms %-5s %s=%u [%c%c%c%c]\n", t / 1000.0,
+                         kind_name[kind], kind == 2 ? "frames" : (kind == 3 || kind == 6) ? "counter" : "ctrl", e[0],
+                         (st & 8) ? 'B' : 'M', (st & 4) ? 'H' : '-', (st & 2) ? 'S' : '-', (st & 1) ? 'E' : '-');
+            dtr_seen++;
+        }
+    }
+}
 static void stagetrace_dump(void)
 {
     /* Incremental: once a second, print every entry recorded since the last
@@ -1658,6 +1735,7 @@ static void s573mp3_poll_body(void)
     if (p.rst_epoch != core.rst_ack || !core.ptrs_thawed) {
         if (s573_core_on_core_reset(&core, p.rst_epoch)) {
             mp3dec_init(&mp3d);
+            dtr_reset = 1;            /* the DIO recorder's count and clock restart too */
             s573_log("s573mp3: core reset -- rst_epoch=%u acked, writer rebaselined\n",
                    p.rst_epoch);
             ctrl_exchange();          /* re-prime baselines, push cleared flags */
@@ -1783,7 +1861,7 @@ static void s573mp3_poll_body(void)
     ctrl_exchange();
     if (opt_hb) {
         uint64_t h0 = now_us();
-        ring_watch(); heartbeat(); stagetrace_dump(); sectrace_dump();
+        ring_watch(); heartbeat(); stagetrace_dump(); sectrace_dump(); diotrace_poll();
         if (opt_pcprof) pcprof_dump();    /* 579 SPI words a second: ~94 % of the heartbeat's cost */
         { uint32_t hus = (uint32_t)(now_us() - h0); if (hus > hb_us_max) hb_us_max = hus; }
     }

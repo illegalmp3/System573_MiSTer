@@ -869,6 +869,9 @@ wire [6:0]  wio_user_out;
 // title's MP3 descramble scheme, set by MiSTer_System573 (cleared by a core reset
 // until its next exchange); bit1 = mp3_drain_en.
 wire [15:0] mp3_ctrl_flags;
+// DIO event recorder read-out (CMD_573_DIOTRACE; s573_dio_trace, S573_DIO_TRACE)
+wire [9:0]  dio_trace_addr; wire [15:0] dio_trace_data; wire [15:0] dio_trace_count;
+
 s573_hps_ext hps_ext
 (
 	.clk_sys(clk_1x),
@@ -895,6 +898,7 @@ s573_hps_ext hps_ext
 	.cfg_ddrsbm(mp3_ctrl_flags[0]),          // the title's MP3 scheme, from MiSTer_System573
 	.fpga_ctrl_en(dio_fpga_ctrl[15:13]),
 	.cfg_b8(dio_cfg_b8),
+	.dio_trace_addr(dio_trace_addr), .dio_trace_data(dio_trace_data), .dio_trace_count(dio_trace_count),
 	.gain_ll(dio_gain_ll), .gain_rr(dio_gain_rr), .gain_stb(dio_gain_stb),
 
 	.status_flags(mp3_status_flags),
@@ -2976,6 +2980,7 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .spu_dac_en     (s573_spu_dac_en),
    .dio_dac_en     (s573_dio_dac_en),
    .dio_cfg_b8     (dio_cfg_b8),
+   .dio_trace_addr (dio_trace_addr), .dio_trace_data(dio_trace_data), .dio_trace_count(dio_trace_count),
    .wdog_reset     (),
    .cdrom_irq      (exp_irq10),
    .lamp_out       (),

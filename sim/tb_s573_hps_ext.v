@@ -108,6 +108,11 @@ module tb_s573_hps_ext;
     end
 
     reg [127:0] snac_dbg = 128'd0;  // CMD_573_SNAC words 0..7
+    // the DIO event recorder's read port, modelled as s573_dio_trace's: registered,
+    // data valid the cycle after the address; word w of entry i = {i, w, 0x5}
+    wire [9:0]  dtr_addr;
+    reg  [15:0] dtr_data = 16'd0;
+    always @(posedge clk) dtr_data <= {4'hD, dtr_addr, 2'b01};
     s573_hps_ext dut (
         .clk_sys(clk), .rst(tb_rst), .EXT_BUS(EXT_BUS), .heartbeat(heartbeat),
         .fab_pcm_rd(fab_pcm_rd), .hps_pcm_wr(hps_pcm_wr),
@@ -119,6 +124,7 @@ module tb_s573_hps_ext;
         .pcprof_addr(pc_addr), .pcprof_data(pc_data), .pcprof_samples(pc_samples),
         .pcprof_ram_hi(pc_ram_hi), .pcprof_bios(pc_bios), .pcprof_other(pc_other),
         .wio_stb(wio_stb), .wio_idx(wio_idx), .wio_din(wio_din), .wio_dout({8'hA5, wio_idx[7:0]}),
+.dio_trace_addr(dtr_addr), .dio_trace_data(dtr_data), .dio_trace_count(16'hBEEF),
         .npu_stb(npu_stb), .npu_idx(npu_idx), .npu_din(npu_din), .npu_dout({8'h6E, npu_idx[7:0]}),
         .sio1_stb(sio1_stb), .sio1_idx(sio1_idx), .sio1_din(sio1_din), .sio1_dout({8'h5C, sio1_idx[7:0]}),
         .snac_dbg(snac_dbg),
@@ -242,8 +248,8 @@ module tb_s573_hps_ext;
         chk(dut_en == 0,            "P2 foreign 0x14 data word: dout_en stays low");
         spi_end;
         spi_begin;
-        spi_word(16'h0064, r0);     // one below CMD_573_NPU (the new bottom)
-        chk(dut_en == 0,            "P2 boundary 0x64: not claimed");
+        spi_word(16'h0063, r0);     // one below CMD_573_DIOTRACE (the new bottom)
+        chk(dut_en == 0,            "P2 boundary 0x63: not claimed");
         spi_end;
         spi_begin;
         spi_word(16'h0070, r0);     // one above CMD_573_WIO (the new top)
@@ -789,6 +795,26 @@ module tb_s573_hps_ext;
         spi_begin; spi_word(16'h0066, r0); spi_word(16'h0000, r1); spi_end;
         naked_strobe(16'h0065);
         chk(npu_n == 0, "P16 NPU: no strobe for SIO1 or a strobe outside a transaction");
+
+        // ---------- P17: CMD_573_DIOTRACE (0x64) -- the DIO event recorder ----------
+        // word0 = count; word1 = base entry (echoed); words 2..33 = entries base..base+7,
+        // four words each, low word first, from the registered read port
+        npu_n = 0; sio1_n = 0; wio_n = 0;
+        spi_begin;
+        spi_word(16'h0064, r0); chk(dut_en == 1 && r0 == 16'hBEEF, "P17 DIOTRACE word0: count (dout_en)");
+        spi_word(16'h00F9, r1); chk(r1 == 16'h00F9, "P17 DIOTRACE word1: base echoed");
+        begin : p17
+            integer w; reg ok; ok = 1;
+            for (w = 0; w < 32; w = w + 1) begin
+                spi_word(16'h0000, r2);
+                if (r2 !== {4'hD, 8'hF9 + w[7:2], w[1:0], 2'b01}) begin
+                    ok = 0; $display("  P17 word %0d = %04h, expected %04h", w + 2, r2, {4'hD, 8'hF9 + w[7:2], w[1:0], 2'b01});
+                end
+            end
+            chk(ok, "P17 DIOTRACE words 2..33: entries base..base+7, words 0..3 each (wraps at 256)");
+        end
+        spi_end;
+        chk(npu_n == 0 && sio1_n == 0 && wio_n == 0, "P17 DIOTRACE: no window is strobed");
 
         if (errors == 0) $display("RESULT: PASS (s573_hps_ext)");
         else             $display("RESULT: FAIL (s573_hps_ext, %0d errors)", errors);

@@ -198,6 +198,9 @@ module system573_top #(
     output wire        spu_dac_en,
     output wire        dio_dac_en,      // Digital I/O 0xf4 bit 15 (1 = DAC running)
     output wire [7:0]  dio_cfg_b8,      // k573dio cfg_b8 -> CMD_573_MP3CFG word 8 [15:8]
+    input  wire [9:0]  dio_trace_addr,  // DIO event recorder (CMD_573_DIOTRACE; S573_DIO_TRACE)
+    output wire [15:0] dio_trace_data,
+    output wire [15:0] dio_trace_count,
     output wire        wdog_reset,      // watchdog bite (board reset request)
     output wire        cdrom_irq,       // ATAPI INTRQ (IRQ10)
     output wire [31:0] lamp_out,        // BEMANI Digital I/O lamp lines
@@ -500,6 +503,10 @@ module system573_top #(
     // The board DAC enable (0xf4 bit 15) gates the MP3 into the mix; in the bemani
     // model (OSD 573 MP3 Board) the MAS3507D's own mute conditions do too (B12).
     wire        dio_dac_en_raw, dio_mp3_mute_b;
+    // s573_dio_trace taps (declared ahead of u_digio, which drives them)
+    wire [3:0]  dio_trc_state;
+    wire        dio_trc_fsync;
+    wire [15:0] dio_trc_frames, dio_trc_cnt;
     assign      dio_dac_en = dio_dac_en_raw & ~dio_mp3_mute_b;
     k573dio #(.DS_SERIAL(CART_SERIAL + 48'd1), .DS_CLK_HZ(CLK_FREQ_HZ),
               .BACKING_EXTERNAL(DIO_SIM_BACKING ? 0 : 1)) u_digio (
@@ -507,7 +514,8 @@ module system573_top #(
         .sel(sel_digio), .off(exp1_addr[7:0]),
         .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout), .lamp(lamp_out),
-        .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
+        .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8),
+        .trc_state(dio_trc_state), .trc_fsync(dio_trc_fsync), .trc_frames(dio_trc_frames), .trc_cnt(dio_trc_cnt), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
         .mem_rd_req(dio_mem_rd_req), .mem_rd_addr(dio_mem_rd_addr),
         .mem_rd_q(dio_mem_rd_q), .mem_rd_ack(dio_mem_rd_ack),
         .mem_wr_req(dio_mem_wr_req), .mem_wr_addr(dio_mem_wr_addr),
@@ -527,6 +535,21 @@ module system573_top #(
         .dec_frame_sync(dio_dec_frame_sync), .dec_frame_idle(dio_dec_frame_idle),
         .pcm_sample_tick(dio_pcm_sample_tick)
     );
+
+    // --- DIO event recorder (debug probe, off unless S573_DIO_TRACE) ---
+`ifdef S573_DIO_TRACE
+    s573_dio_trace #(.CLK_HZ(CLK_FREQ_HZ)) u_dio_trace (
+        .clk(clk), .rst(rst),
+        .sel(sel_digio), .off(exp1_addr[7:0]), .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
+        .din(exp1_wdata), .dout(digio_dout),
+        .state(dio_trc_state), .fsync(dio_trc_fsync), .frames(dio_trc_frames), .cnt_lo(dio_trc_cnt),
+        .fpga_ctrl(dio_fpga_ctrl),
+        .rd_addr(dio_trace_addr), .rd_data(dio_trace_data), .count(dio_trace_count)
+    );
+`else
+    assign dio_trace_data  = 16'd0;
+    assign dio_trace_count = 16'd0;
+`endif
 
     // --- M48T58 RTC + NVRAM ---
     wire [7:0] rtc_dout;

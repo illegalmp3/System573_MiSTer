@@ -22,6 +22,7 @@ set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/crc
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_seccart.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_sectrace.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/k573dio.v]
+set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_dio_trace.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/k573dio_cpld.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_mas_gain.v]
 set_global_assignment -name VERILOG_FILE [file join $::quartus(qip_path) rtl/s573_audio_trim.v]

@@ -244,7 +244,12 @@ module k573dio #(
     // to the HPS (CMD_573_MP3CFG word 8 bits 15:8): {model B, count of 0xa0/a2/
     // a8/ea/ec writes mod 128} -- in model B a re-arm is a start or key write, an
     // end write only moves the end (docs/2026-12-15-dio-mp3-bemani-model.md B7)
-    output wire [7:0]  cfg_b8
+    output wire [7:0]  cfg_b8,
+    // s573_dio_trace taps (2026-12-17; unused -- and pruned -- without S573_DIO_TRACE)
+    output wire [3:0]  trc_state,       // {model B, counter held, streaming, has_ended}
+    output wire        trc_fsync,       // HPS frame sync
+    output wire [15:0] trc_frames,      // 0xa8 frame counter
+    output wire [15:0] trc_cnt          // sample counter low 16 bits
 );
     // `make DIO_RAM_STUB=1 k573dio_ram` red/green switch: force the pre-fix
     // aliasing inline array even when the TB asks for the external backing --
@@ -526,6 +531,11 @@ module k573dio #(
             b_ended <= 1'b1;
 `endif
     end
+
+    assign trc_state  = {mb, ~mp3_synced, fpga_ctrl_rb[12], b_ended};
+    assign trc_fsync  = dec_frame_sync;
+    assign trc_frames = mp3_frame_counter[15:0];
+    assign trc_cnt    = mp3_sample_counter[15:0];
 
 `ifdef MB_MUT_NO_MUTE
     assign mp3_mute_b = 1'b0;

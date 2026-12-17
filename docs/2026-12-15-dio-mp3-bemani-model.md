@@ -130,3 +130,28 @@ existing benches (all A) must stay green untouched.
    CMD_573_MP3CFG word 8. Host tests + benches as in stage 1.
 3. One bitstream + firmware with both, the OSD switch, A/B on hardware (ddr4mp,
    ddrextrm, ddrsbm, a GF and a DM title).
+
+## Hardware round 2 (2026-12-16, build 22449f1) and the DIO trace (2026-12-17)
+
+ddr4mps in B: previews play once or twice and stop; AM-3P's arrows pause 1-2 s near the
+end and resume while the music runs on; sync improved but still slightly early (more
+GREATs than in A). In A: from the third preview loop on, each loop starts with a short
+stutter. dm10 / gf11 in B: no problems noted.
+
+From the s573mp3.log of that session (epochs = cfg_epoch steps): in A each preview loop
+is a full rewrite (+7: start, keys, end, enable); from loop 3 a +4 burst (end writes)
+arrives 0.2-0.3 s before the +7, and A re-arms on it -- the stutter. In B, after loop 2
+only the +4 burst came (end rewritten to the same value, no start/key write, so no
+re-arm by B7) and the +7 never followed: the preview stopped. Why the game skipped the
+full rewrite needs the register traffic, which the HPS log does not have.
+
+So the DIO event trace from the mp3-board branch (69579f5, 2026-12-09) is ported here,
+gated off (`S573_DIO_TRACE`; a debug probe): rtl/s573_dio_trace.v, read out over
+CMD_573_DIOTRACE = 0x64 (0x65 is CMD_573_NPU on this branch), printed by s573mp3.cpp
+when hb=1. Changes from the board-model version: the window also opens on end writes
+(0xa4/0xa6) and 0xae writes; 0xaa (bits 15:13) and 0xa4/0xa6/0xae reads are kept
+change-only outside the window too (a preview loop is ~10 s); kind 4/5 are the
+streaming bit (0xae bit 12) up/down; kind 6 is END (B's has_ended rising) instead of the
+board model's DAC mark; state = {model B, counter held, streaming, has_ended}.
+Bench: tb_s573_dio_trace (model B preview, then A; `DIOTRACE_RED=1` RED);
+tb_s573_hps_ext P17 (the 0x64 read-out; RED with a dead read port).

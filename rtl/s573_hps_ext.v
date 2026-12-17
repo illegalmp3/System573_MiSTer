@@ -306,6 +306,10 @@ module s573_hps_ext
     output wire [15:0] wio_din,
     input      [15:0] wio_dout,        // the reader's answer to this word (combinational)
     // ---- CMD_573_SIO1: SIO1's cable to the Multisession Unit (s573_sio1_link.v) ----
+    // ---- CMD_573_DIOTRACE: DIO register/event recorder (s573_dio_trace) ----
+    output reg [9:0]  dio_trace_addr,     // {entry[7:0], word[1:0]}
+    input      [15:0] dio_trace_data,     // valid the cycle after dio_trace_addr
+    input      [15:0] dio_trace_count,    // entries written since reset (wraps)
     // ---- CMD_573_NPU: the e-Amusement network unit's window (s573_npu.v) ----
     output wire       npu_stb,         // one word of CMD_573_NPU (idx 0 = the command word)
     output wire [9:0] npu_idx,
@@ -352,7 +356,12 @@ localparam CMD_573_PCPROF     = 'h6E;
 localparam CMD_573_WIO        = 'h6F;  // must stay the TOP of the range (dout_en)
 localparam CMD_573_SNAC       = 'h67;
 localparam CMD_573_SIO1       = 'h66;
-localparam CMD_573_NPU        = 'h65;  // the BOTTOM of the range (dout_en)
+localparam CMD_573_NPU        = 'h65;
+localparam CMD_573_DIOTRACE   = 'h64;  // the BOTTOM of the range (dout_en)
+// CMD_573_DIOTRACE (0x64, 2026-12-17; 0x65 on the mp3-board branch, now the NPU's):
+// word0 up = entries written (16-bit, wraps); word1 dn = base entry (8-bit), up =
+// echo; words 2..33 up = entries base+0..7, four words each, low word first
+// (s573_dio_trace's 64-bit entry). Reads 0 when the recorder is not built in.
 // CMD_573_SECTRACE (0x6D): word0 up = {armed, entries[8:0]} (0..256); word1 dn =
 // base index (8-bit), words 2..9 up = eight consecutive entries. Same shape as
 // STAGETRACE apart from the wider address and count.
@@ -469,7 +478,7 @@ always @(posedge clk_sys) begin
         if(byte_cnt == 0) begin
             cmd <= io_din;
             dout_en <= (io_din >= CD_GET && io_din <= CD_SET) ||
-                       (io_din >= CMD_573_NPU && io_din <= CMD_573_WIO);
+                       (io_din >= CMD_573_DIOTRACE && io_din <= CMD_573_WIO);
             case(io_din)
                 CMD_573_PTRS: begin
                     io_dout <= fab_pcm_rd;
@@ -482,6 +491,9 @@ always @(posedge clk_sys) begin
                 end
                 CMD_573_SECTRACE: begin
                     io_dout <= sec_trace_count;
+                end
+                CMD_573_DIOTRACE: begin
+                    io_dout <= dio_trace_count;
                 end
                 CMD_573_PCPROF: begin
                     // the class counters ride the same snapshot so one dump is
@@ -632,6 +644,16 @@ always @(posedge clk_sys) begin
                     else if(byte_cnt >= 2 && byte_cnt <= 9) begin
                         io_dout <= stage_trace_data;
                         stage_trace_addr <= stage_trace_addr + 7'd1;
+                    end
+                end
+                CMD_573_DIOTRACE: begin
+                    if(byte_cnt == 1) begin
+                        dio_trace_addr <= {io_din[7:0], 2'b00};
+                        io_dout <= io_din;
+                    end
+                    else if(byte_cnt >= 2 && byte_cnt <= 33) begin
+                        io_dout <= dio_trace_data;
+                        dio_trace_addr <= dio_trace_addr + 10'd1;
                     end
                 end
                 CMD_573_SECTRACE: begin
