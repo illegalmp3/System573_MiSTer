@@ -286,6 +286,18 @@ module k573dio #(
     // mpeg_idle = PLAYBACK_STATE_CRC_ERROR. Only what A has no register for is new.
     reg        mb;                  // model B selected (latched in reset)
     reg        b_wait_sync;         // m_mpeg_sample_counter_wait_sync
+    // The decoder has produced a frame of the current stream. In B the MAS raises
+    // CRC ERROR until it can decode a frame of a new stream, which overrides the
+    // enable that a 0xcc write gives -- so a 0xcc write made before the stream's
+    // first frame leaves the counter waiting for that frame. The HPS decodes ahead
+    // (the head's frame sync came before PLAY+), so b_dsync is cleared at a stream
+    // start (0xae 13+14 rising), an enable fall and a re-arm, and set by the next
+    // frame sync. Without it DDR's 0xcc write 4 us after PLAY+
+    // (docs/2026-12-09-board-sync-trace.md) enabled the counter at once, ~39 ms
+    // before the MAME model arms it, and the arrows ran early (illegalmp3, ddr4mps,
+    // 2026-12-16). Only the 0xcc path is held: a stream start alone keeps the
+    // counter running, as in the build GF11/DM10 played well on.
+    reg        b_dsync;
     reg [15:0] dev_ctrl;            // 0xe8 m_device_ctrl (bit13 = MAS DAC output/SOI)
     wire       fpga_cfg_done;       // XC9536: the bitstream is in (k573dio_cpld)
     // B: every register below 0xf0 reads 0xffff until the FPGA is configured
@@ -365,7 +377,7 @@ module k573dio #(
     always @(posedge clk)
         if (rst) setup_wr_cnt <= 7'd0;
         else if (mp3_reload_a && !end_wr) setup_wr_cnt <= setup_wr_cnt + 7'd1;
-    assign cfg_b8 = {mb, setup_wr_cnt};
+    assign cfg_b8 = mb ? {1'b1, setup_wr_cnt} : 8'd0;   // model A: 0, as before
 
     // ---- model B end of stream (B8/B10) ----
     // "Once the last word of the stream has gone out, the FPGA drops streaming
@@ -550,6 +562,7 @@ module k573dio #(
             // = true and wait_sync = true at reset_fpga_state()
             mp3_synced         <= rst ? mp3_model_b : 1'b1;
             b_wait_sync        <= 1'b1;
+            b_dsync            <= 1'b0;
             fpga_counter_lat   <= 32'd0;
             mp3_diff_ref       <= 32'd0;
             mpeg_playing       <= 1'b0;
@@ -626,7 +639,11 @@ module k573dio #(
                 // the stream status (mpeg_ctrl_r bit 12); sbm keeps it running
                 mp3_sample_counter <= 32'd0;
                 fpga_counter_lat   <= 32'd0;
+`ifdef MB_MUT_CC_NO_DSYNC
                 if (!b_sbm) mp3_synced <= fpga_ctrl_rb[12];
+`else
+                if (!b_sbm) mp3_synced <= fpga_ctrl_rb[12] && b_dsync;
+`endif
             end else if (b_ae_start) begin
                 mp3_sample_counter <= 32'd0;
                 fpga_counter_lat   <= 32'd0;
@@ -641,6 +658,9 @@ module k573dio #(
                 if (b_soi && mp3_synced)
                     mp3_sample_counter <= mp3_sample_counter + 32'd1;
             end
+
+            if (dec_frame_sync)                          b_dsync <= 1'b1;
+            if (b_ae_start || b_fall || mp3_reload)      b_dsync <= 1'b0;
 
             if (!cnt_rst_w) begin
                 if (dec_frame_idle) begin

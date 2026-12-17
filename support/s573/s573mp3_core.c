@@ -287,6 +287,13 @@ void s573_core_song_end(s573_core_t *c)
      * walks mp3_cur_addr to mp3_cur_end_addr regardless of what the decoder
      * makes of the bytes; credit the remainder now that the audio has drained. */
     uint32_t len = c->win_end - c->win_start;
+#ifndef S573_MUT_B_ODD_CREDIT
+    /* model B streams 2N bytes for N words: an odd-length window (DDR's are) is
+     * one byte longer than end - start, and the fabric waits for that byte before
+     * it ends the stream (illegalmp3 2026-12-16: previews played once, the game
+     * froze at the end of the song) */
+    if (c->model_b) len = (len + 1u) & ~1u;
+#endif
     if (c->have_cfg && c->win_end > c->win_start && c->cons_bytes < len)
         c->cons_bytes = len;
 }

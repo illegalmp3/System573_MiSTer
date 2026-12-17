@@ -976,6 +976,32 @@ int main(void)
         CHECKEQ(n, 1, "... and comes out");
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: an odd window's song end credits 2N (the fabric's last byte)");
+    {
+        /* ddr4mps AM-3P: start 0, end 0x13dc1b -> 0x9ee0e words, 1301532 bytes;
+         * crediting 1301531 left the fabric one byte short: 0xae bit 12 never
+         * cleared, previews played once and the game froze at the song's end */
+        uint16_t fb = (uint16_t)(FLAGS_PLAY & ~S573_CFG_DDRSBM);
+        s573_core_init(&c);
+        mkcfg(&f, 0x00000000, 0x0013dc1b, 1, 2, 3, (uint16_t)(S573_CFG_MODEL_B | (3 << 8) | fb), 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        c.cons_bytes = 1277707;
+        s573_core_song_end(&c);
+        CHECKEQ(c.cons_bytes, 1301532, "model B: 2N = 1301532 credited");
+        s573_core_init(&c);
+        mkcfg(&f, 0x00000000, 0x0013dc1b, 1, 2, 3, fb, 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        c.cons_bytes = 1277707;
+        s573_core_song_end(&c);
+        CHECKEQ(c.cons_bytes, 1301531, "model A: end - start, as before");
+        s573_core_init(&c);
+        mkcfg(&f, 0x00529ae2, 0x00564bc4, 1, 2, 3, (uint16_t)(S573_CFG_MODEL_B | (3 << 8) | fb), 1);
+        (void)s573_core_apply_cfg(&c, &f, 1, 0);
+        s573_core_song_end(&c);
+        CHECKEQ(c.cons_bytes, 0x00564bc4 - 0x00529ae2, "model B even window: end - start");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

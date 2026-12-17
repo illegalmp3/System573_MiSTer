@@ -16,6 +16,7 @@
 //   MB_MUT_NO_END_CLEAR  the end of stream leaves bit 14 set (B8/B10)
 //   MB_MUT_END_REARM     an end write re-arms the stream (B7)
 //   MB_MUT_NO_MUTE       the MAS mute conditions are ignored (B12)
+//   MB_MUT_CC_NO_DSYNC   a 0xcc write enables the counter before the stream's first frame (B1c)
 module tb_k573dio_bemani;
     reg        clk = 0, rst = 1;
     reg        sel = 0, we = 0, re = 0;
@@ -185,6 +186,24 @@ module tb_k573dio_bemani;
         rd(8'hae, v); rd(8'ha4, v2);
         chk(v2, v, "B6 0xa4 mirrors 0xae");
         rd(8'ha6, v2); chk(v2, v, "B6 0xa6 mirrors 0xae");
+
+        // B1a/B1c: a 0xcc write just after the stream starts (DDR: 4 us after
+        // PLAY+) does not enable the counter before the decoder's next frame
+        wr(8'hae, 16'h8000);
+        wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0000);
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0400);
+        sync1;                                     // the HPS decoded the head ahead
+        wr(8'hae, 16'he000);                       // PLAY+
+        wr(8'hcc, 16'h0000);
+        rd(8'hae, v); chk(v, 16'h1000, "B1c streaming at the 0xcc write");
+        ticks(6);
+        rd(8'hcc, v); chk(v, 16'h0000, "B1c 0xcc at the song start: held until a frame");
+        sync1;
+        ticks(6);
+        rd(8'hcc, v); chk(v, 16'h0006, "B1c ... and counting from the next frame sync");
+        wr(8'hcc, 16'h0000);                       // mid-song: the decoder is in sync
+        ticks(2);
+        rd(8'hcc, v); chk(v, 16'h0002, "B1c 0xcc mid-song: reset, keeps counting");
 
         // ---------------- stage 2: the stream ----------------
         // B8: an 8-word window streams 16 bytes (A: 15), then the FPGA drops bit 14
