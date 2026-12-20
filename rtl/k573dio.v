@@ -194,6 +194,12 @@ module k573dio #(
     // The config registers above (mp3_start/end, crypto_key1..3, fpga_ctrl) are
     // the payload; these two are the metadata that makes them usable.
     output reg  [15:0] cfg_epoch,    // ++ per re-arm; HPS re-reads CMD_573_MP3CFG
+    // fpga_ctrl as the HPS must see it: model B's has_ended clears bit 14 (bemani
+    // k573dio.cpp: m_mpeg_ctrl &= ~STREAMING_ENABLE when the stream ends), so the
+    // HPS stops with the fabric and starts again only when the game re-arms the
+    // enables -- not on a setup write while ended (illegalmp3 2026-12-20: ddr4mps'
+    // second song played ~1 s ahead of its arrows). Model A: fpga_ctrl.
+    output wire [15:0] hps_ctrl,
     // MAS3507D output gain matrix, decoded off the I2C bus (mas3507d_i2c.v).
     // The game's own output level; zero = mute. Ignoring it is why we clip.
     output wire [19:0] gain_ll,
@@ -455,18 +461,24 @@ module k573dio #(
     //                      drain from them, so without this it would never learn
     //                      that playback started and the drain would stay off --
     //                      silence, with nothing anywhere reporting an error.
+    //  * model B: has_ended rising/falling moves hps_ctrl[14] -- the same rule.
+`ifdef MB_MUT_HPS_RAW
+    assign hps_ctrl = fpga_ctrl;
+`else
+    assign hps_ctrl = eff_ctrl;
+`endif
     reg       cfg_ddrsbm_q = 1'b0;
     reg [1:0] fpga_en_q    = 2'b00;
     always @(posedge clk) begin
         if (rst) begin
             cfg_epoch     <= 16'd0;
             cfg_ddrsbm_q  <= cfg_ddrsbm;
-            fpga_en_q     <= fpga_ctrl[14:13];
+            fpga_en_q     <= hps_ctrl[14:13];
         end else begin
             cfg_ddrsbm_q <= cfg_ddrsbm;
-            fpga_en_q    <= fpga_ctrl[14:13];
+            fpga_en_q    <= hps_ctrl[14:13];
             if (mp3_reload_s || end_wr_q || (cfg_ddrsbm != cfg_ddrsbm_q)
-                             || (fpga_ctrl[14:13] != fpga_en_q))
+                             || (hps_ctrl[14:13] != fpga_en_q))
                 cfg_epoch <= cfg_epoch + 16'd1;
         end
     end

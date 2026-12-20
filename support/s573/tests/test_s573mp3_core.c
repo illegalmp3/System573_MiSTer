@@ -1102,6 +1102,36 @@ int main(void)
         CHECK(b_same >= S573_FRAME_BEATS, "never before frame 1 has played");
     }
 
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: after the stream ends, a setup write does not start the next song; the start does");
+    {
+        /* k573dio hps_ctrl (2026-12-20): in B the fabric clears bit 14 for the HPS
+         * when has_ended rises. ddr4mps then writes the next song's setup ~1 s
+         * before its start; decoding on the setup played Burning the Floor ~1 s
+         * ahead of its arrows (session 85: counter released 10 ms after STRM+,
+         * the music already running). */
+        const uint16_t B   = S573_CFG_MODEL_B;
+        const uint16_t ON  = (uint16_t)(S573_CFG_CTRL13 | S573_CFG_CTRL14 | S573_CFG_CTRL15);
+        const uint16_t END = (uint16_t)(S573_CFG_CTRL13 | S573_CFG_CTRL15);   /* bit 14 masked */
+        s573_core_init(&c);
+        mkcfg(&f, 0x00722b76, 0x00740719, 1, 2, 3, (uint16_t)(B | (0x4b << 8) | ON), 124);
+        act = s573_core_apply_cfg(&c, &f, 124, 0);
+        CHECK(c.ctrl_flags & S573_CTRL_DRAIN_EN, "a preview plays");
+        mkcfg(&f, 0x00722b76, 0x00740719, 1, 2, 3, (uint16_t)(B | (0x4b << 8) | END), 125);
+        act = s573_core_apply_cfg(&c, &f, 125, 1);
+        CHECK(act & S573_ACT_DRAIN_OFF, "has_ended: the drain goes off");
+        CHECK(!(c.ctrl_flags & S573_CTRL_DRAIN_EN), "... and stays off");
+        mkcfg(&f, 0x00000000, 0x00176f85, 4, 5, 6, (uint16_t)(B | (0x4c << 8) | END), 131);
+        act = s573_core_apply_cfg(&c, &f, 131, 0);
+        CHECK(act & S573_ACT_FLUSH, "the next song's setup re-arms (new window, keys)");
+        CHECK(!(c.ctrl_flags & S573_CTRL_DRAIN_EN), "... but does not start it");
+        CHECK(!s573_core_may_decode(&c) || !(c.ctrl_flags & S573_CTRL_DRAIN_EN), "nothing is decoded ahead of the start");
+        mkcfg(&f, 0x00000000, 0x00176f85, 4, 5, 6, (uint16_t)(B | (0x4c << 8) | ON), 135);
+        act = s573_core_apply_cfg(&c, &f, 135, 0);
+        CHECK(act & S573_ACT_DRAIN_ON, "the game's start (0xae ... e000) starts it");
+        CHECKEQ(c.desc.cur, 0x00000000, "from the new song's start");
+    }
+
     printf("\n%d groups, %d failures\n", groups, fails);
     if (fails) { printf("RESULT: FAIL\n"); return 1; }
     printf("RESULT: PASS\n");

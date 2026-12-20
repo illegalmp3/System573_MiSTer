@@ -206,3 +206,26 @@ Note for later (A and the Board model): the 882 beats (~40 ms) at which every ca
 pays is itself a by-product of the same priming -- frame 1 is 576 beats (26.1 ms); the
 other ~10 ms are the two polls before the baseline settles. It is what plays in sync on
 illegalmp3's cabinet; it is not modelled on anything.
+
+### Session 85 (2026-12-20, c5c0665): AM-3P in sync; Burning the Floor ~1 s late
+
+illegalmp3: AM-3P now synced in B as in A; the second song (Burning the Floor) had its
+arrows far behind the music, notes left after the last beat. Trace: the song's setup
+(a0-ec, start 0, end 0x176f85) came at 237953 ms while the preview before it had ENDED
+(state E, fpga_ctrl still e000); the game's start (0xae 2000 ... 8000 ... e000) came at
+238922 ms, 969 ms later. The HPS mirrors fpga_ctrl as written, so it saw the enables
+still set, re-armed on the setup and started decoding and playing at once; at the start
+the counter was released 10 ms after STRM+ with the music already ~1 s in.
+
+In bemani the end clears STREAMING_ENABLE in m_mpeg_ctrl itself and nothing is fed while
+has_ended; only an enable fall clears it. So: k573dio `hps_ctrl` = the effective ctrl
+(B: bit 14 masked by has_ended) goes to CMD_573_MP3CFG instead of the raw fpga_ctrl, and
+cfg_epoch steps on its bits 14:13 (A: identical to before). The HPS then stops with the
+fabric, re-arms on the next setup without playing, and starts on the game's start.
+Bench B14 in tb_k573dio_bemani (RED under MB_MUT_HPS_RAW); host T36 (the HPS side, which
+needed no change).
+
+Consequence for previews in B: the address-only restart after an END now plays nothing,
+as bemani's code does (before, the HPS played it while the fabric did not stream: the
+"plays twice"). The game's full restart ~8.7 s later plays it again. Whether bemani MAME
+behaves so is illegalmp3's pending check.

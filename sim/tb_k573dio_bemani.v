@@ -26,6 +26,8 @@ module tb_k573dio_bemani;
     reg        model_b = 1'b1;
     reg        sbm = 1'b0;
     reg        out_ready = 1'b0;
+    wire [15:0] fctl, hctl, epoch;
+    reg  [15:0] ep0;
     reg        fsync = 0, fidle = 0, tick = 0;
     integer    errors = 0;
 
@@ -37,8 +39,8 @@ module tb_k573dio_bemani;
         .mem_wr_req(), .mem_wr_addr(), .mem_wr_data(), .mem_wr_ack(1'b0),
         .dbg_wfifo_ovf(), .dbg_dio_hi_write(), .dbg_wfifo_state(), .dbg_ram_adr(),
         .crypto_key1(), .crypto_key2(), .crypto_key3(),
-        .mp3_start(), .mp3_end(), .fpga_ctrl(), .network_id(),
-        .cfg_epoch(), .gain_ll(), .gain_rr(), .gain_stb(), .mp3_cur_pos(),
+        .mp3_start(), .mp3_end(), .fpga_ctrl(fctl), .network_id(), .hps_ctrl(hctl),
+        .cfg_epoch(epoch), .gain_ll(), .gain_rr(), .gain_stb(), .mp3_cur_pos(),
         .mp3_out_ready(out_ready), .mp3_out_byte(), .mp3_out_valid(),
         .dec_frame_sync(fsync), .dec_frame_idle(fidle), .pcm_sample_tick(tick),
         .mp3_mute_b(mute_b), .cfg_b8(cfg_b8)
@@ -213,20 +215,45 @@ module tb_k573dio_bemani;
         wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0010);
         nbytes = 0; out_ready = 1'b1;
         wr(8'hae, 16'he000);
+        @(negedge clk); ep0 = epoch;
+        chk(hctl & 16'he000, 16'he000, "B14 hps_ctrl while streaming: bits 15:13 as written");
         repeat (200) @(negedge clk);
         chk(nbytes[15:0], 16'd16, "B8 bytes streamed from an 8-word window (2N)");
         rd(8'hae, v); chk(v, 16'h0000, "B8 0xae after the end");
         chk({15'd0, dut.b_ended}, 16'd1, "B8 has_ended");
+        // B14: the HPS sees the stream stop with the fabric (bemani clears bit 14 in
+        // m_mpeg_ctrl at the end), with an epoch step so it re-reads the config
+        chk(hctl & 16'he000, 16'ha000, "B14 hps_ctrl after the end: bit 14 cleared");
+        chk(fctl & 16'he000, 16'he000, "B14 ... while fpga_ctrl keeps what the game wrote");
+        if (epoch == ep0) begin $display("FAIL: B14 no cfg_epoch step at the end"); errors = errors + 1; end
         wr(8'ha6, 16'h0020);                       // B7: an end write -- no re-arm
         wr(8'hae, 16'he000);
         repeat (50) @(negedge clk);
         rd(8'hae, v); chk(v, 16'h0000, "B10 0xe000 again does not clear has_ended");
         chk(nbytes[15:0], 16'd16, "B10 ... and nothing more streams");
+        chk(hctl & 16'he000, 16'ha000, "B14 0xe000 while ended: the HPS still sees no start");
+        ep0 = epoch;
         wr(8'hae, 16'h8000);                       // bit 13 falls: has_ended cleared
         wr(8'hae, 16'he000);
+        @(negedge clk);
+        chk(hctl & 16'he000, 16'he000, "B14 the game's re-arm (8000, e000): the HPS sees the start");
+        if (epoch == ep0) begin $display("FAIL: B14 no cfg_epoch step at the re-arm"); errors = errors + 1; end
         repeat (200) @(negedge clk);
         chk(nbytes[15:0], 16'd32, "B7/B10 resumed from the live address to the new end");
         rd(8'ha2, v); chk(v, 16'h0020, "B7 live address at the new end");
+        // B14: ddr4mps' next song -- the setup comes while the last stream has ended,
+        // the start (0xae 8000 .. e000) about a second later: only the start may
+        // show the HPS bit 14
+        repeat (20) @(negedge clk);
+        chk({15'd0, dut.b_ended}, 16'd1, "B14 ended again");
+        wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0040);
+        wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0050);
+        repeat (20) @(negedge clk);
+        chk(hctl & 16'he000, 16'ha000, "B14 a setup write while ended: the HPS sees no start");
+        wr(8'hae, 16'h8000); wr(8'hae, 16'he000);
+        @(negedge clk);
+        chk(hctl & 16'he000, 16'he000, "B14 ... the start does");
+        repeat (200) @(negedge clk);
 
         // B7: an end write mid-stream does not move the live address
         wr(8'hae, 16'h8000);
@@ -297,6 +324,7 @@ module tb_k573dio_bemani;
         chk(nbytes[15:0], 16'd15, "A bytes from an 8-word window (2N-1)");
         chk({8'd0, cfg_b8[7], 7'd0}, 16'h0000, "A cfg_b8 bit 7 = 0");
         chk({15'd0, mute_b}, 16'd0, "A never muted by the B rule");
+        chk(hctl, fctl, "A hps_ctrl == fpga_ctrl");
 
         if (errors == 0) $display("RESULT: PASS");
         else             $display("RESULT: FAIL (%0d)", errors);

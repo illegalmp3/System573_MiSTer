@@ -232,7 +232,7 @@ module system573_top #(
     output wire [15:0] dio_key3,
     output wire [31:0] dio_mp3_start,
     output wire [31:0] dio_mp3_end,
-    output wire [15:0] dio_fpga_ctrl,
+    output wire [15:0] dio_fpga_ctrl,     // as the HPS mirrors it (k573dio hps_ctrl: B masks bit 14 when ended)
     output wire [15:0] dio_cfg_epoch,     // ++ per re-arm (HPS re-read trigger)
     output wire [19:0] dio_gain_ll,       // MAS3507D output gain matrix (0 = mute)
     output wire [19:0] dio_gain_rr,
@@ -508,6 +508,7 @@ module system573_top #(
     wire        dio_trc_fsync;
     wire [15:0] dio_trc_frames, dio_trc_cnt;
     wire        dio_trc_aud;
+    wire [15:0] dio_fpga_ctrl_raw;      // fpga_ctrl as the game wrote it (the trace's STRM data)
     assign      dio_dac_en = dio_dac_en_raw & ~dio_mp3_mute_b;
     k573dio #(.DS_SERIAL(CART_SERIAL + 48'd1), .DS_CLK_HZ(CLK_FREQ_HZ),
               .BACKING_EXTERNAL(DIO_SIM_BACKING ? 0 : 1)) u_digio (
@@ -528,7 +529,7 @@ module system573_top #(
         // epoch and the position echo. Previously all left open.
         .crypto_key1(dio_key1), .crypto_key2(dio_key2), .crypto_key3(dio_key3),
         .mp3_start(dio_mp3_start), .mp3_end(dio_mp3_end),
-        .fpga_ctrl(dio_fpga_ctrl), .network_id(),
+        .fpga_ctrl(dio_fpga_ctrl_raw), .network_id(), .hps_ctrl(dio_fpga_ctrl),
         .cfg_epoch(dio_cfg_epoch), .mp3_cur_pos(dio_mp3_cur_pos),
         .gain_ll(dio_gain_ll), .gain_rr(dio_gain_rr), .gain_stb(dio_gain_stb),
         .mp3_out_ready(dio_mp3_ready),
@@ -544,7 +545,7 @@ module system573_top #(
         .sel(sel_digio), .off(exp1_addr[7:0]), .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout),
         .state(dio_trc_state), .fsync(dio_trc_fsync), .frames(dio_trc_frames), .cnt_lo(dio_trc_cnt), .aud(dio_trc_aud),
-        .fpga_ctrl(dio_fpga_ctrl),
+        .fpga_ctrl(dio_fpga_ctrl_raw),
         .rd_addr(dio_trace_addr), .rd_data(dio_trace_data), .count(dio_trace_count)
     );
 `else
