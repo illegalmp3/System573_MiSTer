@@ -325,6 +325,18 @@ module tb_k573dio_bemani;
         chk({8'd0, cfg_b8[7], 7'd0}, 16'h0000, "A cfg_b8 bit 7 = 0");
         chk({15'd0, mute_b}, 16'd0, "A never muted by the B rule");
         chk(hctl, fctl, "A hps_ctrl == fpga_ctrl");
+        // A: the setup-write count goes to the HPS too (all setup writes, the end
+        // included); an enable write does not count (the third-loop stutter fix)
+        begin : acnt
+            reg [6:0] n0;
+            n0 = cfg_b8[6:0];
+            wr(8'hae, 16'h2000); wr(8'hae, 16'ha000); wr(8'hae, 16'h8000); wr(8'hae, 16'he000);
+            chk({9'd0, cfg_b8[6:0]}, {9'd0, n0}, "A enable writes do not count");
+            wr(8'ha0, 16'h0000); wr(8'ha2, 16'h0000); wr(8'ha4, 16'h0000); wr(8'ha6, 16'h0010);
+            wr(8'ha8, 16'h0001); wr(8'hea, 16'h0002); wr(8'hec, 16'h0003);
+            chk({9'd0, cfg_b8[6:0]}, {9'd0, n0 + 7'd7}, "A setup writes count, end writes included");
+            chk({8'd0, cfg_b8[7], 7'd0}, 16'h0000, "A cfg_b8 bit 7 still 0");
+        end
 
         if (errors == 0) $display("RESULT: PASS");
         else             $display("RESULT: FAIL (%0d)", errors);

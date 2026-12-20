@@ -85,25 +85,37 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
          * (mpeg_state_reset: its input buffer and decoded samples are dropped) */
         b_fall = !rearmed && (en_prev & ~en_now) != 0;
 #endif
-    } else
+    } else {
     rearmed = (!c->have_cfg)
            || (cfg->mp3_start != c->win_start)
            || (cfg->mp3_end   != c->win_end)
            || (cfg->key1 != c->key1) || (cfg->key2 != c->key2)
-           || (cfg->key3 != c->key3);
+           || (cfg->key3 != c->key3)
+           || (((cfg->flags & S573_CFG_DDRSBM) ? 1 : 0) != c->ddrsbm)
+           || c->model_b;                         /* the OSD switched B -> A */
     /* A re-arm can also carry the SAME window: MAME update_mp3_decode_state()
-     * re-inits (cur <- start) on ANY setup-register write, whatever the value,
-     * and k573dio.v pulses reload (epoch +1 per write) the same way. A song
-     * select restarting its preview rewrites the identical start/end/keys. The
-     * epoch tells the two apart: an enable-only change is exactly one write to
-     * 0xae (+1); a setup sequence is at least two writes (start hi+lo), so an
-     * epoch that moved by more than one, or that moved with the enables
-     * unchanged, carries a setup write. (2026-09-28, previews playing once.) */
-    if (!model_b && c->have_cfg && !rearmed) {
+     * re-inits (cur <- start) on ANY setup-register write, whatever the value
+     * (a song select restarting its preview rewrites the identical start/end/
+     * keys, 2026-09-28). The fabric counts those writes for us (cfg_b8[6:0]:
+     * k573dio setup_wr_cnt, model A including the end writes), so a write with
+     * no value change is seen exactly. An enable write (0xae) is not one: MAME's
+     * set_fpga_ctrl does not re-init. The old rule read the epoch -- "moved by
+     * more than one, or with the enables unchanged" -- and took ddr4mps' preview
+     * stop/start burst (0xae 2000 a000 a000 8000 a000 a000 a000 e000, epoch +7,
+     * enables back where they were) for a setup: the HPS restarted the ended
+     * preview from its start while the fabric did not stream, and the game's
+     * address rewrite 234 ms later restarted it again -- the third-loop stutter
+     * (illegalmp3; session 79, 2026-12-17). */
+#ifdef S573_MUT_A_EPOCH_HEUR
+    if (c->have_cfg && !rearmed) {
         uint16_t delta = (uint16_t)(authoritative_epoch - c->cfg_epoch);
         int en_now  = (cfg->flags & (S573_CFG_CTRL13 | S573_CFG_CTRL14));
         int en_prev = c->flags_prev & (S573_CFG_CTRL13 | S573_CFG_CTRL14);
         if (delta > 1 || (delta == 1 && en_now == en_prev)) rearmed = 1;
+    }
+#else
+    if (c->have_cfg && S573_CFG_SWC(cfg->flags) != c->swc) rearmed = 1;
+#endif
     }
     c->flags_prev = cfg->flags;
 
@@ -209,8 +221,10 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
          * counter release) ~20 ms early against the music (trace 2026-12-20:
          * 19.2-20.0 ms after the first sample; A and dm10/gf11 in B 39.2-40.7).
          * Re-priming here gives the path every start that re-arms with its
-         * enable already takes (A always; dm10/gf11 in B). Model A unchanged. */
-        if (model_b) c->rd_primed = 0;
+         * enable already takes (dm10/gf11). Both models since 2026-12-20: model A
+         * no longer re-arms on the enable burst (see the setup-write count), and
+         * without this its early-setup starts would pay ~20 ms early too. */
+        c->rd_primed = 0;
 #endif
         act |= S573_ACT_DRAIN_ON;
     } else if (!stream_en && (c->ctrl_flags & S573_CTRL_DRAIN_EN)) {

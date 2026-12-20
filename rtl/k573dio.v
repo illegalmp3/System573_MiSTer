@@ -385,11 +385,23 @@ module k573dio #(
 `endif
     reg  end_wr_q = 1'b0;
     always @(posedge clk) end_wr_q <= rst ? 1'b0 : (mb && end_wr);
+    // The re-arm writes, counted for the HPS (CMD_573_MP3CFG word 8 [14:8]): it must
+    // see a rewrite of identical values, which no value compare can. Model B: start
+    // and key writes (an end write only moves the end). Model A: every setup write,
+    // the end included -- each is a re-init in MAME (update_mp3_decode_state);
+    // enable writes are not (set_fpga_ctrl). Model A used to send 0 here and the HPS
+    // guessed from the epoch, which mistook ddr4mps' preview stop/start burst for a
+    // setup (the third-loop stutter, 2026-12-20). Bit 7 = model B.
     reg [6:0] setup_wr_cnt = 7'd0;
+`ifdef MB_MUT_A_NO_SWC
+    wire swc_inc = mb && mp3_reload_a && !end_wr;
+`else
+    wire swc_inc = mp3_reload_a && (!mb || !end_wr);
+`endif
     always @(posedge clk)
         if (rst) setup_wr_cnt <= 7'd0;
-        else if (mp3_reload_a && !end_wr) setup_wr_cnt <= setup_wr_cnt + 7'd1;
-    assign cfg_b8 = mb ? {1'b1, setup_wr_cnt} : 8'd0;   // model A: 0, as before
+        else if (swc_inc) setup_wr_cnt <= setup_wr_cnt + 7'd1;
+    assign cfg_b8 = {mb, setup_wr_cnt};
 
     // ---- model B end of stream (B8/B10) ----
     // "Once the last word of the stream has gone out, the FPGA drops streaming

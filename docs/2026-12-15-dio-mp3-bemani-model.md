@@ -229,3 +229,26 @@ Consequence for previews in B: the address-only restart after an END now plays n
 as bemani's code does (before, the HPS played it while the fabric did not stream: the
 "plays twice"). The game's full restart ~8.7 s later plays it again. Whether bemani MAME
 behaves so is illegalmp3's pending check.
+
+### Session 86 (2026-12-20, 747be5f) and the model A third-loop stutter
+
+Session 86 (ddr4mps, both models, back and forth): counter release after the first sample,
+songs B 39.3-39.8 ms (16 starts), A 39.4-39.5 (6); previews B 39.3-39.5 (49), A 39.3-39.5
+(8). No start with audio already running; no counter hold before any of 20 ENDs. B previews
+now loop: END -> setup (+~220 ms) -> the game's full 0xae re-arm (+133 ms) -> play, 353-359
+ms apart (6 loops); illegalmp3 heard no pause and no stutter. Before 747be5f the HPS kept
+playing after the END and the game took that for "still playing" and waited ~8.7 s.
+
+Model A's third-loop stutter (session 79): at the end of loop 2 the game sent the 0xae
+burst (2000 a000 a000 8000 a000 a000 a000 e000) BEFORE the address rewrite. The HPS's
+model-A re-arm rule guessed setup writes from the epoch ("moved by more than one, or with
+the enables unchanged") and took the burst for one: it re-armed the ENDED window and played
+it from its start while the fabric did not stream; 234 ms later the real setup re-armed it
+again and dropped 1.457 s of decoded audio -- the ~1/4 s of preview, then the restart.
+MAME's set_fpga_ctrl re-inits nothing. Fix: k573dio counts setup writes for model A too
+(cfg_b8[6:0], end writes included; bit 7 stays 0) and the HPS re-arms model A on a value
+change or a counted write only (host: the stutter case in the "same window" group, RED under
+S573_MUT_A_EPOCH_HEUR; bench: tb_k573dio_bemani A count, RED under MB_MUT_A_NO_SWC). With
+that, a model-A start whose setup came early no longer re-arms at the enable either, so the
+payout re-prime at the drain start (c5c0665) now applies to both models (T35: all four
+cases at 882 beats). The model-A credit rebaseline still follows cfg_epoch (unchanged).

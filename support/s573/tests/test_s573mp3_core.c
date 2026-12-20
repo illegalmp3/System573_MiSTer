@@ -234,7 +234,8 @@ int main(void)
     }
     {   /* the case that broke previews 2 and 3: re-arm again with nothing played */
         uint16_t before = s573_core_cons_word(&c);
-        mkcfg(&f, 0x9000, 0xA000, 4, 5, 6, FLAGS_PLAY, 9);
+        /* the same values rewritten: 7 setup writes (the fabric's count, word 8) */
+        mkcfg(&f, 0x9000, 0xA000, 4, 5, 6, (uint16_t)(FLAGS_PLAY | (7 << 8)), 9);
         (void)s573_core_apply_cfg(&c, &f, 9, 0);
         CHECK(s573_core_cons_word(&c) != before, "a re-arm with a zero count still changes the word");
         CHECKEQ((uint16_t)(s573_core_cons_word(&c) - before), 1, "by exactly one");
@@ -586,19 +587,35 @@ int main(void)
     act = s573_core_apply_cfg(&c, &f, 2, 1);      /* epoch +1, enables moved: a stop */
     CHECK(!(act & S573_ACT_FLUSH), "epoch +1 with the enables moving = a bare stop, no re-arm");
     CHECKEQ(c.desc.cur, 0x2000, "descrambler position untouched by the stop");
-    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, FLAGS_STOP, 7);
-    act = s573_core_apply_cfg(&c, &f, 7, 0);      /* epoch +5, enables unchanged: setup writes */
-    CHECK(act & S573_ACT_FLUSH, "same window, epoch +5, enables unchanged -> re-arm");
+    /* the fabric counts the setup writes (word 8 [14:8], model A incl. the end) */
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_STOP | (5 << 8)), 7);
+    act = s573_core_apply_cfg(&c, &f, 7, 0);      /* 5 setup writes, identical values */
+    CHECK(act & S573_ACT_FLUSH, "same window, 5 setup writes -> re-arm");
     CHECKEQ(c.desc.cur, 0x1000, "descrambler rewound to the start of the window");
-    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, FLAGS_PLAY, 8);
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_PLAY | (5 << 8)), 8);
     act = s573_core_apply_cfg(&c, &f, 8, 0);      /* epoch +1, enables moved: play */
     CHECK(!(act & S573_ACT_FLUSH) && (act & S573_ACT_DRAIN_ON), "then the play edge just starts it");
-    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, FLAGS_PLAY, 12);
-    act = s573_core_apply_cfg(&c, &f, 12, 1);     /* epoch +4, enables unchanged, mid-drain */
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_PLAY | (9 << 8)), 12);
+    act = s573_core_apply_cfg(&c, &f, 12, 1);     /* 4 setup writes, mid-drain */
     CHECK((act & S573_ACT_FLUSH) && (act & S573_ACT_FLUSH_DEFER), "same window rewritten while playing -> live re-arm");
-    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, FLAGS_PLAY, 13);
-    act = s573_core_apply_cfg(&c, &f, 13, 1);     /* epoch +1, enables unchanged: one setup write (or the OSD bit) */
-    CHECK(act & S573_ACT_FLUSH, "epoch +1 with the enables unchanged is still a setup write");
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_PLAY | (10 << 8)), 13);
+    act = s573_core_apply_cfg(&c, &f, 13, 1);     /* one setup write */
+    CHECK(act & S573_ACT_FLUSH, "one setup write is a setup write");
+    /* ddr4mps' preview restart (session 79, 2026-12-17): after the end the game
+     * sends 0xae 2000 a000 a000 8000 a000 a000 a000 e000 -- the epoch moves by
+     * several, the enables end where they were, no setup register is written. Not
+     * a re-arm (MAME set_fpga_ctrl); the old epoch rule took it for one, played
+     * the ended preview from its start, and the address rewrite 234 ms later
+     * restarted it again: the third-loop stutter. */
+    c.desc.cur = 0x2000;                          /* the preview played out */
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_PLAY | (10 << 8)), 20);
+    act = s573_core_apply_cfg(&c, &f, 20, 0);     /* epoch +7, enables unchanged, no setup write */
+    CHECK(!(act & S573_ACT_FLUSH), "a stop/start burst with no setup write is not a re-arm");
+    CHECKEQ(c.desc.cur, 0x2000, "the ended window stays ended (nothing to play before the setup)");
+    mkcfg(&f, 0x1000, 0x2000, 1, 2, 3, (uint16_t)(FLAGS_PLAY | (17 << 8)), 27);
+    act = s573_core_apply_cfg(&c, &f, 27, 0);     /* the address rewrite: 7 setup writes */
+    CHECK(act & S573_ACT_FLUSH, "the setup that follows re-arms, once");
+    CHECKEQ(c.desc.cur, 0x1000, "from the start"); 
 
     /* ------------------------------------------------------------------ */
     GROUP("song end credits the undecodable tail so the fabric's cur reaches mp3_end");
