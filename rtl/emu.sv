@@ -2771,6 +2771,7 @@ wire [7:0] p2_gf = {~joy2[9], ~joy2[6], ~joy2[5], ~joy2[4], ~joy2[7], ~(joy2[3] 
 // the SPU, Digital I/O 0x1f6400f4 bit 15 gates the MP3 PCM.
 wire s573_spu_dac_en, s573_dio_dac_en;
 wire [7:0] dio_cfg_b8;   // k573dio -> CMD_573_MP3CFG word 8 [15:8] (573 MP3 Board)
+wire [15:0] dio_credit_epoch;  // k573dio -> s573_mp3_credit rebaseline (setup-write count)
 system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
 (
    .clk            (clk_1x),
@@ -2980,6 +2981,7 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    .spu_dac_en     (s573_spu_dac_en),
    .dio_dac_en     (s573_dio_dac_en),
    .dio_cfg_b8     (dio_cfg_b8),
+   .dio_credit_epoch(dio_credit_epoch),
    .dio_trace_addr (dio_trace_addr), .dio_trace_data(dio_trace_data), .dio_trace_count(dio_trace_count),
    .wdog_reset     (),
    .cdrom_irq      (exp_irq10),
@@ -3277,12 +3279,11 @@ wire        mp3_credit_ready;
 wire [15:0] mp3_credit_level;
 wire        mp3_credit_ovf;
 
-// Rebaseline trigger. Model A: every config epoch (every setup write re-arms the
-// stream and the HPS restarts its count). Model B (OSD 573 MP3 Board, dio_cfg_b8[7]):
-// only a start/key write re-arms; an end write or an enable change must NOT drop
-// the credit, or cur would fall behind the HPS and never reach the end
-// (docs/2026-12-15-dio-mp3-bemani-model.md B7/B10).
-wire [15:0] mp3_credit_epoch = dio_cfg_b8[7] ? {9'd0, dio_cfg_b8[6:0]} : dio_cfg_epoch;
+// Rebaseline trigger: k573dio credit_epoch, the count of the setup writes the HPS
+// re-arms on (both models; model B without the end writes). An enable change must
+// NOT drop the credit, or cur falls behind the HPS and never reaches the end
+// (docs/2026-12-15-dio-mp3-bemani-model.md B7/B10, and session 88 for model A).
+wire [15:0] mp3_credit_epoch = dio_credit_epoch;
 
 s573_mp3_credit #(.CRED_W(16)) u_mp3_credit
 (

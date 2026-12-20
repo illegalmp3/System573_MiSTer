@@ -252,3 +252,18 @@ S573_MUT_A_EPOCH_HEUR; bench: tb_k573dio_bemani A count, RED under MB_MUT_A_NO_S
 that, a model-A start whose setup came early no longer re-arms at the enable either, so the
 payout re-prime at the drain start (c5c0665) now applies to both models (T35: all four
 cases at 882 beats). The model-A credit rebaseline still follows cfg_epoch (unchanged).
+
+### Session 88 (2026-12-20, 6d100fd): model A previews played once
+
+illegalmp3: in the MAME setting the ddr4mps preview played once and did not loop. Log:
+the preview at 0x582788-0x5a0339 started (epoch 32 setup, re-arm; epoch 35 the 0xae burst,
+DRAIN ON), the HPS reached its song end at 149.9 s, but the fabric never showed STRM-:
+0xae bit 12 stayed up, so the game never restarted it. Cause: s573_mp3_credit rebaselined
+model A on cfg_epoch, which also steps on the 0xae burst. Until 6d100fd the HPS re-armed on
+that burst too (its first report afterwards was the harmless last+1 marker); since then it
+does not, and the rebaseline swallowed the HPS's first real report -- cur ended short of
+the end. Fix: k573dio `credit_epoch` = the setup-write count for both models (the HPS's
+re-arm points), wired to s573_mp3_credit in emu.sv. Bench tb_s573_mp3_rearm (k573dio +
+s573_mp3_credit + the HPS's reports through the preview restart, both models), RED under
+MB_MUT_A_CREDIT_CFGEPOCH. This should have been simulated with 6d100fd; it was not, and
+the bench now covers it.

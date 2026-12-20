@@ -198,6 +198,7 @@ module system573_top #(
     output wire        spu_dac_en,
     output wire        dio_dac_en,      // Digital I/O 0xf4 bit 15 (1 = DAC running)
     output wire [7:0]  dio_cfg_b8,      // k573dio cfg_b8 -> CMD_573_MP3CFG word 8 [15:8]
+    output wire [15:0] dio_credit_epoch, // k573dio credit_epoch -> s573_mp3_credit rebaseline
     input  wire [9:0]  dio_trace_addr,  // DIO event recorder (CMD_573_DIOTRACE; S573_DIO_TRACE)
     output wire [15:0] dio_trace_data,
     output wire [15:0] dio_trace_count,
@@ -516,7 +517,7 @@ module system573_top #(
         .sel(sel_digio), .off(exp1_addr[7:0]),
         .we(sel_digio & exp1_we), .re(sel_digio & exp1_re),
         .din(exp1_wdata), .dout(digio_dout), .lamp(lamp_out),
-        .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8),
+        .dio_wait(dio_wait), .dac_en(dio_dac_en_raw), .mp3_mute_b(dio_mp3_mute_b), .cfg_b8(dio_cfg_b8), .credit_epoch(dio_credit_epoch),
         .trc_state(dio_trc_state), .trc_fsync(dio_trc_fsync), .trc_frames(dio_trc_frames), .trc_cnt(dio_trc_cnt), .trc_aud(dio_trc_aud), .cfg_ddrsbm(cfg_ddrsbm), .chart_ofs_ms(chart_ofs_ms), .mp3_model_b(mp3_model_b),
         .mem_rd_req(dio_mem_rd_req), .mem_rd_addr(dio_mem_rd_addr),
         .mem_rd_q(dio_mem_rd_q), .mem_rd_ack(dio_mem_rd_ack),

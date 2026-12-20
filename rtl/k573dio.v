@@ -200,6 +200,13 @@ module k573dio #(
     // enables -- not on a setup write while ended (illegalmp3 2026-12-20: ddr4mps'
     // second song played ~1 s ahead of its arrows). Model A: fpga_ctrl.
     output wire [15:0] hps_ctrl,
+    // s573_mp3_credit's rebaseline trigger: the HPS restarts its consumed-byte
+    // count exactly when it re-arms, which is now on a counted setup write in both
+    // models (cfg_b8[6:0]). Model A used cfg_epoch, which also steps on enable
+    // writes: once the HPS stopped re-arming on ddr4mps' 0xae burst (6d100fd), the
+    // rebaseline there swallowed the first real report, cur stopped short of the
+    // end, 0xae bit 12 never fell and the preview played once (session 88).
+    output wire [15:0] credit_epoch,
     // MAS3507D output gain matrix, decoded off the I2C bus (mas3507d_i2c.v).
     // The game's own output level; zero = mute. Ignoring it is why we clip.
     output wire [19:0] gain_ll,
@@ -402,6 +409,11 @@ module k573dio #(
         if (rst) setup_wr_cnt <= 7'd0;
         else if (swc_inc) setup_wr_cnt <= setup_wr_cnt + 7'd1;
     assign cfg_b8 = {mb, setup_wr_cnt};
+`ifdef MB_MUT_A_CREDIT_CFGEPOCH
+    assign credit_epoch = mb ? {9'd0, setup_wr_cnt} : cfg_epoch;     // 6d100fd
+`else
+    assign credit_epoch = {9'd0, setup_wr_cnt};
+`endif
 
     // ---- model B end of stream (B8/B10) ----
     // "Once the last word of the stream has gone out, the FPGA drops streaming
