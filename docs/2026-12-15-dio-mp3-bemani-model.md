@@ -182,3 +182,27 @@ tb_s573_hps_ext P17 (the 0x64 read-out; RED with a dead read port).
 * A's third-loop stutter: from the third loop the game restarts with a full 0xae
   stop/start before the address rewrite (e.g. +68 ms, then the addresses +301 ms) instead
   of the address rewrite alone. Not looked at further yet.
+
+### Trace with AUD (sessions 82-84, 2026-12-20) and the payout baseline
+
+Counter release after the first sample at the DAC (AUD -> REL): ddr4mps A 39.2-39.5 ms
+(11 clean starts), ddr4mps **B 19.2-20.0 ms** (20), dm10/gf11 B 39.4-40.7 (97, most
+~39.8), dm10/gf11 A 39.9-40.0 (2). The AM-3P freeze is gone (illegalmp3; no 56-frame
+hold in session 82).
+
+Cause, in the HPS payout (s573_core_advance_played): after a queue reset the next call
+primes the baseline with the raw read pointer; later calls use the pointer lagged by the
+256-beat elastic FIFO. ddr4mps writes its setup ~135 ms before 0xae=e000 and B re-arms on
+setup writes only, so the reset and the priming happened with the reader parked; the
+next poll's lagged pointer was 256 beats behind the baseline (a "negative" step, ignored,
+but adopted as the new baseline), and when the drain started the FIFO's 256 beats were
+paid as played: frame 1's sync, and so the counter release, ~20 ms early. Where the
+reset comes with the enable (A always; dm10/gf11 in B) the priming happens one poll after
+the drain starts. Host T35 reproduces it (frame 1 paid at 330 played beats vs 882) and is
+RED under S573_MUT_B_NO_REPRIME. Fix: model B re-primes the baseline when the drain turns
+on; then all four cases pay at 882 beats. Model A unchanged. Firmware only.
+
+Note for later (A and the Board model): the 882 beats (~40 ms) at which every case now
+pays is itself a by-product of the same priming -- frame 1 is 576 beats (26.1 ms); the
+other ~10 ms are the two polls before the baseline settles. It is what plays in sync on
+illegalmp3's cabinet; it is not modelled on anything.

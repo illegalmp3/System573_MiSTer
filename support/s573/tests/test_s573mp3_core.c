@@ -39,6 +39,48 @@ static void mkcfg(s573_cfg_t *f, uint32_t start, uint32_t end,
 #define FLAGS_STOP  (S573_CFG_DDRSBM | S573_CFG_CTRL13 | S573_CFG_CTRL15)  /* 000b */
 #define FLAGS_IDLE  (S573_CFG_DDRSBM)                                       /* 0001 */
 
+
+/* ---- the poll loop's payout timing (2026-12-20, ddr4mps early arrows) ----
+ * A 5 ms poll: advance_played() on the fabric's read pointer first, then any
+ * config adoption, then (drain on) a prefill. The fabric (rtl/s573_mp3_pcm.v):
+ * when drain_en rises its 256-beat elastic FIFO fills at once, then the reader
+ * follows the DAC at 22050 beats/s. Returns the beats PLAYED (at the DAC) when
+ * frame 1's sync is paid. cfg_poll[i] >= 0: adopt cfgs[i] at that poll. */
+static uint32_t payout_at(int model_b, const int *cfg_poll, const uint16_t *cfg_flags,
+                          const uint16_t *cfg_epoch, int ncfg)
+{
+    s573_core_t c;
+    s573_cfg_t  f;
+    const uint16_t rd0 = 1000;
+    int k, i, drain_poll = -1;
+    uint16_t mb = model_b ? S573_CFG_MODEL_B : 0;
+    uint8_t  s0;
+    s573_core_init(&c);
+    c.pcm_rd = rd0;
+    s0 = c.frame_sync_cnt;
+    for (k = 0; k < 200; k++) {
+        uint32_t played = 0;
+        uint16_t rd = rd0;
+        if (drain_poll >= 0 && k > drain_poll) {
+            played = (uint32_t)(k - drain_poll) * 5u * 22050u / 1000u;
+            rd = (uint16_t)(rd0 + S573_ELASTIC_BEATS + played);
+        }
+        (void)s573_core_advance_played(&c, rd);
+        if (c.frame_sync_cnt != s0) return played;
+        for (i = 0; i < ncfg; i++) if (cfg_poll[i] == k) {
+            int drain_before = (c.ctrl_flags & S573_CTRL_DRAIN_EN) ? 1 : 0;
+            mkcfg(&f, 0x002e69b0, 0x0038aaa5, 0x58ec, 0x7bd3, 0x0052,
+                  (uint16_t)(mb | cfg_flags[i]), cfg_epoch[i]);
+            (void)s573_core_apply_cfg(&c, &f, cfg_epoch[i], drain_before);
+            if (!drain_before && (c.ctrl_flags & S573_CTRL_DRAIN_EN)) {
+                int q; for (q = 0; q < 8; q++) s573_core_queue_frame(&c, S573_FRAME_BEATS, 417);
+                drain_poll = k;           /* the closing ctrl exchange raises drain_en */
+            }
+        }
+    }
+    return 0xFFFFFFFFu;
+}
+
 int main(void)
 {
     s573_core_t c;
@@ -1029,6 +1071,35 @@ int main(void)
         CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 2, "model A: an IDLE per no-frame decode, as before");
         s573_core_song_end(&c);
         CHECKEQ((uint8_t)(c.frame_idle_cnt - i0), 2, "model A: the song end adds none");
+    }
+
+    /* ------------------------------------------------------------------ */
+    GROUP("model B: frame 1's sync is paid at the same point whether setup came early or with the start");
+    {
+        /* ddr4mps writes start/end/keys ~135 ms before 0xae=e000; DM10/GF11 write
+         * them in the same burst. In B only a setup write re-arms (resets the
+         * played-audio queue and its baseline), so in DDR the baseline was taken
+         * with the reader parked; the next poll's lagged pointer read 256 beats
+         * BEHIND it, and the elastic FIFO's 256 beats were credited as played.
+         * Trace 2026-12-17/20: counter released 19.2-20.0 ms after the first
+         * sample in ddr4mps (B), 39.2-39.5 (A), 39.4-40.7 dm10/gf11 (B). */
+        const uint16_t FB_SET = (uint16_t)(5 << 8);                     /* setup, enables off */
+        const uint16_t FB_ON  = (uint16_t)((5 << 8) | (FLAGS_PLAY & ~S573_CFG_DDRSBM));
+        const uint16_t FB_OLD = (uint16_t)(4 << 8);                     /* the previous song */
+        int      p_early[2] = { 0, 27 };                                /* 135 ms apart */
+        uint16_t f_early[2] = { FB_SET, FB_ON }, e_early[2] = { 10, 13 };
+        int      p_same[2]  = { 0, 27 };
+        uint16_t f_same[2]  = { FB_OLD, FB_ON }, e_same[2] = { 10, 18 };
+        uint32_t b_early = payout_at(1, p_early, f_early, e_early, 2);
+        uint32_t b_same  = payout_at(1, p_same,  f_same,  e_same,  2);
+        uint32_t a_early = payout_at(0, p_early, f_early, e_early, 2);
+        uint32_t a_same  = payout_at(0, p_same,  f_same,  e_same,  2);
+        printf("   frame-1 sync paid at played beats: B early %u, B same %u, A early %u, A same %u (frame = %u)\n",
+               b_early, b_same, a_early, a_same, (unsigned)S573_FRAME_BEATS);
+        CHECKEQ(b_early, b_same, "model B: setup 135 ms early pays frame 1 where setup-with-start does");
+        CHECKEQ(a_early, a_same, "model A: the same, as before");
+        CHECKEQ(b_same, a_same, "model B pays where model A pays");
+        CHECK(b_same >= S573_FRAME_BEATS, "never before frame 1 has played");
     }
 
     printf("\n%d groups, %d failures\n", groups, fails);

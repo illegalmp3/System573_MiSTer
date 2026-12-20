@@ -200,6 +200,18 @@ int s573_core_apply_cfg(s573_core_t *c, const s573_cfg_t *cfg,
         /* belt and braces: a resume without a re-arm gets a fresh tail verdict
          * too, so a stale one can never end the song the moment it restarts */
         c->tail_spent = 0;
+#ifndef S573_MUT_B_NO_REPRIME
+        /* model B: take the played-audio baseline afresh at the drain start.
+         * B re-arms on a setup write only, and ddr4mps writes its setup ~135 ms
+         * before the start: the baseline was primed with the reader parked, the
+         * next poll's lagged pointer read 256 beats behind it and the elastic
+         * FIFO's 256 beats were paid as played -- frame 1's sync (and the
+         * counter release) ~20 ms early against the music (trace 2026-12-20:
+         * 19.2-20.0 ms after the first sample; A and dm10/gf11 in B 39.2-40.7).
+         * Re-priming here gives the path every start that re-arms with its
+         * enable already takes (A always; dm10/gf11 in B). Model A unchanged. */
+        if (model_b) c->rd_primed = 0;
+#endif
         act |= S573_ACT_DRAIN_ON;
     } else if (!stream_en && (c->ctrl_flags & S573_CTRL_DRAIN_EN)) {
         c->ctrl_flags &= (uint16_t)~S573_CTRL_DRAIN_EN;
