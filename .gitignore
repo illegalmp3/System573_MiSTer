@@ -135,3 +135,4 @@ cr_ie_info.json
 support/s573/tests/test_logdir
 support/s573/tests/test_msu
 support/s573/tests/test_npu
+support/s573/tests/test_npufs
