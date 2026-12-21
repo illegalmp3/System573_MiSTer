@@ -372,3 +372,27 @@ is dated 2004-03-25, the e-Amusement disc 2004-03-19); both hold the data
 installer ("- DATA INSTALLATION MODE -", "Now installing <%04d>...", files written
 as /stage/i%04d/...). Not known yet, to be read from the log: what the install
 does to the flash, and whether the play disc lists the drive's songs.
+
+### Stage 2, first run on the console (sessions 94-95, 2026-12-21)
+
+Session 94 (e-Amusement data launcher, Boot Device = Flash ROM): the game took the
+drive, formatted it, and its DATA INSTALLATION MODE wrote all 78 songs to
+`/stage/iNNNN/` (14-16 files each: `iNNNNdm.dat`, `NNNN_gbk.dat`, `NNNN__bk.dat`,
+`dNNNN.fcn`, `spuNNNNd.vas/.pss`, `bgmNNNN.dat/.fcn`, `freNNNN.bin`, `bindNNNN.bin`,
+`miNNNN.bin`, `imgNNNN.dat`, `idxNNNN.dat`, `filelist.bin`, then `data_ver.bin`),
+opening each with 0x303 and reading every file back after writing it -- read =
+written for every file; 216,026 packets each way, about 30 minutes.
+
+Session 95 (play launcher): at start-up the game formats and mounts the unit's
+RAM DISK, "ram:80500000,9M" -- a second device on the unit -- before it mounts
+"atam:". The stand-in had one folder for every device, so that format emptied the
+drive and replaced its format record; the drive's devctl check then failed and the
+game formatted the drive: the installed songs were lost. After that the game read
+`game_type.bin`, listed `/D40` and `/stage`, asked for `/D40/net_id.bin` (-2, not
+there) and made no other request -- no socket request at all.
+
+Fix: each device has its own folder ("ram:" -> /tmp/s573npu-ram on the MiSTer,
+anything else -> the drive), its own chdir and format record; a format closes and
+empties only its own device. Bench: the start-up order of sessions 94/95 replayed
+in test_s573_npufs.c (RED under S573_NPUFS_MUT_ONE_DEVICE: 5 checks fail).
+Also: mount's request is fs[0x40] then dev[0x40] at 0x44 ("mount(pythonfs, atam:0,4G)").

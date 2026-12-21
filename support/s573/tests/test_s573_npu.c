@@ -425,7 +425,7 @@ static void run(const char *name, unsigned seed, unsigned odds)
         char root[128];
         int32_t fd, k, i, ok = 1;
         snprintf(root, sizeof root, "/tmp/npu-ring-%d/t.hdd", (int)getpid());
-        npufs_init(&FS, root);
+        npufs_init(&FS, root, "/tmp/npu-ring-ram");
         U.fs = &FS;
         memset(pl, 0, 8);
         rc = rpc(0x40, pl, 8, &r);                                 /* FileSystem_Initialize first, as the game */

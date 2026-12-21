@@ -51,32 +51,52 @@ static int err(void)
     return -e;
 }
 
-/* "atam:/stage/i0016/x", "atam0:/D40/net_id.bin", "/x", "x" -> root + "/..." .
- * The drive's own names never leave the folder: no "..", no absolute escape. */
+/* the device a name is on: before ':' less unit digits; "ram" or the drive */
+static int dev_of(const char *name)
+{
+#ifdef S573_NPUFS_MUT_ONE_DEVICE
+    (void)name; return NPUFS_DEV_DRIVE;              /* RED: one folder for both devices */
+#else
+    const char *c = strchr(name, ':');
+    size_t n;
+    if (!c) return NPUFS_DEV_DRIVE;
+    n = (size_t)(c - name);
+    while (n && name[n - 1] >= '0' && name[n - 1] <= '9') n--;
+    return (n == 3 && !strncmp(name, "ram", 3)) ? NPUFS_DEV_RAM : NPUFS_DEV_DRIVE;
+#endif
+}
+
+/* "atam:/stage/i0016/x", "atam0:/D40/net_id.bin", "atam:game_type.bin" (relative
+ * to that device's chdir), "ram:/x" -> the device's folder + "/...".
+ * The game's names never leave the folder: no "..", no absolute escape. */
 static int host_path(npufs_t *f, const char *name, char *out, size_t on)
 {
     const char *p = strchr(name, ':'), *s;
+    npufs_dev_t *d = &f->dev[dev_of(name)];
     char rel[512];
     size_t n;
     p = p ? p + 1 : name;
     if (*p == '/') snprintf(rel, sizeof rel, "%s", p);
-    else snprintf(rel, sizeof rel, "%s%s%s", f->cwd, (f->cwd[strlen(f->cwd) - 1] == '/') ? "" : "/", p);
+    else snprintf(rel, sizeof rel, "%s%s%s", d->cwd, (d->cwd[strlen(d->cwd) - 1] == '/') ? "" : "/", p);
     for (s = rel; (s = strstr(s, "..")) != 0; s += 2)
         if ((s == rel || s[-1] == '/') && (s[2] == 0 || s[2] == '/')) { errno = EACCES; return -1; }
     n = strlen(rel);
     while (n > 1 && rel[n - 1] == '/') rel[--n] = 0;          /* "atam:/" and "/x/" */
     if (strstr(rel, FORMAT_FILE)) { errno = ENOENT; return -1; }
-    if (snprintf(out, on, "%s%s", f->root, strcmp(rel, "/") ? rel : "") >= (int)on) { errno = ENAMETOOLONG; return -1; }
+    if (snprintf(out, on, "%s%s", d->root, strcmp(rel, "/") ? rel : "") >= (int)on) { errno = ENAMETOOLONG; return -1; }
     return 0;
 }
 
-void npufs_init(npufs_t *f, const char *root)
+void npufs_init(npufs_t *f, const char *root, const char *ram_root)
 {
     int i;
     memset(f, 0, sizeof *f);
     snprintf(f->root, sizeof f->root, "%s", root);
+    snprintf(f->dev[NPUFS_DEV_DRIVE].root, sizeof f->dev[0].root, "%s", root);
+    snprintf(f->dev[NPUFS_DEV_RAM].root, sizeof f->dev[1].root, "%s", ram_root);
     for (i = 0; i < NPUFS_FDS; i++) f->fd[i] = -1;
-    strcpy(f->cwd, "/");
+    strcpy(f->dev[0].cwd, "/");
+    strcpy(f->dev[1].cwd, "/");
 }
 
 void npufs_close_all(npufs_t *f)
@@ -87,8 +107,7 @@ void npufs_close_all(npufs_t *f)
         if (f->dir[i]) closedir((DIR *)f->dir[i]);
         f->fd[i] = -1; f->dir[i] = 0;
     }
-    f->mounted = 0;
-    strcpy(f->cwd, "/");
+    for (i = 0; i < 2; i++) { f->dev[i].mounted = 0; strcpy(f->dev[i].cwd, "/"); }
 }
 
 static int new_handle(npufs_t *f)
@@ -121,23 +140,23 @@ static void put_stat(uint8_t *p, const struct stat *st)
 }
 
 /* the format arguments, kept beside the drive's files */
-static int save_format(npufs_t *f, const char *dev, const uint8_t *args, int n)
+static int save_format(npufs_t *f, int dv, const char *dev, const uint8_t *args, int n)
 {
     char p[512];
     FILE *o;
-    snprintf(p, sizeof p, "%s/" FORMAT_FILE, f->root);
+    snprintf(p, sizeof p, "%s/" FORMAT_FILE, f->dev[dv].root);
     if (!(o = fopen(p, "wb"))) return -1;
     fprintf(o, "%s\n", dev);
     fwrite(args, 1, (size_t)n, o);
     fclose(o);
     return 0;
 }
-static int load_format(npufs_t *f, char *dev, size_t dn, uint8_t *args, int max)
+static int load_format(npufs_t *f, int dv, char *dev, size_t dn, uint8_t *args, int max)
 {
     char p[512];
     FILE *o;
     int n;
-    snprintf(p, sizeof p, "%s/" FORMAT_FILE, f->root);
+    snprintf(p, sizeof p, "%s/" FORMAT_FILE, f->dev[dv].root);
     if (!(o = fopen(p, "rb"))) return -1;
     if (!fgets(dev, (int)dn, o)) { fclose(o); return -1; }
     dev[strcspn(dev, "\n")] = 0;
@@ -150,7 +169,7 @@ int npufs_format_args(npufs_t *f, uint32_t *w, int max_words)
 {
     char dev[128];
     uint8_t a[NPUFS_FORMAT_MAX];
-    int n = load_format(f, dev, sizeof dev, a, sizeof a), i;
+    int n = load_format(f, NPUFS_DEV_DRIVE, dev, sizeof dev, a, sizeof a), i;
     if (n <= 0) return 0;
     for (i = 0; i < n / 4 && i < max_words; i++) w[i] = le32(a + 4 * i);
     return i;
@@ -240,7 +259,8 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         NOTE("set size %u -> 0", (unsigned)(w0 & 0xffff));
         break;
     case 0x40:          /* FileSystem_Initialize(a, b) (0x8010f19c) */
-        mkdirs(f->root);
+        mkdirs(f->dev[NPUFS_DEV_DRIVE].root);
+        mkdirs(f->dev[NPUFS_DEV_RAM].root);
         r = (stat(f->root, &st) == 0 && S_ISDIR(st.st_mode)) ? 0 : err();
         NOTE("initialize(%u, %u) -> %d", (unsigned)w0, (unsigned)w1, (int)r);
         break;
@@ -260,7 +280,7 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         else if (host_path(f, a, hp, sizeof hp) < 0) r = err();
         else if ((fd = open(hp, o | O_CLOEXEC, (mode & 0777) ? (mode & 0777) : 0666)) < 0) r = err();
         else if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) { close(fd); r = -21; }
-        else { f->fd[h] = fd; r = h; snprintf(f->name[h], sizeof f->name[h], "%.127s", a); f->rd[h] = f->wr[h] = 0; }
+        else { f->fd[h] = fd; f->fdev[h] = dev_of(a); r = h; snprintf(f->name[h], sizeof f->name[h], "%.127s", a); f->rd[h] = f->wr[h] = 0; }
         NOTE("open(%s, %#x) -> %d", a, (unsigned)fl, (int)r);
         break;
     }
@@ -311,7 +331,7 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         if ((h = new_handle(f)) < 0) r = -24;
         else if (host_path(f, a, hp, sizeof hp) < 0) r = err();
         else if (!(d = opendir(hp))) r = err();
-        else { f->dir[h] = d; r = h; }
+        else { f->dir[h] = d; f->fdev[h] = dev_of(a); r = h; }
         NOTE("dopen(%s) -> %d", a, (int)r);
         break;
     }
@@ -377,25 +397,29 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         if (host_path(f, a, hp, sizeof hp) < 0 || stat(hp, &st) < 0) r = err();
         else if (!S_ISDIR(st.st_mode)) r = -20;
         else {
-            snprintf(f->cwd, sizeof f->cwd, "%s", hp + strlen(f->root));
-            if (!f->cwd[0]) strcpy(f->cwd, "/");
+            npufs_dev_t *d = &f->dev[dev_of(a)];
+            snprintf(d->cwd, sizeof d->cwd, "%s", hp + strlen(d->root));
+            if (!d->cwd[0]) strcpy(d->cwd, "/");
             r = 0;
         }
         NOTE("chdir(%s) -> %d", a, (int)r);
         break;
-    case 0x51: {        /* mount(dev[0x40], arglen @0x40, fs[0x40] @0x44, flag @0x84, args @0x88) (0x8011003c) */
+    case 0x51: {        /* mount(fs[0x40], arglen @0x40, dev[0x40] @0x44, flag @0x84, args @0x88) (0x8011003c):
+                         * session 94 "mount(pythonfs, atam:0,4G)" */
         char dev[128];
         uint8_t fa[NPUFS_FORMAT_MAX];
+        int dv;
         field(a, sizeof a, pl, len, 0, 0x40);
         field(b, sizeof b, pl, len, 0x44, 0x40);
-        if (load_format(f, dev, sizeof dev, fa, sizeof fa) < 0) { r = -19; }   /* ENODEV: never formatted */
-        else { f->mounted = 1; r = 0; }
+        dv = dev_of(strchr(b, ':') ? b : a);
+        if (load_format(f, dv, dev, sizeof dev, fa, sizeof fa) < 0) { r = -19; }   /* ENODEV: never formatted */
+        else { f->dev[dv].mounted = 1; r = 0; }
         NOTE("mount(%s, %s) -> %d", a, b, (int)r);
         break;
     }
     case 0x52:          /* umount(name) (0x80110160) */
         field(a, sizeof a, pl, len, 0, 0x40);
-        f->mounted = 0;
+        f->dev[dev_of(a)].mounted = 0;
         r = 0;
         NOTE("umount(%s) -> 0", a);
         break;
@@ -409,7 +433,7 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         if (buflen > NPUFS_REPLY_MAX - 4) buflen = NPUFS_REPLY_MAX - 4;
         memset(rep + 4, 0, buflen);
         rlen = 4 + (int)buflen;
-        nf = load_format(f, dev, sizeof dev, fa, sizeof fa);
+        nf = load_format(f, dev_of(a), dev, sizeof dev, fa, sizeof fa);
         if (cmd == 2 && nf >= 20) {
             /* the file system's geometry, as DM10's mt_hd_init (0x80055ec8..0x80055fd4)
              * checks it against the arguments it formats with: {8, 1, 1, 2, 0x4000}
@@ -435,11 +459,20 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         field(b, sizeof b, pl, len, 0x40, 0x40);
         if (n > NPUFS_FORMAT_MAX) n = NPUFS_FORMAT_MAX;
         if (n > (uint32_t)(len > 0x84 ? len - 0x84 : 0)) n = (uint32_t)(len > 0x84 ? len - 0x84 : 0);
-        dev = strchr(a, ',') ? a : b;
-        npufs_close_all(f);
-        mkdirs(f->root);
-        wipe(f->root, 0);
-        r = save_format(f, dev, pl + 0x84, (int)n) < 0 ? err() : 0;
+        dev = strchr(a, ':') ? a : b;
+        {
+            int dv = dev_of(dev), i;
+            npufs_dev_t *d = &f->dev[dv];
+            for (i = 0; i < NPUFS_FDS; i++) if (f->fdev[i] == dv) {      /* only this device's handles */
+                if (f->fd[i] >= 0) close(f->fd[i]);
+                if (f->dir[i]) closedir((DIR *)f->dir[i]);
+                f->fd[i] = -1; f->dir[i] = 0; f->fdev[i] = 0;
+            }
+            d->mounted = 0; strcpy(d->cwd, "/");
+            mkdirs(d->root);
+            wipe(d->root, 0);
+            r = save_format(f, dv, dev, pl + 0x84, (int)n) < 0 ? err() : 0;
+        }
         NOTE("format(%s, %s, %u bytes) -> %d", a, b, (unsigned)n, (int)r);
         break;
     }

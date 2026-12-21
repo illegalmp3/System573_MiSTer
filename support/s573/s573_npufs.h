@@ -27,12 +27,25 @@ extern "C" {
 #define NPUFS_REPLY_MAX  0x1100       /* the largest payload the game takes (recv 0x80074388) */
 #define NPUFS_FORMAT_MAX 64
 
+/* The unit has two devices (session 94, DM10 0x80055e40): "atam:" -- the hard
+ * drive, "atam:0,4G" -- and "ram:" -- a 9 MB RAM disk in the unit's own memory,
+ * "ram:80500000,9M", formatted at every start. Each gets its own folder; a name's
+ * device is the part before ':' less any unit digits ("atam0:" = "atam:").
+ * Anything not "ram" is the drive. */
+#define NPUFS_DEV_DRIVE 0
+#define NPUFS_DEV_RAM   1
 typedef struct {
-    char     root[400];               /* the drive's folder, no trailing '/' */
-    int      fd[NPUFS_FDS];           /* host fds; -1 = free */
-    void    *dir[NPUFS_FDS];          /* DIR *, for dopen handles */
+    char     root[400];               /* the device's folder, no trailing '/' */
     char     cwd[256];                /* chdir, "/" relative to the root */
     int      mounted;
+} npufs_dev_t;
+
+typedef struct {
+    npufs_dev_t dev[2];
+    char     root[400];               /* = dev[NPUFS_DEV_DRIVE].root, for the log */
+    int      fd[NPUFS_FDS];           /* host fds; -1 = free */
+    void    *dir[NPUFS_FDS];          /* DIR *, for dopen handles */
+    int      fdev[NPUFS_FDS];         /* which device a handle is on */
     char     name[NPUFS_FDS][128];    /* what each handle is, for the log */
     uint32_t rd[NPUFS_FDS], wr[NPUFS_FDS];   /* bytes per handle, logged at close */
     uint32_t ops, errors, bytes_in, bytes_out;
@@ -43,7 +56,9 @@ typedef struct {
     int      verbose;                 /* 1: keep the log */
 } npufs_t;
 
-void npufs_init(npufs_t *f, const char *root);
+/* root: the drive's folder (kept); ram_root: the RAM disk's folder (emptied by
+ * the game's format at every start; /tmp on the MiSTer) */
+void npufs_init(npufs_t *f, const char *root, const char *ram_root);
 void npufs_close_all(npufs_t *f);
 
 /* One request. `type` 0x37 or 0x40-0x54, `pl` its payload (len bytes).

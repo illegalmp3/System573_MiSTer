@@ -101,7 +101,7 @@ static void decide(void)
         if (g) snprintf(root, sizeof root, "/media/fat/%.*s/System573/%s.hdd", (int)(g - cd), cd, drive_title);
         else snprintf(root, sizeof root, "/media/fat/games/System573/%s.hdd", drive_title);
         npufs_close_all(&drive);
-        npufs_init(&drive, root);
+        npufs_init(&drive, root, "/tmp/s573npu-ram");      /* the unit's RAM disk: formatted at every start */
         drive.verbose = 1;
         unit.fs = &drive;
         s573_logf("s573npu: hard drive: %s\n", root);

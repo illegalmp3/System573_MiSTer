@@ -145,7 +145,7 @@ npu: test_npu
 
 # The network unit's hard drive in a folder (s573_npufs.c, stage 2, 2026-12-21):
 # requests and replies as the unit's handlers lay them out.
-NPUFS_MUTS = S573_NPUFS_MUT_BIG_ENDIAN S573_NPUFS_MUT_POSIX_FLAGS S573_NPUFS_MUT_READ_NO_DATA
+NPUFS_MUTS = S573_NPUFS_MUT_BIG_ENDIAN S573_NPUFS_MUT_POSIX_FLAGS S573_NPUFS_MUT_READ_NO_DATA S573_NPUFS_MUT_ONE_DEVICE
 test_npufs: test_s573_npufs.c ../s573_npufs.c ../s573_npufs.h
 	$(CC) $(CFLAGS) test_s573_npufs.c ../s573_npufs.c -o $@
 npufs: test_npufs

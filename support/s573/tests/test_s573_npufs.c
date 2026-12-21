@@ -57,8 +57,10 @@ int main(void)
     struct stat st;
     int i;
 
+    char ramroot[256];
     snprintf(root, sizeof root, "/tmp/npufs-test-%d/drmn10m.hdd", (int)getpid());
-    npufs_init(&F, root);
+    snprintf(ramroot, sizeof ramroot, "/tmp/npufs-test-%d/ram", (int)getpid());
+    npufs_init(&F, root, ramroot);
 
     printf("-- start-up as DM10's mt_hd_init (0x80055e40) walks it\n");
     {
@@ -74,9 +76,9 @@ int main(void)
     {   /* mount before any format: the game then formats (0x80055e88 "mount failed(need format)") */
         uint32_t w[12] = { 0 };
         memset(pl, 0, sizeof pl);
-        strcpy((char *)pl, "atam:0,4G");
+        strcpy((char *)pl, "pythonfs");
         p32(pl + 0x40, 0);
-        strcpy((char *)pl + 0x44, "pythonfs");
+        strcpy((char *)pl + 0x44, "atam:0,4G");
         r = req(0x51, pl, 0x88);
         CHECK(r < 0, "mount of an unformatted drive fails (%d)", (int)r);
         (void)w;
@@ -90,8 +92,8 @@ int main(void)
         r = req(0x54, pl, 0x84 + 0x14);
         CHECK(r == 0, "format: 0");
         memset(pl, 0, sizeof pl);
-        strcpy((char *)pl, "atam:0,4G");
-        strcpy((char *)pl + 0x44, "pythonfs");
+        strcpy((char *)pl, "pythonfs");
+        strcpy((char *)pl + 0x44, "atam:0,4G");
         r = req(0x51, pl, 0x88);
         CHECK(r == 0, "mount after the format: 0");
     }
@@ -216,6 +218,63 @@ int main(void)
         CHECK(r < 0, "a name with .. is refused (%d)", (int)r);
         snprintf(path, sizeof path, "%s/../escape.bin", root);
         CHECK(stat(path, &st) != 0, "nothing was made outside the folder");
+    }
+    {   /* What sessions 94/95 did at every start, in order: the unit's RAM disk is
+         * formatted and mounted ("ram:80500000,9M"), then the drive is mounted and its
+         * devctl checked. The RAM disk's format must not touch the drive: on the console
+         * it emptied the drive, the check then failed and the game formatted the drive,
+         * losing the 78 songs it had just installed. */
+        uint32_t w[2] = { 0x602, 0 }, c[1];
+        uint8_t wb[12];
+        static const uint32_t RAMFMT[5] = { 8, 1, 1, 2, 0x4000 };
+        uint32_t sectors = 4u << 21;
+        fd = req_name(0x41, "atam:/stage/i0016/data_ver.bin", 0x100, w, 2);
+        if (fd < 0) { req_name(0x4b, "atam:/stage/i0016", 0x100, w, 1); fd = req_name(0x41, "atam:/stage/i0016/data_ver.bin", 0x100, w, 2); }
+        p32(wb, (uint32_t)fd); p32(wb + 4, 4); p32(wb + 8, 0x01020304);
+        req(0x44, wb, 12);
+        c[0] = (uint32_t)fd; req_words(0x42, c, 1);
+        npufs_close_all(&F);                                   /* power off; the next start */
+        npufs_init(&F, root, ramroot);
+        { uint32_t i2[2] = { 0x80300000u, 0x80000 }; req_words(0x40, i2, 2); }
+        memset(pl, 0, sizeof pl);
+        strcpy((char *)pl, "ram:80500000,9M"); strcpy((char *)pl + 0x40, "pythonfs");
+        p32(pl + 0x80, 0x14); for (i = 0; i < 5; i++) p32(pl + 0x84 + 4 * i, RAMFMT[i]);
+        r = req(0x54, pl, 0x84 + 0x14);
+        CHECK(r == 0, "format of the RAM disk: 0");
+        memset(pl, 0, sizeof pl);
+        strcpy((char *)pl, "pythonfs"); strcpy((char *)pl + 0x44, "ram:80500000,9M");
+        r = req(0x51, pl, 0x88);
+        CHECK(r == 0, "mount of the RAM disk: 0");
+        memset(pl, 0, sizeof pl);
+        strcpy((char *)pl, "pythonfs"); strcpy((char *)pl + 0x44, "atam:0,4G");
+        r = req(0x51, pl, 0x88);
+        CHECK(r == 0, "mount of the drive after the RAM disk's format: 0 (%d)", (int)r);
+        memset(pl, 0, sizeof pl);
+        strcpy((char *)pl, "atam:");
+        p32(pl + 0x40, 2); p32(pl + 0x44, 0); p32(pl + 0x48, 0x20);
+        r = req(0x53, pl, 0x4c);
+        CHECK(r == 0 && g32(REP + 4) == (sectors - FMT[0]) / (FMT[1] + FMT[2]) && g32(REP + 16) == (FMT[4] >> 9),
+              "the drive still passes DM10's check, so the game does not format it");
+        snprintf(path, sizeof path, "%s/stage/i0016/data_ver.bin", root);
+        CHECK(stat(path, &st) == 0 && st.st_size == 4, "an installed file survives the next start");
+        {   /* the RAM disk is its own folder */
+            uint32_t w2[2] = { 0x602, 0 };
+            fd = req_name(0x41, "ram:/tmp.bin", 0x100, w2, 2);
+            c[0] = (uint32_t)fd; req_words(0x42, c, 1);
+            snprintf(path, sizeof path, "%s/tmp.bin", ramroot);
+            CHECK(fd >= 0 && stat(path, &st) == 0, "ram:/tmp.bin lands in the RAM disk's folder");
+            snprintf(path, sizeof path, "%s/tmp.bin", root);
+            CHECK(stat(path, &st) != 0, "and not on the drive");
+        }
+        {   /* chdir is per device (session 94: chdir(atam:/), chdir(atam:stage/), open(atam:data_ver.bin)) */
+            req_name(0x50, "atam:/", 0x100, 0, 0);
+            req_name(0x50, "atam:stage/", 0x100, 0, 0);
+            req_name(0x50, "atam:i0016/", 0x100, 0, 0);
+            req_name(0x50, "ram:/", 0x100, 0, 0);
+            r = req_name(0x4d, "atam:data_ver.bin", 0x100, 0, 0);
+            CHECK(r == 0 && g32(REP + 12) == 4, "a relative name follows its own device's chdir");
+            req_name(0x50, "atam:/", 0x100, 0, 0);
+        }
     }
     {   /* a format empties the drive */
         uint32_t w[1] = { 0777 };
