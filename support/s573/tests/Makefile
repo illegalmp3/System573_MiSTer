@@ -7,7 +7,7 @@ MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_SNAC_BYTES S573_MUT_SNAC_NARROW \
            S573_MUT_B_NO_FALL_FLUSH S573_MUT_B_END_REARM S573_MUT_NO_2N1 S573_MUT_B_ODD_CREDIT S573_MUT_B_IDLE_EARLY S573_MUT_B_NO_REPRIME S573_MUT_A_EPOCH_HEUR
 
-all: test test_logdir ctl msu npu npufs
+all: test test_logdir ctl msu npu npufs flashpatch
 	./test
 	./test_logdir
 
@@ -212,3 +212,15 @@ cdread: rs_libs.a
 	python3 test_s573_cdread.py --main $(MAIN_TREE) --libs rs_libs.a --resolve-obj rs_resolve.o --work $(RS_WORK)-cd $(CD_PAIRS)
 
 .PHONY: cdread
+
+# Game-program changes on the way to the core (s573_flashpatch.c, 2026-12-21).
+FLASHPATCH_MUTS = S573_FLASHPATCH_MUT_NAIVE S573_FLASHPATCH_MUT_NO_UNDO
+test_flashpatch: test_s573_flashpatch.c ../s573_flashpatch.c ../s573_flashpatch.h
+	$(CC) $(CFLAGS) test_s573_flashpatch.c ../s573_flashpatch.c -o $@
+flashpatch: test_flashpatch
+	./test_flashpatch
+	@rc=0; for m in $(FLASHPATCH_MUTS); do \
+	  $(CC) $(CFLAGS) -D$$m test_s573_flashpatch.c ../s573_flashpatch.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if ./test_$$m >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  else echo "$$m: RED (good)"; fi; rm -f test_$$m; \
+	done; exit $$rc

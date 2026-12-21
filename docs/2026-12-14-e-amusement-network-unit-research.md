@@ -396,3 +396,56 @@ anything else -> the drive), its own chdir and format record; a format closes an
 empties only its own device. Bench: the start-up order of sessions 94/95 replayed
 in test_s573_npufs.c (RED under S573_NPUFS_MUT_ONE_DEVICE: 5 checks fail).
 Also: mount's request is fs[0x40] then dev[0x40] at 0x44 ("mount(pythonfs, atam:0,4G)").
+
+### Second run (sessions 96-97, 2026-12-21): the drive stays installed
+
+All 78 songs are on the drive after the install (1,229 files, 422,415,672 bytes) and
+still there after the play launcher ran; no format. The play disc finds them
+(`/stage/iNNNN/filelist.bin`, `data_ver.bin` for each), reads every `miNNNN.bin` into
+its music table, and checks their data files again at 140 s. No socket request at all.
+Select Music showed no new song.
+
+"DEVICE 7 NOT FOUND" is not the drive: it is the magnetic card reader (`0x8008b810`
+sets that line from the card-unit search `0x80099930`). With an install disc in the
+drive the test is skipped and the line just says COMPLETE (`0x80055ddc` = 1).
+
+## 10. Why the drive's songs are not listed, and the patch (2026-12-21)
+
+Every test for listing a song (`0x800fca00`, `0x800fccc4`, `0x800fce88`; the ranking
+lists `0x800f06a0`, `0x800f08e4`) has the same step:
+
+    if (!online() && is_hd_song(n)) skip;      jal 0x80028678 / jal 0x8004f988
+
+* `is_hd_song`: bit 6 of the music record's flags, set for all 78.
+* `online`: test-menu "use e-Amusement" on, not in session play, and network state 5
+  (`0x80166581`, state machine `0x8003c450`). It is a state of the MACHINE. No card or
+  account is part of it.
+* A second test (`0x8004fa7c`, flag bit 5 -> the ee'MALL setting and the list of songs
+  a player owns, `0x800b6be4`) IS per player -- but none of the 78 has bit 5.
+
+Run with the game's own code on the 78 records of the e-Amusement disc
+(`tools/dm10_song_filter_emu.py`):
+
+| Select Music, category mode 1 or 2 | songs let through |
+|---|---|
+| original, off line | 0 |
+| original, on line | 73 |
+| patched, off line | 73 |
+
+(In mode 0 it is 0 in all three; the other 5 records carry a flag that these modes skip
+on line too.)
+
+**The patch** (illegalmp3 asked for the songs by any means that works, accuracy not
+required): the `bnez v0,+5` after `online()` becomes `beq zero,zero,+5` in the five
+places. The boot program sums each 128 KB of flash per chip (`0x803029c0`: even bytes,
+odd bytes) against a table, so the branch's delay slot changes from one no-op to
+another (`0x00000440`) that puts both sums back: b1bfeb2d before and after; the branch
+alone gives 71bed72d.
+
+It is made in `support/s573/s573_flashpatch.c` while Main sends the .sav to the core and
+undone when a block is written back, so the .sav on disk is never changed. Only with
+`npu=1`, only for drmn10m.sav, only where the expected bytes are found. Tests:
+`make -C support/s573/tests flashpatch` (RED: _MUT_NAIVE, _MUT_NO_UNDO).
+
+Not known until it is played: whether a listed song loads and plays from the drive off
+line, and how long it takes to load. GF11 needs its own table.

@@ -140,6 +140,7 @@ stage_graft() {
         "$PROJ/support/s573/s573npu.cpp" \
         "$PROJ/support/s573/s573_npu.c" "$PROJ/support/s573/s573_npu.h" \
         "$PROJ/support/s573/s573_npufs.c" "$PROJ/support/s573/s573_npufs.h" \
+        "$PROJ/support/s573/s573_flashpatch.c" "$PROJ/support/s573/s573_flashpatch.h" \
         "$PROJ/support/s573/s573_wio.c" "$PROJ/support/s573/s573_wio.h" \
         "$PROJ/support/s573/s573_wio_cpu.c" "$PROJ/support/s573/s573_wio_cpu.h" \
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \
@@ -374,6 +375,24 @@ def p11(t):
     return after_includes(t, '\n/* support/s573/s573cdread.cpp: MODE1/2048 sectors made raw as they are read (System 573 only) */\n'
         'extern chd_error s573_chd_read_sector(chd_file *chd, int frame, int addr, int sector_size, uint8_t *dst, uint8_t *hunkbuf, int *hunknum);\n')
 patch('support/psx/psx.cpp', 's573_chd_read_sector', p11)
+
+# 12. the flash image (slot 4) on its way to and from the core (2026-12-21,
+#     support/s573/s573npu.cpp s573_flash_to_core / s573_flash_from_core): a few
+#     bytes of drummania 10thMIX's program are changed as the block is sent, and
+#     put back as one is written, so the .sav on disk stays the original.
+def p12(t):
+    rd = 'spi_block_write(buffer[disk] + offset, fio_size, sz);'
+    wr = 'spi_block_read(buffer[disk], fio_size, sz);\n\t\t\t\tDisableIO();\n'
+    for x in (rd, wr):
+        if t.count(x) != 1:
+            sys.exit('user_io.cpp: expected exactly one "%s", found %d' % (x, t.count(x)))
+    t = t.replace(rd, 's573_flash_to_core(disk, sd_image[disk].name, lba * blksz, buffer[disk] + offset, (int)sz);   // System 573 (gated inside)\n\t\t\t\t' + rd)
+    t = t.replace(wr, wr + '\t\t\t\ts573_flash_from_core(disk, sd_image[disk].name, lba * blksz, buffer[disk], (int)sz);   // System 573 (gated inside)\n')
+    if 'extern void s573mp3_poll(void);\n' not in t:
+        sys.exit('user_io.cpp: the s573mp3_poll declaration is missing (step 2 must run first)')
+    return t.replace('extern void s573mp3_poll(void);\n',
+                     'extern void s573mp3_poll(void);\nextern void s573_flash_to_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len);\nextern void s573_flash_from_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len);\n', 1)
+patch('user_io.cpp', 's573_flash_to_core', p12)
 PYEOF
   say "graft OK"
 }

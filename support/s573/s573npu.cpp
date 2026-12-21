@@ -34,6 +34,7 @@
 
 #include "s573_npu.h"
 #include "s573_npufs.h"
+#include "s573_flashpatch.h"
 
 extern void s573_logf(const char *fmt, ...);
 extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=1 */
@@ -170,4 +171,28 @@ void s573npu_poll(void)
         last_in = unit.pkts_in; last_out = unit.pkts_out; last_unknown = unit.unknown; last_up = unit.upload_bytes;
         next_summary_ms = now + 10000;
     }
+}
+
+/* ---- the hard-drive songs without the e-Amusement service (2026-12-21) --------
+ * Main serves the flash image (slot 4, the .sav) to the core through
+ * user_io_poll(); tools/build-hps-mp3.sh puts these two calls there. With npu=1
+ * the game gets a copy that lists its hard-drive songs while off line; the file
+ * keeps the original bytes (s573_flashpatch.h). Without npu=1, or for any other
+ * title or core, nothing is touched. */
+extern int s573_core_is_573(void);                          /* s573mp3.cpp */
+void s573_flash_to_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len)
+{
+    static int seen;
+    int n;
+    if (disk != 4 || !s573_opt_npu() || !s573_core_is_573()) return;
+    if (!ofs) seen = 0;
+    if (!(n = s573_flashpatch_read(name, ofs, buf, len))) return;
+    seen += n;
+    s573_logf("s573npu: %s: hard-drive songs listed without the e-Amusement service -- game patch at %06llx (%d of %d; the .sav is not changed)\n",
+              name, ofs, seen, s573_flashpatch_count(name));
+}
+void s573_flash_from_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len)
+{
+    if (disk != 4 || !s573_core_is_573()) return;           /* undone whatever npu= says now */
+    s573_flashpatch_write(name, ofs, buf, len);
 }
