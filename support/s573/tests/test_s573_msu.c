@@ -134,6 +134,46 @@ static void dm10(void)
     CHECK(!m.c[0].registered && strstr(msu_note(), "silent") != NULL, "10.001 s: dropped");
 }
 
+/* DM10 session 92 (2026-12-21): the OSD paused the game for ~9 minutes on the
+ * Select Music screen; the unit's clock ran on, dropped the cabinet after 10 s,
+ * and the resumed game got "Network error (3/--/--)". The unit's clock now stops
+ * with the core (msu_clock_step), so the same pause drops nobody. */
+static void pause_clock(void)
+{
+    static const uint8_t reg[] = { 0xc0, 0x0f,0x01, 0x02,0x0a, 'G','C','D','4','0','J','A','A', 0x11,0x01, 0xd5,0xc8, 0xc0 };
+    uint8_t out[2048];
+    uint64_t unit = 200000, wall = 5000, prev = 5000;
+    int k;
+    printf("-- a 9-minute core pause does not drop the cabinet (DM10, session 92)\n");
+    msu_init(&m);
+    msu_set_time(&m, (uint32_t)unit);
+    CHECK(feed(reg, sizeof reg) == 1, "registration taken");
+    pass(out);
+    CHECK(m.c[0].registered, "client 1 registered");
+    for (k = 0; k < 9 * 60 * 10; k++) {           /* 100 ms polls, the core paused throughout */
+        wall += 100;
+        unit = msu_clock_step(unit, prev, wall, 1); prev = wall;
+        msu_set_time(&m, (uint32_t)unit);
+        msu_tick(&m);
+    }
+    CHECK(m.c[0].registered, "after 9 minutes paused: still registered");
+    for (k = 0; k < 20; k++) {                    /* running again, 2 s, the cabinet still silent */
+        wall += 100;
+        unit = msu_clock_step(unit, prev, wall, 0); prev = wall;
+        msu_set_time(&m, (uint32_t)unit);
+        msu_tick(&m);
+    }
+    CHECK(m.c[0].registered, "2 s after the pause: still registered");
+    CHECK(unit - 200000 == 2000, "the unit's clock moved only while running (%u ms)", (unsigned)(unit - 200000));
+    for (k = 0; k < 90; k++) {                    /* 9 s more of real silence: the 10 s rule still holds */
+        wall += 100;
+        unit = msu_clock_step(unit, prev, wall, 0); prev = wall;
+        msu_set_time(&m, (uint32_t)unit);
+        msu_tick(&m);
+    }
+    CHECK(!m.c[0].registered, "11 s of running silence: dropped, as the unit does");
+}
+
 int main(void)
 {
     /* the game's frames, as captured (session 19) */
@@ -240,6 +280,7 @@ int main(void)
     CHECK(n == 0, "no answer");
 
     dm10();
+    pause_clock();
 
     if (errors == 0) printf("RESULT: PASS (s573_msu)\n");
     else printf("RESULT: FAIL (s573_msu, %d errors)\n", errors);

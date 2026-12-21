@@ -5,6 +5,7 @@
 //     in order, one per rx_take
 //   * detach empties the down FIFO; overflow of either FIFO is sticky and cleared
 //     by word1 clr_ovf
+//   * word1 bit 15 carries the core's pause (SIO1_MUT_NO_PAUSED: RED)
 `timescale 1ns/1ps
 module tb_s573_sio1_link;
     reg clk = 0; always #15 clk = ~clk;
@@ -13,12 +14,13 @@ module tb_s573_sio1_link;
     wire rx_valid; wire [7:0] rx_byte; reg rx_take = 0;
     reg stb = 0; reg [9:0] idx = 0; reg [15:0] din = 0; wire [15:0] dout;
     wire attached;
+    reg paused = 0;
     integer errors = 0, i;
     reg [15:0] w;
 
     s573_sio1_link dut(.clk(clk), .rst(rst), .tx_stb(tx_stb), .tx_byte(tx_byte),
         .rx_valid(rx_valid), .rx_byte(rx_byte), .rx_take(rx_take), .dtr(1'b1), .rts(1'b0),
-        .stb(stb), .idx(idx), .din(din), .dout(dout), .attached(attached));
+        .stb(stb), .idx(idx), .din(din), .dout(dout), .paused(paused), .attached(attached));
 
     task check(input c, input [8*64-1:0] m);
         begin if (c) $display("  ok: %0s", m); else begin $display("FAIL: %0s", m); errors = errors + 1; end end
@@ -80,6 +82,15 @@ module tb_s573_sio1_link;
         word(1, 16'h8002, w);
         word(0, 16'h0066, w);
         check(w[11] == 0, "clr_ovf clears it");
+        // word 1 bit 15: the core's pause, for the unit stand-in's clock (2026-12-21)
+        paused = 0;
+        word(10'd0, 16'h0000, w); word(10'd1, 16'h0000, w);
+        check(w[15] == 1'b0, "word1 bit 15 = 0 while running");
+        paused = 1;
+        word(10'd0, 16'h0000, w); word(10'd1, 16'h0000, w);
+        check(w[15] == 1'b1, "word1 bit 15 = 1 while the core is paused");
+        check(w[10:0] <= 11'd1024, "word1 still carries dn_free");
+        paused = 0;
         if (errors == 0) $display("RESULT: PASS (s573_sio1_link)"); else $display("RESULT: FAIL (s573_sio1_link, %0d)", errors);
         $finish;
     end

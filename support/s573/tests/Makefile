@@ -124,7 +124,10 @@ msu: test_msu
 	./test_msu
 	@$(CC) $(CFLAGS) -DMSU_TEST_RED test_s573_msu.c ../s573_msu.c -o test_msu_red; \
 	if ./test_msu_red >/dev/null 2>&1; then echo "MSU_TEST_RED: *** STILL PASSES ***"; rm -f test_msu_red; exit 1; \
-	else echo "MSU_TEST_RED: RED (good)"; rm -f test_msu_red; fi
+	else echo "MSU_TEST_RED: RED (good)"; rm -f test_msu_red; fi; \
+	$(CC) $(CFLAGS) -DS573_MUT_MSU_PAUSE_CLOCK test_s573_msu.c ../s573_msu.c -o test_msu_mut; \
+	if ./test_msu_mut >/dev/null 2>&1; then echo "S573_MUT_MSU_PAUSE_CLOCK: *** STILL PASSES ***"; rm -f test_msu_mut; exit 1; \
+	else echo "S573_MUT_MSU_PAUSE_CLOCK: RED (good)"; rm -f test_msu_mut; fi
 
 # The e-Amusement network unit stand-in (s573_npu.c) against a model of the slot-2
 # window and the game's own driver (2026-12-14). Each mutation restores a defect

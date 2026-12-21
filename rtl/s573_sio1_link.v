@@ -49,6 +49,13 @@ module s573_sio1_link (
     input  wire [15:0] din,
     output reg  [15:0] dout,
 
+    // the PSX core is paused (psx_top isPaused: OSD open with "Pause when OSD open",
+    // or the pause button). Word 1 bit 15 carries it to the HPS, whose Multisession
+    // Unit stand-in stops its clock while it is set: the unit drops a cabinet silent
+    // for 10 s, and a pause is no silence (DM10 "Network error (3/--/--)" after a
+    // 9-minute OSD pause, session 92, 2026-12-21).
+    input  wire        paused,
+
     output reg         attached
 );
     reg up_ovf, dn_ovf;
@@ -95,7 +102,11 @@ module s573_sio1_link (
     always @(*) begin
         case (idx)
             10'd0:   dout = {1'b1, attached, dtr, rts, up_ovf, dn_ovf, up_cnt_sat};
+`ifdef SIO1_MUT_NO_PAUSED
             10'd1:   dout = {5'd0, dn_free};
+`else
+            10'd1:   dout = {paused, 4'd0, dn_free};
+`endif
             default: dout = {up_hv, 7'd0, up_hv ? up_head : 8'h00};
         endcase
     end

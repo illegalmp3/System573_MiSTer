@@ -583,3 +583,14 @@ void msu_tick(msu_t *m)
         if (c->sp.ev) { c->sp.ev = 0; c->sp.end_due = 1; }
     }
 }
+
+uint64_t msu_clock_step(uint64_t unit_ms, uint64_t prev_wall, uint64_t wall, int paused)
+{
+#ifdef S573_MUT_MSU_PAUSE_CLOCK
+    (void)paused;                                /* the clock runs through a pause */
+    if (prev_wall) unit_ms += wall - prev_wall;
+#else
+    if (prev_wall && !paused) unit_ms += wall - prev_wall;
+#endif
+    return unit_ms;
+}

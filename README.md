@@ -57,7 +57,7 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 
 | Title | MAME set | State |
 |---|---|---|
-| DDR Solo Bass Mix | `ddrsbm` | credit |
+| DDR Solo Bass Mix | `ddrsbm` | credit; arrow/music sync varies from song to song (known issue, below) |
 | DDR Solo 2000 | `ddrs2k` | credit (attract demo cuts off early) |
 | DDR 3rd Mix (Japan) | `ddr3mj` | credit |
 | DDR 3rd Mix (Asia) | `ddr3ma` | installs and boots |
@@ -77,6 +77,15 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn8m` (7th: the power-up, `drmn7m`), `drmn9ma`, `pcnfrk4mk`/`7m`/`8m` | boot to attract |
 | DrumMania 7th Mix (Ver. JAA), 9th Mix Ver. JAB | `drmn7ma`, `drmn9m` | launcher added, not yet run on hardware |
 | Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; some others played to a credit (which ones was not recorded) |
+
+**Known issue -- DDR Solo Bass Mix (`ddrsbm`) timing:** the arrows' sync to the music
+is not the same on every song (some feel early, some late), with either 573 MP3 Board
+setting. The core starts the music and the game's song counter at the same points on
+every song (traced 2026-12-21: the counter starts 39.3-39.6 ms after the first sound,
+the same as in the other DDR titles), so the difference is in how this title times its
+charts, which is not understood yet. Its Select Music previews also leave a few
+seconds of quiet before they repeat; the core restarts them within 25 ms of the
+clip's end, so the quiet is believed to be part of the clips.
 
 Not supported: the analog-I/O-board titles (DDR 1st/2nd Mix and others) -- they play
 their music as CD audio, which the core does not have yet -- and anything needing

@@ -267,3 +267,21 @@ re-arm points), wired to s573_mp3_credit in emu.sv. Bench tb_s573_mp3_rearm (k57
 s573_mp3_credit + the HPS's reports through the preview restart, both models), RED under
 MB_MUT_A_CREDIT_CFGEPOCH. This should have been simulated with 6d100fd; it was not, and
 the bench now covers it.
+
+### Session 91/92 (2026-12-21, 90c9885)
+
+* ddr4mps previews loop in both models (illegalmp3).
+* ddrsbm: previews restart 21-23 ms after the clip's END/STRM- in both models (B
+  288864.6 -> 288887.2 ms; A 280540.8 -> 280561.8), the clip ~18.96 s; illegalmp3 hears
+  3-4 s of quiet before the repeat -- believed to be in the clip (not decoded to check).
+  Song-to-song sync differences in ddrsbm (both models): counter start after the first
+  sample 39.29-39.62 ms over 6 songs in A; music 2.9-5.9 ms after STRM+. Recorded as a
+  README known issue.
+* DM10 "Network error (3/--/--)" after a 9-minute OSD pause (session 92, 201.5-760.4 s):
+  the Multisession Unit stand-in (s573msu) ran on wall time through the pause and its
+  10 s silence rule (GXA25PWB.EBF 0x800009b8) dropped the cabinet; the resumed game's
+  frames were ignored ("type ff from unregistered client 1"). Fix: s573_sio1_link word 1
+  bit 15 = the core's pause (psx isPaused); the HPS stops the unit's clock while it is
+  set (msu_clock_step). Host: test_s573_msu "a 9-minute core pause", RED under
+  S573_MUT_MSU_PAUSE_CLOCK; bench tb_s573_sio1_link word1 bit 15 (RED with
+  SIO1_MUT_NO_PAUSED).

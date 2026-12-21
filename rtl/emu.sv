@@ -841,6 +841,7 @@ wire        sio1_stb;
 wire [9:0]  sio1_idx;
 wire [15:0] sio1_din, sio1_dout;
 wire        sio1_attached;
+wire        sio1_core_paused;      // = isPaused (declared with the pause logic below)
 
 s573_sio1_link u_sio1_link (
 	.clk(clk_1x), .rst(reset),
@@ -848,6 +849,7 @@ s573_sio1_link u_sio1_link (
 	.rx_valid(sio1_rx_valid), .rx_byte(sio1_rx_byte), .rx_take(sio1_rx_take),
 	.dtr(sio1_dtr), .rts(sio1_rts),
 	.stb(sio1_stb), .idx(sio1_idx), .din(sio1_din), .dout(sio1_dout),
+	.paused(sio1_core_paused),
 	.attached(sio1_attached)
 );
 
@@ -1329,6 +1331,7 @@ reg paused = 0;
 reg [9:0] unpause = 0;
 reg status1_1;
 wire isPaused;
+assign sio1_core_paused = isPaused;
 
 reg [20:0] aliveCnt = 0;
 reg heartbeat_1 = 0;

@@ -120,13 +120,26 @@ static void decide(void)
     s573_logf("s573msu: %s: %s\n", stem, fitted ? "Multisession Unit fitted (cable attached)" : "no unit (line monitor only)");
 }
 
+/* The unit's clock. The real unit is a box of its own, but a pause stops the
+ * whole emulated machine: while the core is paused (CMD_573_SIO1 word 1 bit 15,
+ * s573_sio1_link `paused`) the unit's time stands still too. Otherwise its
+ * "cabinet silent for 10 s -- dropped" rule (0x800009b8) fires during any pause
+ * over 10 s and the game, resumed, gets "Network error (3/--/--)" (DM10, session
+ * 92, 2026-12-21: a 9-minute OSD pause on the Select Music screen). */
+static uint64_t unit_ms = 0, unit_wall_prev = 0, paused_since = 0;
+static int      core_paused = 0;
+
 void s573msu_poll(void)
 {
     uint16_t s, w;
     uint8_t  raw[MAX_PER_POLL];
     static uint8_t down[3 * 2048];
     int      n, i, got = 0, nd = 0, id;
-    uint64_t now = mono_ms();
+    uint64_t wall = mono_ms(), now;
+
+    unit_ms = msu_clock_step(unit_ms, unit_wall_prev, wall, core_paused);
+    unit_wall_prev = wall;
+    now = unit_ms;                            /* the unit's time, below */
 
     if (old_rtl) return;
 
@@ -138,8 +151,8 @@ void s573msu_poll(void)
         if (!cd) cd = "";
         if (decided && strcmp(cd, cd_seen) != 0) { decided = 0; decide_after_ms = 0; }
         if (!decided) {
-            if (!decide_after_ms) decide_after_ms = now + 10000;
-            if (*cd || now >= decide_after_ms) {
+            if (!decide_after_ms) decide_after_ms = wall + 10000;
+            if (*cd || wall >= decide_after_ms) {
                 snprintf(cd_seen, sizeof cd_seen, "%s", cd);
                 decide();
                 msu_init(&unit);
@@ -165,7 +178,15 @@ void s573msu_poll(void)
         int want = decided && fitted;
         if (want != !!(s & ST_ATTACHED) || (s & (ST_UP_OVF | ST_DN_OVF)))
             w1 = (uint16_t)(0x8000 | ((s & (ST_UP_OVF | ST_DN_OVF)) ? 2 : 0) | (want ? 1 : 0));
-        spi_w(w1);
+        {
+            uint16_t r1 = spi_w(w1);
+            int p = (r1 >> 15) & 1;            /* 0 on a core without the bit: as before */
+            if (p && !core_paused) paused_since = wall;
+            if (!p && core_paused && decided && fitted)
+                s573_logf("s573msu: core paused for %.1f s -- the unit's clock stood still\n",
+                          (double)(wall - paused_since) / 1000.0);
+            core_paused = p;
+        }
         {
             static int said = -1;              /* the core holds reset for a while: say it once */
             int is = !!(s & ST_ATTACHED);
@@ -240,7 +261,7 @@ void s573msu_poll(void)
         }
     }
 
-    if (now >= next_summary_ms) {
+    if (wall >= next_summary_ms) {
         if (win_bytes || win_frames_out)
             s573_logf("s573msu: 10 s: %u bytes from the 573 (%u frames to the unit), %u frames back; "
                       "session %u bytes, %u bad frames, %u session-play requests answered, "
@@ -249,6 +270,6 @@ void s573msu_poll(void)
                       unit.session_msgs, unit.unknown, unit.last_unknown, unit.retransmits, unit.timeouts,
                       logged_bytes >= LOG_BUDGET ? "; full logging stopped at 512 KB" : "");
         win_bytes = win_frames_in = win_frames_out = 0;
-        next_summary_ms = now + 10000;
+        next_summary_ms = wall + 10000;
     }
 }

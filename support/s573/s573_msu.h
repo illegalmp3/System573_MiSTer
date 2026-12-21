@@ -87,6 +87,11 @@ void msu_init(msu_t *m);
 
 /* the unit's clock, in ms; set it before msu_rx_byte / msu_poll */
 static inline void msu_set_time(msu_t *m, uint32_t ms) { m->now = ms; }
+/* The unit's clock across a core pause (2026-12-21): advance `unit_ms` by the
+ * wall time since `prev_wall` unless the core was paused, and return it. A pause
+ * stops the whole emulated machine, the unit with it; its 10 s silence rule must
+ * not see a pause. */
+uint64_t msu_clock_step(uint64_t unit_ms, uint64_t prev_wall, uint64_t wall, int paused);
 
 /* One byte from the 573. Returns 1 when it completed a frame that the unit took
  * (good FCS, addressed to the unit); the messages in it have been handled. */
