@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "s573_npu.h"
+#include "s573_npufs.h"
 
 #define MEM_BASE   0x80000000u
 #define MEM_PAGES  4096u                 /* 16 MB of 4 KB pages */
@@ -305,8 +306,13 @@ static void on_packet(npu_t *u, const uint8_t *p, int len)
         q_packet(u, 0x00, id, r, 4);
         break;
     }
-    default: {                                 /* sockets 0x20-0x3a, files 0x40-0x54: stage 2 */
+    default: {                                 /* sockets 0x20-0x3a, files 0x40-0x54 */
         static const uint8_t err[4] = { 0xff, 0xff, 0xff, 0xff };
+        static uint8_t rep[NPUFS_REPLY_MAX];
+        if (u->fs) {
+            int n = npufs_request((npufs_t *)u->fs, type, pl, len, rep);
+            if (n >= 0) { q_packet(u, 0x00, id, rep, n); break; }
+        }
         u->unknown++;
         if (type != u->last_unknown)
             snprintf(u->note, sizeof u->note, "npu: type %02x (%s) not served yet -- answered -1", type,

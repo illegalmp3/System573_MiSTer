@@ -7,7 +7,7 @@ MUTS     = S573_MUT_WROTE_MASK15 S573_MUT_FREE_MASK15 S573_MUT_APPLY_NOFLUSH \
            S573_MUT_SNAC_BYTES S573_MUT_SNAC_NARROW \
            S573_MUT_B_NO_FALL_FLUSH S573_MUT_B_END_REARM S573_MUT_NO_2N1 S573_MUT_B_ODD_CREDIT S573_MUT_B_IDLE_EARLY S573_MUT_B_NO_REPRIME S573_MUT_A_EPOCH_HEUR
 
-all: test test_logdir ctl msu npu
+all: test test_logdir ctl msu npu npufs
 	./test
 	./test_logdir
 
@@ -133,12 +133,25 @@ msu: test_msu
 # window and the game's own driver (2026-12-14). Each mutation restores a defect
 # (the last one was found by this test) and must turn it RED.
 NPU_MUTS = S573_NPU_MUT_HS_ECHO S573_NPU_MUT_LINK_PLAIN S573_NPU_MUT_NO_PING S573_NPU_MUT_RESET_EATS_CTL
-test_npu: test_s573_npu.c ../s573_npu.c ../s573_npu.h
-	$(CC) $(CFLAGS) test_s573_npu.c ../s573_npu.c -o $@
+test_npu: test_s573_npu.c ../s573_npu.c ../s573_npu.h ../s573_npufs.c ../s573_npufs.h
+	$(CC) $(CFLAGS) test_s573_npu.c ../s573_npu.c ../s573_npufs.c -o $@
 npu: test_npu
 	./test_npu
 	@rc=0; for m in $(NPU_MUTS); do \
-	  $(CC) $(CFLAGS) -D$$m test_s573_npu.c ../s573_npu.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  $(CC) $(CFLAGS) -D$$m test_s573_npu.c ../s573_npu.c ../s573_npufs.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
+	  if ./test_$$m >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
+	  else echo "$$m: RED (good)"; fi; rm -f test_$$m; \
+	done; exit $$rc
+
+# The network unit's hard drive in a folder (s573_npufs.c, stage 2, 2026-12-21):
+# requests and replies as the unit's handlers lay them out.
+NPUFS_MUTS = S573_NPUFS_MUT_BIG_ENDIAN S573_NPUFS_MUT_POSIX_FLAGS S573_NPUFS_MUT_READ_NO_DATA
+test_npufs: test_s573_npufs.c ../s573_npufs.c ../s573_npufs.h
+	$(CC) $(CFLAGS) test_s573_npufs.c ../s573_npufs.c -o $@
+npufs: test_npufs
+	./test_npufs
+	@rc=0; for m in $(NPUFS_MUTS); do \
+	  $(CC) $(CFLAGS) -D$$m test_s573_npufs.c ../s573_npufs.c -o test_$$m 2>/dev/null || { echo "$$m: BUILD FAIL"; rc=1; continue; }; \
 	  if ./test_$$m >/dev/null 2>&1; then echo "$$m: *** STILL PASSES - not tested ***"; rc=1; \
 	  else echo "$$m: RED (good)"; fi; rm -f test_$$m; \
 	done; exit $$rc

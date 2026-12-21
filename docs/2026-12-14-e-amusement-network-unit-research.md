@@ -303,3 +303,72 @@ Simulated, not yet built or run on the console.
 Expected on the console with `npu=1` (stage 1): the game gets through its network unit
 start-up; what it does next with its socket and file requests answered "error" is the
 first thing the log will show. Without `npu=1` nothing changes.
+
+## 9. Stage 2 (2026-12-21, branch mp3-dio-2024): the hard drive in a folder
+
+Goal set by illegalmp3: the e-Amusement-locked songs playable, by any means that
+works -- accuracy to the cabinet is not required. Plan, simplest first: (1) the
+unit's hard drive as a folder, filled by the game's own data install from the
+e-Amusement disc; see whether the songs are offered with no server; (2) only if
+not, a local stand-in for the server (eamold, or a few fixed answers); (3) a game
+patch only as a last resort.
+
+What the game does at start-up (DM10, GAME.DAT program at 0x80010000):
+`mt_hd_init` (0x80055e40) calls `ebfs_initialize` (type 0x40), formats the local
+`ram:80500000,9M` PythonFS, mounts `atam:` ("atam:0,4G", fs "pythonfs"), reads
+devctl 2 of `atam:` into 0x20 bytes and checks it against its own format arguments
+{8, 1, 1, 2, 0x4000} (GAME.DAT 0x8013971c): `{(sectors - a0) / (a1 + a2), a1, a2,
+a4 >> 9}` with sectors from "4G" (4 << 21). A failed mount or a mismatch makes it
+format the drive and mount again. Session 92 (stage 1, everything answered -1):
+0x37, then 0x40 -> -1 ("ebfs_initialize() failed"), then 0x4d.
+
+Request layouts, from the unit's handlers (payload offsets; all words
+little-endian on the wire, the unit swaps):
+
+| type | call | request | reply |
+|---|---|---|---|
+| 0x37 | (socket layer) set a 16-bit size, at least 0x400 (0x8010ea98) | u32 | 0 |
+| 0x40 | FileSystem_Initialize (0x8010f19c) | u32, u32 | int |
+| 0x41 | open (0x8010f25c) | name[0x100], flags, mode | int fd |
+| 0x42 | close (0x8010f320) | fd | int |
+| 0x43 | read (0x8010f3b4) | fd, n | int, then the data (reply 4 + n) |
+| 0x44 | write (0x8010f488) | fd, n, data | int |
+| 0x45 | lseek (0x8010f548) | fd, offset, whence | int |
+| 0x46 | ioctl (0x8010f630) | fd, cmd, arglen, buflen, args | int, buf -- not served (-22), not seen yet |
+| 0x47 / 0x48 | dopen / dclose (0x8010f820 / 0x8010f890) | name[0x100] / fd | int |
+| 0x49 | dread (0x8010f924) | fd | int, iox_dirent_t (0x144): reply 0x148 |
+| 0x4a / 0x4c | remove / rmdir | name[0x100] | int |
+| 0x4b | mkdir (0x8010fb30) | name[0x100], mode | int |
+| 0x4d | getstat (0x8010fc3c) | name[0x100] | int, iox_stat_t (0x40): reply 0x44 |
+| 0x4e | chstat (0x8010fdb8) | name[0x100], stat (0x40), mask | int |
+| 0x4f | rename (0x8010ff54) | old[0x100], new[0x100] | int |
+| 0x50 | chdir (0x8010ffcc) | name[0x100] | int |
+| 0x51 | mount (0x8011003c) | dev[0x40], arglen, fs[0x40], flag, args | int |
+| 0x52 | umount (0x80110160) | name[0x40] | int |
+| 0x53 | devctl (0x801101d0) | name[0x40], cmd, arglen, buflen, args | int, buf (reply 4 + buflen) |
+| 0x54 | format (0x8011039c) | dev[0x40], fs[0x40], arglen, args | int |
+
+iox_stat_t = mode, attr, size, ctime[8], atime[8], mtime[8], hisize, private[6];
+mode 0x1000 = folder, 0x2000 = file (iomanX). Open flags 1/2/3, 0x100 append,
+0x200 create, 0x400 truncate, 0x800 exclusive: DM10's installer opens with 0x602
+(0x8011bc78). Errors are negative errno; the installer treats a getstat of -2 as
+"not there yet" (0x8011ba70).
+
+Built: `support/s573/s573_npufs.c` serves all of these from
+`games/System573/<title>.hdd/` (`drmn10m.hdd`, `gtfrk11m.hdd`); a format empties
+the folder and keeps the format arguments in `.npufs-format`, which mount and
+devctl read back. Names lose their device prefix ("atam0:/stage/..." ->
+`<folder>/stage/...`); ".." is refused. Every request except reads and writes is
+logged (`s573npu: fs ...`); reads and writes are summed per file at close.
+Tests: `make -C support/s573/tests npufs` (layouts and DM10's own start-up check;
+RED under S573_NPUFS_MUT_BIG_ENDIAN, _POSIX_FLAGS, _READ_NO_DATA) and `npu` (a file
+written and read back through the ring, the largest reply 0x1100 bytes);
+`sim/s573_npu_replay` replays that trace on the RTL window.
+
+The e-Amusement disc is booted by a second launcher with the same flash, cassette
+and save as the play launcher and MAME's `pcnfrk10m/d40jca02.chd` as its disc.
+Its GAME.DAT program is nearly the play disc's (two strings differ; the play disc
+is dated 2004-03-25, the e-Amusement disc 2004-03-19); both hold the data
+installer ("- DATA INSTALLATION MODE -", "Now installing <%04d>...", files written
+as /stage/i%04d/...). Not known yet, to be read from the log: what the install
+does to the flash, and whether the play disc lists the drive's songs.

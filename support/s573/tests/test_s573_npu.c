@@ -12,8 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <stdint.h>
 #include "../s573_npu.h"
+#include "../s573_npufs.h"
 
 static int fails;
 #define CHECK(c, ...) do { if (c) { printf("  ok: "); printf(__VA_ARGS__); printf("\n"); } \
@@ -414,6 +416,53 @@ static void run(const char *name, unsigned seed, unsigned odds)
         uint8_t pl[12] = { 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };   /* socket(2, 1, 1) */
         rc = rpc(0x2e, pl, 12, &r);
         CHECK(rc == 0 && r.len == 4 && r.d[0] == 0xff, "%s: a socket call is answered (-1, stage 1)", name);
+    }
+    /* stage 2: the hard drive behind the packets -- a file written and read back
+     * through the ring, the read's reply the largest packet the game takes */
+    {
+        static npufs_t FS;
+        static uint8_t pl[8 + 0x1000];
+        char root[128];
+        int32_t fd, k, i, ok = 1;
+        snprintf(root, sizeof root, "/tmp/npu-ring-%d/t.hdd", (int)getpid());
+        npufs_init(&FS, root);
+        U.fs = &FS;
+        memset(pl, 0, 8);
+        rc = rpc(0x40, pl, 8, &r);                                 /* FileSystem_Initialize first, as the game */
+        CHECK(rc == 0 && r.len == 4 && r.d[0] == 0, "%s: initialize through the ring: 0", name);
+        memset(pl, 0, 0x108); strcpy((char *)pl, "atam0:/big.bin");
+        pl[0x100] = 0x02; pl[0x101] = 0x06;                       /* 0x602 (DM10 0x8011bc78) */
+        rc = rpc(0x41, pl, 0x108, &r);
+        fd = rc == 0 && r.len == 4 ? (int32_t)(r.d[0] | r.d[1] << 8 | r.d[2] << 16 | (uint32_t)r.d[3] << 24) : -1;
+        CHECK(fd >= 0, "%s: open through the ring: fd %d", name, (int)fd);
+        for (k = 0; k < 2 && fd >= 0; k++) {
+            pl[0] = (uint8_t)fd; pl[1] = pl[2] = pl[3] = 0;
+            pl[4] = 0x00; pl[5] = 0x10; pl[6] = pl[7] = 0;               /* 0x1000 */
+            for (i = 0; i < 0x1000; i++) pl[8 + i] = (uint8_t)(k * 0x1000 + i);
+            rc = rpc(0x44, pl, 8 + 0x1000, &r);
+            if (!(rc == 0 && r.len == 4 && r.d[0] == 0x00 && r.d[1] == 0x10)) ok = 0;
+        }
+        CHECK(ok, "%s: two 0x1000-byte writes through the ring", name);
+        pl[0] = (uint8_t)fd; memset(pl + 1, 0, 3);
+        rc = rpc(0x42, pl, 4, &r);                                          /* close, reopen for reading */
+        memset(pl, 0, 0x108); strcpy((char *)pl, "atam0:/big.bin"); pl[0x100] = 1;
+        rc = rpc(0x41, pl, 0x108, &r);
+        fd = rc == 0 && r.len == 4 ? (int32_t)(r.d[0] | r.d[1] << 8 | r.d[2] << 16 | (uint32_t)r.d[3] << 24) : -1;
+        pl[0] = (uint8_t)fd; memset(pl + 1, 0, 3); memset(pl + 4, 0, 8);   /* lseek(fd, 0, SET) */
+        rc = rpc(0x45, pl, 12, &r);
+        CHECK(fd >= 0 && rc == 0 && r.len == 4 && r.d[0] == 0, "%s: reopened for reading, lseek 0", name);
+        pl[4] = 0x00; pl[5] = 0x20; pl[6] = pl[7] = 0;                       /* read 0x2000 -> cut to 0x10fc */
+        rc = rpc(0x43, pl, 8, &r);
+        ok = rc == 0 && r.len == NPUFS_REPLY_MAX && r.d[0] == 0xfc && r.d[1] == 0x10;
+        for (i = 0; ok && i < 0x10fc; i++) if (r.d[4 + i] != (uint8_t)i) ok = 0;
+        CHECK(ok, "%s: a read of 0x10fc bytes comes back whole (reply %d bytes)", name, r.len);
+        memset(pl, 0, 0x100); strcpy((char *)pl, "atam0:/big.bin");
+        rc = rpc(0x4d, pl, 0x100, &r);
+        CHECK(rc == 0 && r.len == 0x44 && r.d[0] == 0 && r.d[12] == 0x00 && r.d[13] == 0x20, "%s: getstat through the ring: size 0x2000", name);
+        U.fs = 0;
+        npufs_close_all(&FS);
+        snprintf(root, sizeof root, "rm -rf /tmp/npu-ring-%d", (int)getpid());
+        if (system(root)) {}
     }
     CHECK(U.pings_back >= 1, "%s: the game answered the unit's ping (%u)", name, (unsigned)U.pings_back);
     CHECK(!link_err, "%s: no link error", name);

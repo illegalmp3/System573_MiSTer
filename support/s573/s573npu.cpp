@@ -11,9 +11,14 @@
  * STAGE 1 (2026-12-14), OPT-IN: the unit is plugged in only for gtfrk11m and
  * drmn10m, and only when /media/fat/s573mp3.debug has the line `npu=1`. It brings
  * the unit up as the game expects -- reset, handshake, link self test, upload and
- * start of the unit's program, its first ping, its identity -- and answers the
- * game's socket and file requests with an error, which the log lists. With no
- * `npu=1` the slot stays empty, exactly as before.
+ * start of the unit's program, its first ping, its identity.
+ *
+ * STAGE 2 (2026-12-21): the unit's hard drive is a folder beside the title's
+ * files, games/System573/<title>.hdd/ (s573_npufs.c): the game formats it,
+ * installs its e-Amusement song data into it from the e-Amusement disc and reads
+ * it back. Every file request is logged (`s573npu: fs ...`). Other socket requests
+ * are still answered with an error. With no `npu=1` the slot stays empty, exactly
+ * as before.
  *
  * Docs: docs/2026-12-14-e-amusement-network-unit-research.md.
  * Released under the GNU GPL v2.
@@ -28,6 +33,7 @@
 #include "../../menu.h"      /* GetIdx_S: the CD image Main mounted */
 
 #include "s573_npu.h"
+#include "s573_npufs.h"
 
 extern void s573_logf(const char *fmt, ...);
 extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=1 */
@@ -36,6 +42,12 @@ extern const char *s573_resolve_cd_set(const char *cd);    /* s573resolve.cpp */
 /* MAME ksys573.cpp: `// KONAMI_573_NETWORK_PCB_UNIT(config, "k573npu");` in the
  * gtfrk11m and drmn10m machine configs (also gtfrk10m / drmn9m, not yet read). */
 static const char *const unit_titles[] = { "gtfrk11m", "drmn10m", 0 };
+/* the discs of those sets, for a launcher that mounts a disc by its own name (the
+ * e-Amusement data disc, MAME region "install"): disc -> title */
+static const char *const unit_discs[][2] = {
+    { "d39jaa02", "gtfrk11m" }, { "d39jba02", "gtfrk11m" },
+    { "d40jaa02", "drmn10m" },  { "d40jca02", "drmn10m" }, { 0, 0 }
+};
 
 static uint64_t mono_ms(void)
 {
@@ -45,6 +57,8 @@ static uint64_t mono_ms(void)
 }
 
 static npu_t    unit;
+static npufs_t  drive;
+static char     drive_title[64];
 static int      inited, old_rtl, decided, fitted;
 static char     cd_seen[1024];
 static uint64_t decide_after_ms, next_summary_ms;
@@ -70,14 +84,30 @@ static void decide(void)
         e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
         if (n >= sizeof stem) n = sizeof stem - 1;
         memcpy(stem, b, n); stem[n] = 0;
-        for (i = 0; unit_titles[i]; i++) if (!strcmp(stem, unit_titles[i])) title = 1;
+        for (i = 0; unit_titles[i]; i++) if (!strcmp(stem, unit_titles[i])) { title = 1; snprintf(drive_title, sizeof drive_title, "%s", stem); }
+        for (i = 0; unit_discs[i][0]; i++) if (!strcmp(stem, unit_discs[i][0])) { title = 1; snprintf(drive_title, sizeof drive_title, "%s", unit_discs[i][1]); }
     } else {
         snprintf(stem, sizeof stem, "%s", "(no CD)");
     }
     fitted = title && s573_opt_npu();
     if (title)
         s573_logf("s573npu: %s: e-Amusement network unit %s\n", stem,
-                  fitted ? "plugged into PCMCIA slot 2 (npu=1, stage 1)" : "NOT plugged in (add npu=1 to s573mp3.debug to try it)");
+                  fitted ? "plugged into PCMCIA slot 2 (npu=1, stage 2)" : "NOT plugged in (add npu=1 to s573mp3.debug to try it)");
+    if (fitted) {
+        /* the drive: <...>/games/System573/<title>.hdd, beside the title's files
+         * (Main's CD path is relative to /media/fat: ../usb1/games/System573/x.chd) */
+        char root[400];
+        const char *g = strstr(cd, "/System573/");
+        if (g) snprintf(root, sizeof root, "/media/fat/%.*s/System573/%s.hdd", (int)(g - cd), cd, drive_title);
+        else snprintf(root, sizeof root, "/media/fat/games/System573/%s.hdd", drive_title);
+        npufs_close_all(&drive);
+        npufs_init(&drive, root);
+        drive.verbose = 1;
+        unit.fs = &drive;
+        s573_logf("s573npu: hard drive: %s\n", root);
+    } else {
+        unit.fs = 0;
+    }
 }
 
 void s573npu_poll(void)
@@ -114,6 +144,14 @@ void s573npu_poll(void)
         old_rtl = 1;
         s573_logf("s573npu: this core has no network unit window (CMD 0x65 unanswered) -- off\n");
         return;
+    }
+    {                                               /* the file requests, as the game made them */
+        const char *l = npufs_take_log(&drive), *e;
+        while (*l) {
+            e = strchr(l, '\n'); if (!e) e = l + strlen(l);
+            s573_logf("s573npu: fs %.*s\n", (int)(e - l), l);
+            l = *e ? e + 1 : e;
+        }
     }
     while (*(nt = npu_take_note(&unit))) {
         s573_logf("s573%s\n", nt);

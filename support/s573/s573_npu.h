@@ -9,8 +9,10 @@
  *
  * Stage 1 (this file): the bring-up -- reset, the nibble handshake, the link self
  * test, the upload of the unit's program and its start, the unit's first ping, and
- * the identity reads (serial number, MAC, hard drive present). Sockets (types
- * 0x20-0x3a) and files (0x40-0x54) are answered with an error for now.
+ * the identity reads (serial number, MAC, hard drive present).
+ * Stage 2: files (0x40-0x54) and 0x37 go to the hard drive in a folder
+ * (s573_npufs.c) when npu_t.fs is set. Other sockets (0x20-0x3a) are answered
+ * with an error.
  *
  * Pure C, no I/O: npu_service() runs one exchange with the fabric through the
  * word callback in npu_io_t (s573npu.cpp passes SPI; the host test a model).
@@ -68,6 +70,8 @@ typedef struct {
     uint32_t exec_addr;
     uint8_t  last_unknown;
     char     note[160];
+    /* the hard drive (s573_npufs.h), or 0: file requests are then answered -1 */
+    void    *fs;
 } npu_t;
 
 /* the fabric, one word at a time: xfer sends `dn` and returns what came up with it */

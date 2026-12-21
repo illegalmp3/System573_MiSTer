@@ -509,7 +509,7 @@ emu_ddrsbm_wiring: | $(BUILD)
 # access with the value its model returned; tb_s573_npu_replay replays it on the RTL.
 NPU_TEST_DIR := ../support/s573/tests
 s573_npu_replay: | $(BUILD)
-	@if ! $(CC) -std=gnu99 -O1 -o $(BUILD)/test_s573_npu $(NPU_TEST_DIR)/test_s573_npu.c ../support/s573/s573_npu.c 2> $(BUILD)/s573_npu_replay.log || \
+	@if ! $(CC) -std=gnu99 -O1 -o $(BUILD)/test_s573_npu $(NPU_TEST_DIR)/test_s573_npu.c ../support/s573/s573_npu.c ../support/s573/s573_npufs.c 2> $(BUILD)/s573_npu_replay.log || \
 	   ! NPU_TRACE=$(BUILD)/npu.trace $(BUILD)/test_s573_npu >> $(BUILD)/s573_npu_replay.log 2>&1; then \
 	  echo "  FAIL  s573_npu_replay  (host test / trace)"; sed 's/^/        /' $(BUILD)/s573_npu_replay.log | tail -20; exit 1; fi; \
 	if ! $(IV) $(IVFLAGS) $(DEFS) -o $(BUILD)/s573_npu_replay.vvp $(RTL)/s573_npu.v tb_s573_npu_replay.v 2>> $(BUILD)/s573_npu_replay.log; then \

@@ -50,7 +50,9 @@ extern void s573_logf(const char *fmt, ...);
  * as they are. */
 static const char *const unit_titles[] = {
     "drmn4m", "drmn5m", "drmn6m", "drmn7m", "drmn7ma", "drmn8m",
-    "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m", 0
+    "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m",
+    "d40jca02",     /* drmn10m's e-Amusement data disc, launched by its own name */
+    0
 };
 
 static uint64_t mono_ms(void)
