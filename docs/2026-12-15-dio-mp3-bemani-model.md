@@ -273,7 +273,7 @@ the bench now covers it.
 * ddr4mps previews loop in both models (illegalmp3).
 * ddrsbm: previews restart 21-23 ms after the clip's END/STRM- in both models (B
   288864.6 -> 288887.2 ms; A 280540.8 -> 280561.8), the clip ~18.96 s; illegalmp3 hears
-  3-4 s of quiet before the repeat -- believed to be in the clip (not decoded to check).
+  3-4 s of quiet before the repeat -- it is in the clips (decoded below).
   Song-to-song sync differences in ddrsbm (both models): counter start after the first
   sample 39.29-39.62 ms over 6 songs in A; music 2.9-5.9 ms after STRM+. Recorded as a
   README known issue.
@@ -285,3 +285,37 @@ the bench now covers it.
   set (msu_clock_step). Host: test_s573_msu "a 9-minute core pause", RED under
   S573_MUT_MSU_PAUSE_CLOCK; bench tb_s573_sio1_link word1 bit 15 (RED with
   SIO1_MUT_NO_PAUSED).
+
+### ddrsbm preview clips decoded (2026-12-21)
+
+The preview window in session 91 (0x471040-0x4bb2b2, key1 4c6e, ddrsbm descramble) is
+303,730 bytes: the disc file D_21.DAT (894jaa02, 303,794 bytes) less a 0x40-byte header
+("ST" + two words) -- the game loads the file at 0x471000 and starts the window at +0x40.
+tools/s573_clip_decode.c runs a file through support/s573/s573_descramble.c with the
+logged key; ffmpeg decodes the result without errors. Each preview file, with the key
+from the session-91 CFG lines (D_07 6e43, D_08 3009, D_13 3aaf, D_17 038e, D_20 0aa7 and
+one key each for the rest):
+
+| file | clip s | last sound s | silent tail s |
+|---|---|---|---|
+| D_06 | 19.331 | 15.241 | 4.090 |
+| D_07 | 19.513 | 15.578 | 3.935 |
+| D_08 | 19.278 | 15.197 | 4.081 |
+| D_09 | 18.991 | 15.074 | 3.917 |
+| D_10 | 18.991 | 15.072 | 3.919 |
+| D_11 | 19.801 | 15.229 | 4.572 |
+| D_12 | 19.670 | 15.255 | 4.415 |
+| D_13 | 19.409 | 15.466 | 3.943 |
+| D_14 | 19.487 | 15.219 | 4.269 |
+| D_15 | 18.991 | 15.060 | 3.931 |
+| D_16 | 19.984 | 15.201 | 4.783 |
+| D_17 | 19.696 | 15.202 | 4.495 |
+| D_18 | 18.991 | 15.072 | 3.919 |
+| D_19 | 18.991 | 15.074 | 3.917 |
+| D_20 | 18.991 | 15.073 | 3.918 |
+| D_21 | 18.991 | 15.046 | 3.945 |
+
+"Silent" = every sample within +-1 after the point. Each clip fades out by ~15 s and
+then carries 3.9-4.8 s of digital silence, which the game plays through before it
+re-arms (restart 21-23 ms after the END in both models). The quiet between loops is
+the game's data, not the core.

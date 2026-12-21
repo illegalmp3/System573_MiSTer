@@ -83,9 +83,11 @@ is not the same on every song (some feel early, some late), with either 573 MP3 
 setting. The core starts the music and the game's song counter at the same points on
 every song (traced 2026-12-21: the counter starts 39.3-39.6 ms after the first sound,
 the same as in the other DDR titles), so the difference is in how this title times its
-charts, which is not understood yet. Its Select Music previews also leave a few
-seconds of quiet before they repeat; the core restarts them within 25 ms of the
-clip's end, so the quiet is believed to be part of the clips.
+charts, which is not understood yet. Its Select Music previews leave about 4 seconds
+of quiet before they repeat: that is how the clips are made. Decoded from the disc
+(894jaa02, files D_06-D_21), every preview fades out at about 15 s and then holds
+3.9-4.8 s of digital silence before the file ends; the core restarts each clip
+within 25 ms of its end.
 
 Not supported: the analog-I/O-board titles (DDR 1st/2nd Mix and others) -- they play
 their music as CD audio, which the core does not have yet -- and anything needing
