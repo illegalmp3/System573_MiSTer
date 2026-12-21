@@ -103,6 +103,12 @@ has the core zip, laid out like the SD card.
 
    Needs a stock Main from MiSTer_20240505 or later (the first with `main=`). The
    section must be named `System573`, the launchers' set name.
+   **Copying over FTP** (FileZilla or a similar program, instead of dragging the file
+   onto the SD card in a card reader): transfer `MiSTer_System573` as **binary**
+   (FileZilla: Transfer > Transfer type > Binary). FileZilla's default sends files
+   without an extension in text mode, which corrupts this file: it then cannot start,
+   and the 573 launchers show no picture (no HDMI signal) and write no log. After
+   copying, check that its size on the card matches the size in the release zip.
 4. **Game files -- drag and drop your MAME files.** Copy each game's MAME zip and its
    CHD folder, as MAME keeps them, into `games/System573/` (on the SD card or the USB
    drive that holds your games):
