@@ -8,8 +8,8 @@
  * itself is s573_npu.c, read out of the game's driver and of the program the game
  * uploads into the unit. This file plugs it in.
  *
- * STAGE 1 (2026-12-14), OPT-IN: the unit is plugged in only for gtfrk11m and
- * drmn10m, and only when /media/fat/s573mp3.debug has the line `npu=1`. It brings
+ * STAGE 1 (2026-12-14), OPT-IN: the unit is plugged in only for the four games
+ * with hard-drive songs, and only when /media/fat/s573mp3.debug has the line `npu=1`. It brings
  * the unit up as the game expects -- reset, handshake, link self test, upload and
  * start of the unit's program, its first ping, its identity.
  *
@@ -27,6 +27,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <time.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <pthread.h>
 
 #include "../../spi.h"
 #include "../../user_io.h"
@@ -74,6 +77,45 @@ static void     io_begin(void *c) { (void)c; EnableIO(); }
 static uint16_t io_xfer(void *c, uint16_t d) { (void)c; return spi_w(d); }
 static void     io_end(void *c) { (void)c; DisableIO(); }
 static const npu_io_t IO = { 0, io_begin, io_xfer, io_end };
+
+/* ---- "e-Amusement songs saved" -------------------------------------------------
+ * The installer writes its last file before it says INSTALLATION COMPLETED, so the
+ * launcher may be changed from then on: what Main wrote is with Linux, which outlives
+ * the core. Power is another matter -- Linux may hold the last of it for half a
+ * minute. So once the drive has been quiet for 10 s, have Linux write it all out (on
+ * a thread: it can take seconds) and say so, as "Flash saved" does for the flash. */
+static volatile int   sync_state;          /* 0 idle, 1 running, 2 done */
+static uint32_t       sync_bytes;
+static int            sync_ok;
+static uint64_t       sync_t0;
+static char           sync_root[400];
+static void *sync_main(void *)
+{
+    int fd = open(sync_root, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    sync_ok = fd >= 0 && syncfs(fd) == 0;
+    if (fd >= 0) close(fd);
+    __sync_synchronize();
+    sync_state = 2;
+    return 0;
+}
+static void drive_saver(uint64_t now)
+{
+    uint32_t n;
+    if (sync_state == 2) {
+        s573_logf("s573npu: drive: %u bytes written, on the disk now (%s, %u ms)\n", (unsigned)sync_bytes,
+                  sync_ok ? "synced" : "SYNC FAILED", (unsigned)(now - sync_t0));
+        if (sync_bytes >= 1000000)                      /* an install, not a one-line file */
+            Info(sync_ok ? "e-Amusement songs saved" : "e-Amusement songs: disk error", 10000);
+        sync_state = 0;
+    }
+    if (sync_state == 0 && (n = npufs_settled(&drive, now, NPUFS_QUIET_MS))) {
+        pthread_t th;
+        sync_bytes = n; sync_t0 = now;
+        snprintf(sync_root, sizeof sync_root, "%s", drive.root);
+        sync_state = 1;
+        if (pthread_create(&th, 0, sync_main, 0)) sync_main(0); else pthread_detach(th);
+    }
+}
 
 static void decide(void)
 {
@@ -162,6 +204,7 @@ void s573npu_poll(void)
         break;
     }
     if (unit.state != last_state) last_state = unit.state;
+    if (fitted) drive_saver(now);
 
     if (fitted && now >= next_summary_ms) {
         if (unit.pkts_in != last_in || unit.pkts_out != last_out || unit.unknown != last_unknown || unit.upload_bytes != last_up)
@@ -191,7 +234,7 @@ void s573_flash_to_core(int disk, const char *name, unsigned long long ofs, uint
     if (!ofs) seen = 0;
     if (!(n = s573_flashpatch_read(name, ofs, buf, len))) return;
     seen += n;
-    s573_logf("s573npu: %s: hard-drive songs listed without the e-Amusement service -- game patch at %06llx (%d of %d; the .sav is not changed)\n",
+    s573_logf("s573npu: %s: hard-drive songs without the e-Amusement service -- game patch at %06llx (%d of %d; the .sav is not changed)\n",
               name, ofs, seen, s573_flashpatch_count(name));
 }
 void s573_flash_from_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len)

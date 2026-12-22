@@ -276,6 +276,27 @@ int main(void)
             req_name(0x50, "atam:/", 0x100, 0, 0);
         }
     }
+    {   /* "songs saved": not between two files of an install, once after it, never for reads or the RAM disk */
+        uint32_t w2[2] = { 0x602, 0 }, c[1]; uint64_t now = 1000000; uint32_t got;
+        static const uint32_t gap[4] = { 100, 6700, 2300, 6700 };
+        npufs_settled(&F, now, NPUFS_QUIET_MS); npufs_settled(&F, now + 60000, NPUFS_QUIET_MS); now += 120000;
+        for (i = 0, got = 0; i < 4; i++) {
+            fd = req_name(0x41, "atam:/s.bin", 0x100, w2, 2);
+            memset(pl, 0, sizeof pl); p32(pl, (uint32_t)fd); p32(pl + 4, 1000); req(0x44, pl, 1008);
+            c[0] = (uint32_t)fd; req_words(0x42, c, 1);
+            for (r = 0; r < (int)gap[i]; r += 50) got += npufs_settled(&F, now + (uint64_t)r, NPUFS_QUIET_MS);
+            now += gap[i];
+        }
+        CHECK(got == 0, "gaps of 6.7 s between files (as logged) do not count as finished");
+        for (r = 0, i = 0; r < 60000; r += 50) if ((got = npufs_settled(&F, now + (uint64_t)r, NPUFS_QUIET_MS))) { i++; CHECK(got == 4000, "after 10 s of quiet: %u bytes to save", got); }
+        CHECK(i == 1, "and it says so once");
+        now += 60000;
+        fd = req_name(0x41, "ram:/s.bin", 0x100, w2, 2);
+        p32(pl, (uint32_t)fd); p32(pl + 4, 1000); req(0x44, pl, 1008); c[0] = (uint32_t)fd; req_words(0x42, c, 1);
+        w2[0] = 1; fd = req_name(0x41, "atam:/s.bin", 0x100, w2, 2); c[0] = (uint32_t)fd; req_words(0x42, c, 1);
+        for (r = 0, got = 0; r < 60000; r += 50) got += npufs_settled(&F, now + (uint64_t)r, NPUFS_QUIET_MS);
+        CHECK(got == 0, "playing (reads, the RAM disk) never says it");
+    }
     {   /* a format empties the drive */
         uint32_t w[1] = { 0777 };
         req_name(0x4b, "atam0:/D40", 0x100, w, 1);

@@ -3,14 +3,14 @@
 (needs unicorn, pycdlib). The four games with e-Amusement hard-drive songs:
 GUITAR FREAKS 10th / 11th MIX, drummania 9th / 10thMIX.
 
-  eam_song_filter_emu.py IMAGE DISC [--rows]
+  eam_song_filter_emu.py IMAGE DISC [--rows] [--cassette]
 
 IMAGE: an installed flash image (.sav) or an install disc's GAME.DAT.
 DISC:  the e-Amusement data disc as a raw 2352 or 2048 bin (chdman extractcd).
 Every address is found by the shape of the code, so one tool serves all versions.
 Prints the places to patch, the boot program's own checksums (original / patched /
 branch only), and how many songs the Select Music filter lets through. --rows prints
-the table rows for support/s573/s573_flashpatch.c. Meaning and results:
+the table rows for support/s573/s573_flashpatch.c; --cassette (GF10) adds the data installer's cassette check. Meaning and results:
 docs/2026-12-14-e-amusement-network-unit-research.md sections 10 and 11.
 No game data is in this repo."""
 import sys, struct, io, pycdlib
@@ -62,6 +62,11 @@ cand = [c for c in cand if len(c[2]) == 1 and start(c[2][0]) in fl]
 assert cand, 'no unlock test'
 unlock, _, uc = min(cand, key=lambda c: c[1]); filt = start(uc[0])
 places = [(off(a), O_ON, N_ON, a) for a in sites] + [(off(unlock), O_UN, N_UN, unlock)]
+# 3. GF10's data installer: li v0,'A'; ...; beq v1,v0,+3 on the region's second letter, and MAME's JAB cassette says B
+IN = [a for a in (B+4*k for k in range(len(w)-8)) if w[ix(a)] == 0x24020041 and w[ix(a)+4] >> 16 == 0x8223 and w[ix(a)+6] == 0x10620003]
+if b'D10' in main and b'%s-%sA.' in main and b'GCD40' not in main:
+    d = main.index(b'%s-%sA.'); assert len(IN) == 1
+    if '--cassette' in sys.argv: places += [(off(IN[0]), bytes.fromhex('41000224'), bytes.fromhex('a3000224'), IN[0]), (off(IN[0])+0x18, bytes.fromhex('03006210'), bytes.fromhex('03000010'), IN[0]+0x18)]
 places.sort()
 assert all(img[o:o+len(f)] == f and o % 1024 + len(f) <= 1024 for o, f, t, a in places)
 print('online %08x  is_hd_song %08x  Select Music filter %08x' % (online, is_hd, filt))
@@ -76,7 +81,7 @@ def call(u, fn, *a):
     for r, v in zip((UC_MIPS_REG_A0, UC_MIPS_REG_A1, UC_MIPS_REG_A2), a): u.reg_write(r, v & 0xffffffff)
     u.reg_write(UC_MIPS_REG_SP, 0x807f0000); u.reg_write(UC_MIPS_REG_RA, 0x807f8000)
     u.emu_start(fn, 0x807f8000, count=5000000); return u.reg_read(UC_MIPS_REG_V0)
-def patched(s, base, which=(8, 12)):
+def patched(s, base, which=(4, 8, 12)):
     s = bytearray(s)
     for o, f, t, a in places:
         if len(f) in which: s[o-base:o-base+len(t)] = t
@@ -92,6 +97,16 @@ for o, f, t, a in places: naive[o:o+4] = t[:4]
 for o in sorted({p[0] & ~0x1ffff for p in places}):
     a, b, c = bootsum(img, o), bootsum(pat, o), bootsum(bytes(naive), o)
     print('  boot checksum of block %06x: original %s  patched %s  first word only %s  %s' % (o, a, b, c, 'SAME' if a == b != c else 'WRONG'))
+if '--cassette' in sys.argv:                     # the installer's step function up to its state switch
+    f = start(IN[0]); s1 = [a for o, a in mem(f, 8) if o == 9][0]; end = IN[0] + 0x4c
+    for nm, m in (('original', main), ('patched', patched(main, CODE))):
+        r = []
+        for letter in b'AB':
+            u = mk(); u.mem_write(0x10000, m); u.mem_write(P(s1+0x580), bytes((0x4a, letter)))
+            for a in (jt(w[ix(IN[0])-3]), jt(w[ix(IN[0])+10])): u.mem_write(P(a), struct.pack('<3I', 0x03e00008, 0x24020001, 0))   # disc and drive: ready
+            u.reg_write(UC_MIPS_REG_SP, 0x807f0000); u.emu_start(f, end, count=1000)
+            r.append('J%c: %s' % (letter, {0: 'goes on', 8: 'SECURITY CASSETTE IS WRONG'}[struct.unpack('<I', u.mem_read(P(s1+0x20), 4))[0]]))
+        print('  data installer,', nm, '--', ', '.join(r))
 # the songs on the e-Amusement disc, flagged as the game flags what it finds on the drive
 raw = open(sys.argv[2], 'rb').read()
 if raw[16*2048+1:16*2048+6] != b'CD001': raw = b''.join(raw[i*2352+16:i*2352+2064] for i in range(len(raw)//2352))

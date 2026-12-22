@@ -494,4 +494,33 @@ two versions of GF10 and of DM9 share a drive folder (gtfrk10m.hdd, drmn9m.hdd).
 
 Not covered: the Asian sets pcnfrk9m / pcnfrk10m (their own data discs, d09aba02 and
 d40aca02).
-Not yet seen on the console: anything of GF10, GF11 or DM9, and the unlocked songs.
+On the console (sessions 99-103, 2026-12-21, 685043d): GF11 and DM9 installed (936 and 576
+files) and their songs play; DM10 needed no new install; GF10's installer stopped, see 12.
+
+## 12. GF10's cassette, and when an install is safe on the disk (2026-12-21)
+
+**SECURITY CASSETTE IS WRONG / PLEASE INSERT SECURITY CASSETTE D10-JA.** (session 103). The
+cassette itself reads without an error (16 packets, CRC good). The installer's step function
+(0x8010be60 in the program on d10jba02, 0x8010c87c in JAB's) compares the second letter of
+the region with 'A' and nothing else. MAME's cassette for gtfrk10m (gcd10jab.u1) says JB;
+MAME lists d10jba02 as the first install disc of gtfrk10ma, whose cassette is gcd10jaa.u1,
+and as "install2" of gtfrk10m. The JAB program has the same check, so with that cassette no
+version can install. No other code in the program tests the letter (the other callers of the
+region function, 0x8010e3dc, use its third character), so playing is not affected.
+
+Patch, both versions: `beq v1,v0,ok` -> `beq zero,zero,ok`, and the letter the branch no
+longer uses, 0x41 -> 0xa3, to keep the byte sums. Run in the emulator
+(`tools/eam_song_filter_emu.py ... --cassette`): original JA goes on, JB "wrong"; patched
+both go on. The other games' cassettes say JA.
+
+**After INSTALLATION COMPLETED.** The step function copies a song's files, writes
+/stage/iNNNN/data_ver.bin (0x8010d144) and only after the last song's goes to the state that
+draws that screen. Logs: last request 1841.0 / 1606.4 / 903.4 s, then nothing for 734 / 180 /
+249 s (sessions 96, 99, 101). The flash is not written: drmn9ma.sav equals the disc's
+GAME.DAT afterwards except the first page, as before. So changing the launcher right away is
+safe -- the data is with Linux, which outlives the core. Cutting the power is not covered:
+nothing asked Linux to write it out. Now, once the drive has been quiet for 10 s after writes
+(the longest pause inside an install was 6.7 s), the firmware calls syncfs() on a thread and
+shows "e-Amusement songs saved" (npufs_settled(), RED: S573_NPUFS_MUT_QUIET_SHORT).
+
+Not yet seen on the console: GF10's install, and that message.

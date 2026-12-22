@@ -312,7 +312,7 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
         if (n > (uint32_t)(len > 8 ? len - 8 : 0)) n = (uint32_t)(len > 8 ? len - 8 : 0);
         if (w0 >= NPUFS_FDS || f->fd[w0] < 0) r = -9;
         else if ((k = write(f->fd[w0], pl + 8, n)) < 0) r = err();
-        else { r = (int32_t)k; f->bytes_in += (uint32_t)k; f->wr[w0] += (uint32_t)k; }
+        else { r = (int32_t)k; f->bytes_in += (uint32_t)k; f->wr[w0] += (uint32_t)k; if (f->fdev[w0] == NPUFS_DEV_DRIVE) f->unsaved += (uint32_t)k; }
         if (r != (int32_t)w1) NOTE("write(%u, %u) -> %d", (unsigned)w0, (unsigned)w1, (int)r);
         break;
     }
@@ -484,4 +484,16 @@ int npufs_request(npufs_t *f, uint8_t type, const uint8_t *pl, int len, uint8_t 
     if (r < 0) f->errors++;
     put32(rep, (uint32_t)r);
     return rlen;
+}
+
+uint32_t npufs_settled(npufs_t *f, uint64_t now_ms, uint32_t quiet_ms)
+{
+    uint32_t n = f->unsaved;
+#ifdef S573_NPUFS_MUT_QUIET_SHORT
+    quiet_ms = 2000;                                   /* RED: "saved" between two songs */
+#endif
+    if (f->ops != f->seen_ops) { f->seen_ops = f->ops; f->quiet_since = now_ms; return 0; }
+    if (!n || now_ms - f->quiet_since < quiet_ms) return 0;
+    f->unsaved = 0;
+    return n;
 }
