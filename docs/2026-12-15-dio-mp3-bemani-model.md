@@ -97,9 +97,11 @@ fabric drains the PCM. B's MAS events map as:
 
 ## Switch
 
-OSD `O[125]` "573 MP3 Board: MAME,MAME (bemani)" (status[124] held the withdrawn
-Announcer option, so an old .cfg could have it set; 125 has never been used). Default
-= MAME = everything exactly as today: every B behaviour is gated by `mp3_model_b`, and
+OSD `O[126]` "573 MP3 Board: MAME (bemani),MAME" since 2026-12-21, when illegalmp3 made
+the bemani model the default (it was `O[125]`, MAME first, in the test builds; a new bit, so a
+setting saved by one of those cannot pick a model) (status[124] held the withdrawn
+Announcer option, so an old .cfg could have it set; 125 had never been used).
+MAME = everything exactly as before this option: every B behaviour is gated by `mp3_model_b`, and
 A must stay bit-identical -- each stage's benches run under both settings, and the
 existing benches (all A) must stay green untouched.
 

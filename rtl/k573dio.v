@@ -245,7 +245,7 @@ module k573dio #(
     // buffer lag (docs/2026-09-12-ddr-playable.md) compensates it inside. The tick
     // itself already fires at the buffer's DRAIN, so the fabric is exact to 1 sample.
     input  wire [4:0]  chart_ofs_ms,
-    // ---- 573 MP3 Board (OSD O[125], docs/2026-12-15-dio-mp3-bemani-model.md) ----
+    // ---- 573 MP3 Board (OSD O[126], docs/2026-12-15-dio-mp3-bemani-model.md) ----
     // 0 = the MAME model (mainline k573fpga/k573dio, unchanged since 0.270) -- every
     // path below behaves exactly as before; 1 = 987123879113's bemani-branch rewrite
     // ("after hardware testing", 2024). Sampled while rst is high only, so a change

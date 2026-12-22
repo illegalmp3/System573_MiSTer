@@ -543,4 +543,9 @@ Five `[e-Amusement data]` launchers (`tools/stage_573.py --eamuse`) name the dis
 driver's "e-Amusement song data installer" line (`tools/gen_s573_resolve.py`). It is optional:
 the stager's table does not ask for it.
 
-Not yet seen on the console: a launch without `npu=1`, the disc found in the MAME files.
+On the console (sessions 106-109, ca77b47, no `npu=` line): GF10 with its drive folder taken
+away -- unit not plugged in, 0 changes to the program, played as before; the data launcher --
+the disc found in the MAME folder, 173,037,804 bytes installed and synced, the message seen;
+the normal launcher -- songs back, 0900 played (one of the unlocked ones); DM10 -- unit in,
+1016 played (unlocked). DIO trace: GF11, DM9, GF10 and DM10 songs with the MP3 board's bemani
+model (sessions 98-109), GF10 also with the MAME one (108).

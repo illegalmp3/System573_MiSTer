@@ -6,10 +6,10 @@ games. It is aimed at the **Digital I/O titles**: DDR (Solo Bass Mix through DDR
 Extreme), which it has been tested with most, and Guitar Freaks and DrumMania.
 
 **Status: work in progress.** Most Digital I/O DDR titles install, boot and play full
-credits with music. The Digital I/O Guitar Freaks and DrumMania titles boot to attract,
-and DrumMania 5th and 10th Mix have played full credits. Other 573 games are untested
-or unsupported (see below). Latest
-download: the [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases).
+credits with music. The Digital I/O Guitar Freaks and DrumMania titles boot to attract;
+Guitar Freaks 7th, 10th and 11th and DrumMania 5th, 9th and 10th Mix have been played,
+Guitar Freaks 10th/11th and DrumMania 9th/10th with their e-Amusement songs. Other 573
+games are untested or unsupported (see below). Latest download: the [Releases page](https://github.com/illegalmp3/System573_MiSTer/releases).
 
 ## Non-AI Generated Notes From Me
 
@@ -73,10 +73,10 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | Hyper Bishi Bashi Champ, 2 Player | `hyperbbc`, `hypbbc2p` | boot (no MP3 board) |
 | DDR 3rd Mix Ver.Korea2 | `ddr3mk` | installs from its MAME files and plays a credit |
 | DDR 3rd Mix Ver.Korea / Plus, 4th Mix Solo / Plus Solo, Euro Mix 2 | | staged, not yet reported |
-| DrumMania 5th Mix, 10th Mix | `drmn5m`, `drmn10m` | credit (see *Guitar Freaks and DrumMania* below) |
-| DrumMania 2nd-9th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn8m` (7th: the power-up, `drmn7m`), `drmn9ma`, `pcnfrk4mk`/`7m`/`8m` | boot to attract |
+| DrumMania 5th, 9th, 10th Mix | `drmn5m`, `drmn9ma`, `drmn10m` | credit; 9th and 10th with their e-Amusement songs (see *Guitar Freaks and DrumMania* below) |
+| DrumMania 2nd-8th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn8m` (7th: the power-up, `drmn7m`), `pcnfrk4mk`/`7m`/`8m` | boot to attract |
 | DrumMania 7th Mix (Ver. JAA), 9th Mix Ver. JAB | `drmn7ma`, `drmn9m` | launcher added, not yet run on hardware |
-| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; some others played to a credit (which ones was not recorded) |
+| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; 10th and 11th play, with their e-Amusement songs; some others played to a credit (which ones was not recorded) |
 
 **Known issue -- DDR Solo Bass Mix (`ddrsbm`) timing:** the arrows' sync to the music
 is not the same on every song (some feel early, some late), with either 573 MP3 Board
@@ -172,6 +172,7 @@ back (run the updater), then do step 4.
 | 573 Card Reader, P1/P2 Card, P1/P2 Card File | DDR memory card reader: Auto (fitted for the titles listed under *Memory cards* below), On, Off; card file or SNAC per player |
 | 573 Chart Offset | -16 .. +15 ms: moves the arrows against the music, for display or audio latency outside the FPGA |
 | 573 Music Level | 0 .. +6 dB on the music only; a listening preference, not a hardware setting |
+| 573 MP3 Board | which model of the Digital I/O board's MP3 player the core follows: MAME (bemani), the default -- 987123879113's rewrite after his hardware tests, from the `bemani` branch of his MAME -- or MAME, the released MAME's, the only one before v0.6.0. If a song's arrows feel wrong with one, try the other. Takes effect at the next Reset |
 | Save to SDCard, Save Flash, Erase Flash Save, Auto Save Install | when the flash install is written back to the `.sav` |
 | Card In/Out (a button) | pulls a player's card file out / back in when the game asks |
 | 573 SNAC Pads | Off, On: PS1 controllers on the SNAC ports (see *PS1 controllers* below) |

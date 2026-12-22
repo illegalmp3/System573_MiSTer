@@ -96,7 +96,7 @@ module system573_top #(
     // MP3 descramble scheme (MAME set_ddrsbm_fpga); emu.sv ties 0 until P4
     input  wire        cfg_ddrsbm,
     input  wire [4:0]  chart_ofs_ms,   // OSD 573 Chart Offset, signed ms -> k573dio
-    input  wire        mp3_model_b,    // OSD 573 MP3 Board (O[125]) -> k573dio
+    input  wire        mp3_model_b,    // OSD 573 MP3 Board (O[126]) -> k573dio
 
     // M48T58 NVRAM image load (e.g. hyperbbc 876ea.22h), streamed in at reset.
     input  wire        nvram_we,

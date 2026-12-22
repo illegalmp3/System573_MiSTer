@@ -10,7 +10,7 @@ IVFLAGS := -g2005-sv -Wall
 RTL     := ../rtl
 BUILD   := build
 
-TESTS := emu_ddrsbm_wiring k573dio_bemani s573_mp3_rearm s573_dio_trace x76f100_datasheet s573_ddrsbm_auto s573_cfg_trailer s573_sio1_link s573_npu s573_npu_replay s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_ddram_arb_reset s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
+TESTS := emu_ddrsbm_wiring emu_mp3board_wiring k573dio_bemani s573_mp3_rearm s573_dio_trace x76f100_datasheet s573_ddrsbm_auto s573_cfg_trailer s573_sio1_link s573_npu s573_npu_replay s573_flash_pccard1 573in1_ide 573in1_rtc m48t58_calendar 573in1_cart k573dio_cpld x76f041_konami gn845pwbb s573_sav_mount_order s573_seccart_dual s573_tk_nv s573_press_hold s573_prof s573_prof_gpu s573_prof_pc s573_cass_nv watchdog adc0834 m48t58 s573_nvram_loader s573_nvram_saver s573_flash_saver s573_flash_saver_card s573_ch4_arb s573_seccart_loader ds2401 adc0838 x76f100 x76f100_hypbbc2p x76f041 crc16 zs01 zs01_golden zs01_rtr zs01_detect zs01_cmd sectrace_arm k573dio k573dio_ram s573_ddram_arb s573_ddram_arb_reset s573_mp3_pcm s573_audio_mix s573_mas_gain s573_audio_trim s573_pcm_ring s573_mp3_credit s573_hps_ext s573_mp3_path s573_dio_mux_seam dio_i2c dio_mp3_reload k573_mp3dec k573_mp3stream k573_mp3stream_engate atapi atapi_settle atapi_inquiry irqdeliver s573_flash s573_flash_sdram s573_flash_erase s573_flash_pccard s573_flash_image flash_nor s573_seccart s573_bus s573_io s573_jvs_mcu s573_wio_port s573_wio s573_snac_pad s573_snac_map system573_top drivecheck s573_cdimg s573_cdimg_ack s573_cdtoc atapi_cdread cdboot
 
 # `make` with no target must run the whole suite: the secdata/cddata helper
 # targets were added ABOVE `all`, silently turning `make -C sim` into a no-op
@@ -478,7 +478,7 @@ $(1): | $(BUILD)
 	  echo "        (compile log: $(BUILD)/$(1).log)"; exit 1; \
 	fi
 endef
-$(foreach t,$(filter-out emu_ddrsbm_wiring s573_npu_replay,$(TESTS)),$(eval $(call RUN_TEST,$(t))))
+$(foreach t,$(filter-out emu_ddrsbm_wiring emu_mp3board_wiring s573_npu_replay,$(TESTS)),$(eval $(call RUN_TEST,$(t))))
 
 # gate5_replay -- the gate-5 CDROM-timeout regression bench (sim/tb_gate5_replay.v).
 # It drove the gate-5 fix RED->GREEN (RED against the pre-fix RTL; GREEN now the fix
@@ -503,6 +503,13 @@ emu_ddrsbm_wiring: | $(BUILD)
 	  echo "  PASS  emu_ddrsbm_wiring"; \
 	else echo "  FAIL  emu_ddrsbm_wiring"; sed 's/^/        /' $(BUILD)/emu_ddrsbm_wiring.log; exit 1; fi
 .PHONY: emu_ddrsbm_wiring
+
+# emu.sv: "573 MP3 Board" defaults to the bemani model (2026-12-21).
+emu_mp3board_wiring: | $(BUILD)
+	@if python3 check_emu_mp3board.py $(RTL)/emu.sv > $(BUILD)/emu_mp3board_wiring.log 2>&1; then \
+	  echo "  PASS  emu_mp3board_wiring"; \
+	else echo "  FAIL  emu_mp3board_wiring"; sed 's/^/        /' $(BUILD)/emu_mp3board_wiring.log; exit 1; fi
+.PHONY: emu_mp3board_wiring
 
 # The e-Amusement unit window against the HPS stand-in's model (2026-12-14): the host
 # test (support/s573/tests/test_s573_npu.c) writes a trace of a full bring-up, every

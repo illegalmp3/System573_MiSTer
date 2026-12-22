@@ -482,11 +482,12 @@ parameter CONF_STR = {
 	// always had. (status[124:123] held the withdrawn "573 Announcer/Crowd" option.)
 	"O[122:120],573 Music Level,0dB,+1dB,+2dB,+3dB,+4dB,+5dB,+6dB;",
 	// 573 MP3 Board (2026-12-15, docs/2026-12-15-dio-mp3-bemani-model.md): which
-	// Digital I/O model the MP3 path follows. MAME = mainline k573fpga/k573dio (the
-	// one tested since 2026-09); MAME (bemani) = 987123879113's 2024 rewrite on his
-	// bemani branch. Taken at the next reset. status[124] is skipped: it held the
-	// withdrawn Announcer option and an old .cfg may still have it set.
-	"O[125],573 MP3 Board,MAME,MAME (bemani);",
+	// Digital I/O model the MP3 path follows. MAME (bemani) = 987123879113's 2024
+	// rewrite on his bemani branch, the default since 2026-12-21; MAME = mainline
+	// k573fpga/k573dio, the only one until then. Taken at the next reset. Bits skipped:
+	// status[125] was this option in test builds, with MAME first; status[124] held the
+	// withdrawn Announcer option. An old .cfg may still have either set.
+	"O[126],573 MP3 Board,MAME (bemani),MAME;",
 	"-;",
 	// "System Type" (O[40:39]) removed 2026-10-24: 60 Hz only, see isPal.
 	"-;",
@@ -2807,7 +2808,7 @@ system573_top #(.FLASH_SIM_BACKING(0), .DIO_SIM_BACKING(0)) u_s573
    // Mix). sim/tb_s573_ddrsbm_auto.v, sim/check_emu_ddrsbm.py.
    .cfg_ddrsbm     (mp3_ctrl_flags[0]),
    .chart_ofs_ms   (status[106:102]),   // 573 Chart Offset (OSD)
-   .mp3_model_b    (status[125]),       // 573 MP3 Board (OSD): 0 MAME, 1 MAME (bemani)
+   .mp3_model_b    (~status[126]),      // 573 MP3 Board (OSD): 0 = MAME (bemani), 1 = MAME
    .card_en        (card_en),
    .card_slot1     (card_slot1),
    .flash_mem_req  (flash_mem_req),
