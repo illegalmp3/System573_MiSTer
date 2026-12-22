@@ -424,7 +424,7 @@ lists `0x800f06a0`, `0x800f08e4`) has the same step:
   a player owns, `0x800b6be4`) IS per player -- but none of the 78 has bit 5.
 
 Run with the game's own code on the 78 records of the e-Amusement disc
-(`tools/dm10_song_filter_emu.py`):
+(`tools/eam_song_filter_emu.py`):
 
 | Select Music, category mode 1 or 2 | songs let through |
 |---|---|
@@ -447,5 +447,51 @@ undone when a block is written back, so the .sav on disk is never changed. Only 
 `npu=1`, only for drmn10m.sav, only where the expected bytes are found. Tests:
 `make -C support/s573/tests flashpatch` (RED: _MUT_NAIVE, _MUT_NO_UNDO).
 
-Not known until it is played: whether a listed song loads and plays from the drive off
-line, and how long it takes to load. GF11 needs its own table.
+Played on the console (session 98, 2026-12-21, aff403c): 5 of 5 places changed, songs
+0600, 0827 and 0709 loaded from the drive (~4.5 s, then the MP3 over ~20 s) and played.
+
+## 11. All four games, and the songs the service handed out (2026-12-21)
+
+illegalmp3: the same for every GF/DM that has these songs. MAME fits the network unit in
+four machine configurations: gtfrk10m, gtfrk11m, drmn9m, drmn10m.
+
+**The stand-in needs nothing new.** The bring-up, send, receive and hard-drive start-up
+code is the same in the four programs (instruction for instruction, addresses aside), so
+are the drive's format arguments {8, 1, 1, 2, 0x4000} and the program uploaded to the unit
+(0x45a50 bytes, md5 871877c9...). The one difference: GF11 / DM10 ask for the cabinet's
+region before the bring-up, GF10 / DM9 do not.
+
+**The songs still hidden by section 10's patch** fail a second test that has nothing to do
+with being on line: a list in the program and a bit per entry, set from what the service
+sent.
+
+| game | songs on the drive | shown with section 10's patch | the rest |
+|---|---|---|---|
+| GF11, DM10 | 78 | 73 | 1000 YURA TUM KAHAN, 1007 Passion, 1013, 1014, 1016 -- RemyWiki: GITADOLAND unlocks, e-AMUSEMENT PASS only |
+| GF10, DM9 | 36 | 30 | 506 BALALAIKA, 508 WAKE ME UP!, 900 r.p.m.RED, 909 Electric Sun, 914, 917 Funky sonic World -- RemyWiki: EX CHALLENGE unlocks, e-AMUSEMENT PASS only |
+
+The test's end is `xori v0,v0,1; jr ra; andi v0,v0,1` (1 = locked). It becomes
+`xori v0,v0,2; jr ra; andi v0,v0,0`: always "not locked", and the byte sums do not change.
+Its only caller is the Select Music filter. A neighbouring test with its own list (GF10 /
+DM9: 907, 905, 902, 920; GF11 / DM10: 920, 1006, 1010, 1003, 1004) is for songs that are
+not on the drive and are earned by playing; it is left alone.
+
+Places, as offsets in the .sav (GAME.DAT); found by the shape of the code, each game's own
+filter then run on every record of its own disc:
+
+| program | on-line test | unlock test | original off line / on line | patched |
+|---|---|---|---|---|
+| drmn10m | 140f4c 14116c 14d328 14d5ec 14d7b0 | 0b29f4 | 0 / 73 of 78 | 78 |
+| gtfrk11m | 146810 146a30 1536fc 1539c0 153b84 | 0b2438 | 0 / 73 of 78 | 78 |
+| gtfrk10m (as on d10jba02) | 13f758 14bf1c | 0b5d18 | 0 / 30 of 36 | 36 |
+| gtfrk10m JAB (d10jab01) | 14012c 14f358 | 0b5d4c | 0 / 30 of 36 | 36 |
+| drmn9ma (as on d09jca02) | 13a280 145dd8 | 0b6060 | 0 / 30 of 36 | 36 |
+| drmn9m JAB (d09jab01) | 13a2e4 14881c | 0b60a4 | 0 / 30 of 36 | 36 |
+
+Boot checksums of every changed block, from the boot program's own routine: the same before
+and after in all six (`tools/eam_song_filter_emu.py IMAGE DISC` prints all of this). The
+two versions of GF10 and of DM9 share a drive folder (gtfrk10m.hdd, drmn9m.hdd).
+
+Not covered: the Asian sets pcnfrk9m / pcnfrk10m (their own data discs, d09aba02 and
+d40aca02).
+Not yet seen on the console: anything of GF10, GF11 or DM9, and the unlocked songs.

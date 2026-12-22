@@ -41,13 +41,17 @@ extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=1
 extern const char *s573_resolve_cd_set(const char *cd);    /* s573resolve.cpp */
 
 /* MAME ksys573.cpp: `// KONAMI_573_NETWORK_PCB_UNIT(config, "k573npu");` in the
- * gtfrk11m and drmn10m machine configs (also gtfrk10m / drmn9m, not yet read). */
-static const char *const unit_titles[] = { "gtfrk11m", "drmn10m", 0 };
-/* the discs of those sets, for a launcher that mounts a disc by its own name (the
- * e-Amusement data disc, MAME region "install"): disc -> title */
+ * gtfrk10m, gtfrk11m, drmn9m and drmn10m machine configs. The unit's driver in all
+ * four programs is the same code, and so is the program they upload to it. */
+/* Each disc by the name it is mounted under -- the set's own (gtfrk10m.chd) or MAME's
+ * name for it (a launcher for the e-Amusement data disc, MAME region "install") -> the
+ * drive it goes with. The two versions of a game share one: the data disc is the same. */
 static const char *const unit_discs[][2] = {
-    { "d39jaa02", "gtfrk11m" }, { "d39jba02", "gtfrk11m" },
-    { "d40jaa02", "drmn10m" },  { "d40jca02", "drmn10m" }, { 0, 0 }
+    { "gtfrk10m", "gtfrk10m" }, { "gtfrk10ma", "gtfrk10m" }, { "d10jaa02", "gtfrk10m" }, { "d10jab01", "gtfrk10m" }, { "d10jba02", "gtfrk10m" },
+    { "gtfrk11m", "gtfrk11m" }, { "d39jaa02", "gtfrk11m" }, { "d39jba02", "gtfrk11m" },
+    { "drmn9m", "drmn9m" },     { "drmn9ma", "drmn9m" },    { "d09jaa02", "drmn9m" },   { "d09jab01", "drmn9m" },   { "d09jca02", "drmn9m" },
+    { "drmn10m", "drmn10m" },   { "d40jaa02", "drmn10m" },  { "d40jca02", "drmn10m" },
+    { 0, 0 }
 };
 
 static uint64_t mono_ms(void)
@@ -85,7 +89,6 @@ static void decide(void)
         e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
         if (n >= sizeof stem) n = sizeof stem - 1;
         memcpy(stem, b, n); stem[n] = 0;
-        for (i = 0; unit_titles[i]; i++) if (!strcmp(stem, unit_titles[i])) { title = 1; snprintf(drive_title, sizeof drive_title, "%s", stem); }
         for (i = 0; unit_discs[i][0]; i++) if (!strcmp(stem, unit_discs[i][0])) { title = 1; snprintf(drive_title, sizeof drive_title, "%s", unit_discs[i][1]); }
     } else {
         snprintf(stem, sizeof stem, "%s", "(no CD)");

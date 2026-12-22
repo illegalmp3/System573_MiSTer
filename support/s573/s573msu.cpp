@@ -51,7 +51,8 @@ extern void s573_logf(const char *fmt, ...);
 static const char *const unit_titles[] = {
     "drmn4m", "drmn5m", "drmn6m", "drmn7m", "drmn7ma", "drmn8m",
     "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m",
-    "d40jca02",     /* drmn10m's e-Amusement data disc, launched by its own name */
+    "d09jca02",     /* the e-Amusement data discs of drmn9m(a) and drmn10m, launched */
+    "d40jca02",     /* by their own names */
     0
 };
 
