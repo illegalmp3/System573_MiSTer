@@ -137,3 +137,4 @@ support/s573/tests/test_msu
 support/s573/tests/test_npu
 support/s573/tests/test_npufs
 support/s573/tests/test_flashpatch
+support/s573/tests/test_eamuse

@@ -446,7 +446,8 @@ static void disc_hint(const roots_t *r, const char *const *sets, int ns, int tit
                     if (t == title) continue;
                     for (int k = 0; k < s573_titles[t].nfiles && !hit; k++) {
                         const s573_file_t *g = &s573_titles[t].files[k];
-                        hit = (g->make == MK_CHD || g->make == MK_MODE1) && !strcmp(g->sha1, hex);
+                        hit = (g->make == MK_CHD || g->make == MK_MODE1) && !strcmp(g->sha1, hex)
+                              && !strstr(g->file, "_eamuse.");   /* song data, not another version */
                     }
                     if (hit) {
                         size_t m = strlen(msg);

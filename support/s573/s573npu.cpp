@@ -8,17 +8,13 @@
  * itself is s573_npu.c, read out of the game's driver and of the program the game
  * uploads into the unit. This file plugs it in.
  *
- * STAGE 1 (2026-12-14), OPT-IN: the unit is plugged in only for the four games
- * with hard-drive songs, and only when /media/fat/s573mp3.debug has the line `npu=1`. It brings
- * the unit up as the game expects -- reset, handshake, link self test, upload and
- * start of the unit's program, its first ping, its identity.
- *
- * STAGE 2 (2026-12-21): the unit's hard drive is a folder beside the title's
- * files, games/System573/<title>.hdd/ (s573_npufs.c): the game formats it,
- * installs its e-Amusement song data into it from the e-Amusement disc and reads
- * it back. Every file request is logged (`s573npu: fs ...`). Other socket requests
- * are still answered with an error. With no `npu=1` the slot stays empty, exactly
- * as before.
+ * It is plugged in only for the four games with songs on the unit's hard drive, and
+ * only when the launch needs it (s573_eamuse.h): the launcher loads the game's
+ * e-Amusement data disc, or songs are already installed. In every other launch the
+ * slot is empty. The drive is a folder beside the title's files,
+ * games/System573/<title>.hdd/ (s573_npufs.c). Every file request is logged
+ * (`s573npu: fs ...`). Requests to the network are answered with an error: the
+ * service is gone.
  *
  * Docs: docs/2026-12-14-e-amusement-network-unit-research.md.
  * Released under the GNU GPL v2.
@@ -34,28 +30,25 @@
 #include "../../spi.h"
 #include "../../user_io.h"
 #include "../../menu.h"      /* GetIdx_S: the CD image Main mounted */
+#include "../../file_io.h"   /* getFullPath, HomeDir */
 
 #include "s573_npu.h"
 #include "s573_npufs.h"
 #include "s573_flashpatch.h"
+#include "s573_eamuse.h"
 
 extern void s573_logf(const char *fmt, ...);
-extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=1 */
+extern int  s573_opt_npu(void);                            /* s573mp3.cpp: npu=, or S573_NPU_AUTO */
 extern const char *s573_resolve_cd_set(const char *cd);    /* s573resolve.cpp */
 
-/* MAME ksys573.cpp: `// KONAMI_573_NETWORK_PCB_UNIT(config, "k573npu");` in the
- * gtfrk10m, gtfrk11m, drmn9m and drmn10m machine configs. The unit's driver in all
- * four programs is the same code, and so is the program they upload to it. */
-/* Each disc by the name it is mounted under -- the set's own (gtfrk10m.chd) or MAME's
- * name for it (a launcher for the e-Amusement data disc, MAME region "install") -> the
- * drive it goes with. The two versions of a game share one: the data disc is the same. */
-static const char *const unit_discs[][2] = {
-    { "gtfrk10m", "gtfrk10m" }, { "gtfrk10ma", "gtfrk10m" }, { "d10jaa02", "gtfrk10m" }, { "d10jab01", "gtfrk10m" }, { "d10jba02", "gtfrk10m" },
-    { "gtfrk11m", "gtfrk11m" }, { "d39jaa02", "gtfrk11m" }, { "d39jba02", "gtfrk11m" },
-    { "drmn9m", "drmn9m" },     { "drmn9ma", "drmn9m" },    { "d09jaa02", "drmn9m" },   { "d09jab01", "drmn9m" },   { "d09jca02", "drmn9m" },
-    { "drmn10m", "drmn10m" },   { "d40jaa02", "drmn10m" },  { "d40jca02", "drmn10m" },
-    { 0, 0 }
-};
+extern int s573_resolve_launch_data(void);                 /* s573resolve.cpp: the launcher names a data disc */
+
+/* <games folder>/<drive>.hdd: the folder the launcher's own files are in */
+static const char *drive_root(const char *title, char *out, size_t n)
+{
+    snprintf(out, n, "%s/%s.hdd", getFullPath(HomeDir()), title);
+    return out;
+}
 
 static uint64_t mono_ms(void)
 {
@@ -66,7 +59,6 @@ static uint64_t mono_ms(void)
 
 static npu_t    unit;
 static npufs_t  drive;
-static char     drive_title[64];
 static int      inited, old_rtl, decided, fitted;
 static char     cd_seen[1024];
 static uint64_t decide_after_ms, next_summary_ms;
@@ -119,41 +111,29 @@ static void drive_saver(uint64_t now)
 
 static void decide(void)
 {
-    const char *cd = GetIdx_S(1), *b, *e;
-    char stem[64];
-    size_t n;
-    int i, title = 0;
+    const char *cd = GetIdx_S(1), *set, *title;
+    char root[400];
+    int data, songs, opt = s573_opt_npu();
     decided = 1;
     fitted = 0;
-    if (cd && *cd) {
-        b = strrchr(cd, '/'); b = b ? b + 1 : cd;
-        if (s573_resolve_cd_set(cd)) b = s573_resolve_cd_set(cd);
-        e = strrchr(b, '.'); n = e ? (size_t)(e - b) : strlen(b);
-        if (n >= sizeof stem) n = sizeof stem - 1;
-        memcpy(stem, b, n); stem[n] = 0;
-        for (i = 0; unit_discs[i][0]; i++) if (!strcmp(stem, unit_discs[i][0])) { title = 1; snprintf(drive_title, sizeof drive_title, "%s", unit_discs[i][1]); }
-    } else {
-        snprintf(stem, sizeof stem, "%s", "(no CD)");
-    }
-    fitted = title && s573_opt_npu();
-    if (title)
-        s573_logf("s573npu: %s: e-Amusement network unit %s\n", stem,
-                  fitted ? "plugged into PCMCIA slot 2 (npu=1, stage 2)" : "NOT plugged in (add npu=1 to s573mp3.debug to try it)");
-    if (fitted) {
-        /* the drive: <...>/games/System573/<title>.hdd, beside the title's files
-         * (Main's CD path is relative to /media/fat: ../usb1/games/System573/x.chd) */
-        char root[400];
-        const char *g = strstr(cd, "/System573/");
-        if (g) snprintf(root, sizeof root, "/media/fat/%.*s/System573/%s.hdd", (int)(g - cd), cd, drive_title);
-        else snprintf(root, sizeof root, "/media/fat/games/System573/%s.hdd", drive_title);
-        npufs_close_all(&drive);
-        npufs_init(&drive, root, "/tmp/s573npu-ram");      /* the unit's RAM disk: formatted at every start */
-        drive.verbose = 1;
-        unit.fs = &drive;
-        s573_logf("s573npu: hard drive: %s\n", root);
-    } else {
-        unit.fs = 0;
-    }
+    unit.fs = 0;
+    if (!cd || !*cd) return;
+    set = s573_resolve_cd_set(cd);                          /* a disc found by its SHA1 may have any name */
+    if (!(title = s573_eamuse_drive(set ? set : cd))) return;
+    data = s573_eamuse_is_data_disc(cd) || (set && s573_resolve_launch_data());
+    drive_root(title, root, sizeof root);
+    songs = s573_eamuse_has_songs(root);
+    fitted = s573_eamuse_fit(opt, data, songs);
+    s573_logf("s573npu: %s: e-Amusement network unit %s (%s; %s%s)\n", title,
+              fitted ? "plugged into PCMCIA slot 2" : "not plugged in",
+              data ? "e-Amusement data disc" : "game disc", songs ? "songs on the drive" : "no songs on the drive",
+              opt == S573_NPU_AUTO ? "" : opt ? "; npu=1" : "; npu=0");
+    if (!fitted) return;
+    npufs_close_all(&drive);
+    npufs_init(&drive, root, "/tmp/s573npu-ram");          /* the unit's RAM disk: formatted at every start */
+    drive.verbose = 1;
+    unit.fs = &drive;
+    s573_logf("s573npu: hard drive: %s\n", root);
 }
 
 void s573npu_poll(void)
@@ -221,24 +201,34 @@ void s573npu_poll(void)
 
 /* ---- the hard-drive songs without the e-Amusement service (2026-12-21) --------
  * Main serves the flash image (slot 4, the .sav) to the core through
- * user_io_poll(); tools/build-hps-mp3.sh puts these two calls there. With npu=1
- * the game gets a copy that lists its hard-drive songs while off line; the file
- * keeps the original bytes (s573_flashpatch.h). Without npu=1, or for any other
- * title or core, nothing is touched. */
+ * user_io_poll(); tools/build-hps-mp3.sh puts these two calls there. In a launch the
+ * unit is plugged in for, the game gets a copy that lists its hard-drive songs while
+ * off line; the file keeps the original bytes (s573_flashpatch.h). Any other launch,
+ * title or core gets the file as it is. The flash may be served before the CD is mounted,
+ * so this asks by the save's name and by what the launcher is going to load. */
 extern int s573_core_is_573(void);                          /* s573mp3.cpp */
 void s573_flash_to_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len)
 {
-    static int seen;
+    static char asked[64];
+    static int  on, seen;
+    char root[400];
+    const char *title;
     int n;
-    if (disk != 4 || !s573_opt_npu() || !s573_core_is_573()) return;
-    if (!ofs) seen = 0;
-    if (!(n = s573_flashpatch_read(name, ofs, buf, len))) return;
+    if (disk != 4 || !s573_core_is_573()) return;
+    if (!ofs || strncmp(asked, name, sizeof asked - 1)) {   /* a new pass over the file */
+        snprintf(asked, sizeof asked, "%s", name);
+        seen = 0;
+        title = s573_eamuse_drive(name);
+        on = title && s573_eamuse_fit(s573_opt_npu(), s573_resolve_launch_data(),
+                                      s573_eamuse_has_songs(drive_root(title, root, sizeof root)));
+    }
+    if (!on || !(n = s573_flashpatch_read(name, ofs, buf, len))) return;
     seen += n;
     s573_logf("s573npu: %s: hard-drive songs without the e-Amusement service -- game patch at %06llx (%d of %d; the .sav is not changed)\n",
               name, ofs, seen, s573_flashpatch_count(name));
 }
 void s573_flash_from_core(int disk, const char *name, unsigned long long ofs, uint8_t *buf, int len)
 {
-    if (disk != 4 || !s573_core_is_573()) return;           /* undone whatever npu= says now */
+    if (disk != 4 || !s573_core_is_573()) return;           /* undone whether or not the unit is in now */
     s573_flashpatch_write(name, ofs, buf, len);
 }

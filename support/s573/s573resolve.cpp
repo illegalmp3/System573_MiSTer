@@ -24,6 +24,7 @@
 #include "../../menu.h"
 #include "../arcade/mra_loader.h"
 #include "s573_resolve.h"
+#include "s573_eamuse.h"
 
 extern int  s573_core_is_573(void);                 /* s573mp3.cpp */
 extern void s573_logf(const char *fmt, ...);        /* s573mp3.cpp */
@@ -35,6 +36,7 @@ static int  rs_nlines;
 static char rs_osd[600];
 static char rs_cd[1024];     /* the disc path this launch was pointed at, if made/found here */
 static int  rs_flushed = 1;
+static int  rs_data;         /* this launcher loads a game's e-Amusement data disc */
 
 static void line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void line(const char *fmt, ...)
@@ -57,10 +59,14 @@ void s573_mgl_resolve(void)
     rs_nlines = 0;
     rs_osd[0] = 0;
     rs_cd[0] = 0;
+    rs_data = 0;
     if (!m || !m->count || !s573_core_is_573()) return;
     rs_flushed = 0;
     for (int i = 0; i < m->count && n < 8; i++)
-        if (m->item[i].action == MGL_ACTION_LOAD) names[n++] = m->item[i].path;
+        if (m->item[i].action == MGL_ACTION_LOAD) {
+            names[n++] = m->item[i].path;
+            if (s573_eamuse_is_data_disc(m->item[i].path)) rs_data = 1;
+        }
     rs_title = s573_rs_title(names, n);
     if (rs_title < 0) {
         line("launcher not in the title table: its files load as named");
@@ -87,6 +93,9 @@ void s573_mgl_resolve(void)
     }
     if (!rs_nlines) line("%s: every file is in the games folder", s573_rs_title_set(rs_title));
 }
+
+/* 1: this launcher loads one of the e-Amusement data discs (s573npu.cpp) */
+int s573_resolve_launch_data(void) { return rs_data; }
 
 /* the session log opens after this ran: write the lines once it can take them */
 void s573resolve_poll(void)

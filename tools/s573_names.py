@@ -85,6 +85,8 @@ def full_name(romset):
         sys.exit(f"{romset}: {name!r} has a character the SD card cannot store")
     return name
 
+EAMUSE_TAG = " [e-Amusement data]"      # the launcher that installs a game's e-Amusement songs
+
 def launcher_file(romset, install=False):
     return full_name(romset) + (" [Install]" if install else "") + ".mgl"
 

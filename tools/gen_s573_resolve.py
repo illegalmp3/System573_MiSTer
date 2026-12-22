@@ -107,6 +107,21 @@ def ddrsbm_sets(driver):
     return out
 
 
+def eamuse_discs(driver):
+    """{set: (disc, sha1)}: the e-Amusement song data disc of a set (the driver marks it
+    "e-Amusement song data installer for HDD, requires NPU"). The "[e-Amusement data]"
+    launchers name it <set>_eamuse.chd. It is optional, so the stager's table, which
+    asks for every file of a title, does not list it."""
+    src = open(driver, encoding="utf-8", errors="replace").read()
+    out = {}
+    for m in re.finditer(r'ROM_START\(\s*(\w+)\s*\)(.*?)ROM_END', src, re.S):
+        for d in re.finditer(r'"(\w+)",\s*0,\s*(?:BAD_DUMP\s+)?SHA1\(([0-9a-f]{40})\)\s*\)\s*//[^\n]*e-Amusement song data installer', m.group(2)):
+            if m.group(1) in out:
+                die(f"{m.group(1)}: two e-Amusement data discs")
+            out[m.group(1)] = (d.group(1), d.group(2))
+    return out
+
+
 def c_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -115,6 +130,7 @@ def generate(driver):
     T = stager_table()
     par = parents(driver)
     sbm = ddrsbm_sets(driver)
+    eam = eamuse_discs(driver)
     roms = sorted(T["roms"])
     ridx = {k: i for i, k in enumerate(roms)}
     L = []
@@ -174,6 +190,9 @@ def generate(driver):
         w("};")
 
     titles = sorted(T["titles"], key=lambda t: t["set"])
+    for t in titles:
+        if t["set"] in eam:
+            t["files"][t["set"] + "_eamuse.chd"] = {"make": "chd", "disc": eam[t["set"]][0], "sha1": eam[t["set"]][1]}
     for t in titles:
         sid = t["set"]
         for fname, r in sorted(t["files"].items()):

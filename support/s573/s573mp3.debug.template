@@ -60,9 +60,7 @@ pcprof=0      # 1 = pull the PC-sampling profile (rtl/s573_prof_pc.v) every seco
               # 579 SPI words -- about 1.7 of the heartbeat's 1.8 ms on Main's loop, once
               # a second -- so it is off unless a run is FOR the profile.
 
-# npu=1       e-Amusement network unit (GF 11th Mix / DM 10th Mix only), STAGE 1 TEST:
-#             plugs the unit into PCMCIA slot 2 and brings it up the way the game
-#             expects (handshake, link test, upload of the unit's program, identity).
-#             Its network and hard-drive requests are not served yet -- they are
-#             answered with an error and listed in the log ("s573npu:" lines). Leave
-#             it out (or 0) and the slot stays empty, as before.
+# npu=0       e-Amusement network unit (GF 10th/11th Mix, DM 9th/10th Mix). Without this
+#             line it is plugged in when a launch needs it: a [e-Amusement data] launcher,
+#             or songs already installed in <title>.hdd. 0 = never, 1 = always (for these
+#             four games). Its requests are listed in the log ("s573npu:" lines).

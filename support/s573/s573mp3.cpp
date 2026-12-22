@@ -141,7 +141,7 @@ static int   opt_cdtrace = 0;    /* cdtrace=1  log every CD sector read         
  * which bounds the blocking time no matter how slow a frame decodes. */
 static int   opt_frames    = S573_FRAMES_PER_POLL;  /* mp3_frames=N  frames per poll */
 static int   opt_pcprof    = 0;   /* pcprof=1         pull the PC profile every second */
-static int   opt_npu       = 0;   /* npu=1            e-Amusement network unit, stage 1 (s573npu.cpp) */
+static int   opt_npu       = -1;  /* npu=0/1          e-Amusement network unit never / always; -1 = when needed (s573_eamuse.h) */
 static int   opt_log_fsync = 1;   /* log_fsync=0      do not fsync every log line  */
 static uint32_t log_us_max = 0, log_us_sum = 0, log_writes = 0;
 static int   opt_budget_us = 0;   /* mp3_budget_us=N  0 = no time bound           */
@@ -1659,7 +1659,7 @@ void s573mp3_poll(void)
     if (is_573()) s573wio_poll();
     /* SIO1's cable to the Multisession Unit (s573msu.cpp) */
     if (is_573()) s573msu_poll();
-    /* the e-Amusement network unit in PCMCIA slot 2 (s573npu.cpp), opt-in npu=1 */
+    /* the e-Amusement network unit in PCMCIA slot 2 (s573npu.cpp), when a launch needs it */
     if (is_573()) s573npu_poll();
     /* the per-title control layout: button names and input map (s573ctl.cpp) */
     if (is_573()) s573ctl_poll();

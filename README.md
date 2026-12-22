@@ -203,8 +203,33 @@ play) runs; session play with a second machine is not there.
 Guitar Freaks 7th Mix and 8th Mix power-up are upgrade kits that install over the
 previous game ([`docs/STATUS.md`](docs/STATUS.md)).
 
+#### e-Amusement songs (Guitar Freaks 10th/11th Mix, DrumMania 9th/10th Mix)
+
+These four games kept part of their songs on the hard drive of a network unit, listed
+them only while the cabinet was on line with e-AMUSEMENT, and kept a few back until the
+service unlocked them. The service closed years ago. The songs can be installed and
+played here: 78 in Guitar Freaks 11th and DrumMania 10th Mix, 36 in Guitar Freaks 10th
+and DrumMania 9th Mix.
+
+1. Install the game itself first, as above, and set **573 Boot Device** = Flash ROM.
+2. Copy the game's e-Amusement data disc with its other MAME files: `d39jba02.chd`
+   (Guitar Freaks 11th), `d10jba02.chd` (10th), `d40jca02.chd` (DrumMania 10th) or
+   `d09jca02.chd` (9th). MAME keeps it in the same folder as the game's disc.
+3. Start the game's **[e-Amusement data]** launcher. It installs by itself: about 15
+   minutes for 36 songs, 30 for 78, and up to 450 MB on the drive that holds your games.
+4. After INSTALLATION COMPLETED you can change to the normal launcher straight away.
+   Before switching off or unplugging the drive, wait for the OSD's **"e-Amusement songs
+   saved"** message.
+5. Start the normal launcher. The songs are in Select Music with the others.
+
+The songs live in `games/System573/<set>.hdd/` (`drmn9m.hdd` for both versions of
+DrumMania 9th Mix); delete that folder to remove them. The network unit is only there
+for these launches: without that folder the games run as they did before.
+Listing the songs without the service is a change to the game's program, made as it is
+loaded -- your `.sav` is not changed -- and not something the real cabinet did.
+
 Known limitation: the e-AMUSEMENT card reader is not emulated. DrumMania 10th Mix shows
-"DEVICE 7 NOT FOUND" at boot.
+"DEVICE 7 NOT FOUND" at boot; it plays normally.
 
 ### Memory cards (DDR)
 

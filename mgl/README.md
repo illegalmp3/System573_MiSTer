@@ -46,6 +46,11 @@ same name, both also carry their version code (`..., Ver. JCA)`).
 | Hyper Bishi Bashi Champ - 2 Player (Japan, 1999) | `hypbbc2p` |
 | Konami 80's AC Special (Europe, 1998) | `konam80s` |
 
+Guitar Freaks 10th/11th Mix and DrumMania 9th/10th Mix also have an
+`... [e-Amusement data].mgl` launcher: it loads the game with its e-Amusement data disc,
+which installs that game's e-Amusement songs once (main README, *e-Amusement songs*).
+`tools/stage_573.py --eamuse` writes them from the normal launchers.
+
 Two-cassette DDR titles have ONE launcher: the OSD "573 Cassette" option (Auto
 follows Boot Device) picks the install or the game cassette. Hyper Bishi Bashi Champ
 - 2 Player still has a separate `[Install]` launcher for its CD install.

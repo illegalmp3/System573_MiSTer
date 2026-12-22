@@ -141,6 +141,7 @@ stage_graft() {
         "$PROJ/support/s573/s573_npu.c" "$PROJ/support/s573/s573_npu.h" \
         "$PROJ/support/s573/s573_npufs.c" "$PROJ/support/s573/s573_npufs.h" \
         "$PROJ/support/s573/s573_flashpatch.c" "$PROJ/support/s573/s573_flashpatch.h" \
+        "$PROJ/support/s573/s573_eamuse.c" "$PROJ/support/s573/s573_eamuse.h" \
         "$PROJ/support/s573/s573_wio.c" "$PROJ/support/s573/s573_wio.h" \
         "$PROJ/support/s573/s573_wio_cpu.c" "$PROJ/support/s573/s573_wio_cpu.h" \
         "$PROJ/support/s573/s573_wio_card.c" "$PROJ/support/s573/s573_wio_card.h" \

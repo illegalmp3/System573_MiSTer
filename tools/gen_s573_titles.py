@@ -27,7 +27,7 @@ import argparse, hashlib, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import stage_573 as S                       # noqa: E402
-from s573_names import games, launcher_file  # noqa: E402
+from s573_names import games, launcher_file, EAMUSE_TAG  # noqa: E402
 
 ROOT = S.ROOT
 MGL_DIR = os.path.join(ROOT, "mgl")
@@ -225,6 +225,8 @@ class Gen:
         titles = {}
         for f in sorted(os.listdir(MGL_DIR)):
             if not f.endswith(".mgl"):
+                continue
+            if f.endswith(EAMUSE_TAG + ".mgl"):     # optional song data: gen_s573_resolve.py eamuse_discs()
                 continue
             if f not in names:
                 die(f"mgl/{f}: not the launcher name of any romset (tools/s573_names.py)")

@@ -573,6 +573,36 @@ def main():
         bad("staged: the games folder or the scratch folder changed")
     print(f"   {n_ok}/{len(staged_titles)} titles left exactly as staged")
 
+    # ---- the "[e-Amusement data]" launchers: the same files, the set's song data disc
+    print("\n== e-Amusement data launchers")
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from gen_s573_resolve import eamuse_discs
+    eam = eamuse_discs(a.driver)
+    have = {(S.chd_ident(p) or (0, ""))[1]: p for p in collect(a.roms)[1]}
+    n_ok = n_all = 0
+    for kind in ("asis", "flat", "parent"):
+        games = os.path.join(a.work, "games-eamuse")
+        build_layout(kind, S, a.roms, games, parent)
+        for t in ready:
+            s = t["set"]
+            l = [x for x in t["launchers"] if not x.endswith("[Install].mgl")][0][:-4] + " [e-Amusement data].mgl"
+            if (s in eam) != (l in mgl):
+                bad(f"eamuse/{s}: data disc in the driver {s in eam}, launcher {l in mgl}")
+            if s not in eam or l not in mgl or eam[s][1] not in have:
+                continue
+            n_all += 1
+            it = s + "_eamuse.chd"
+            if [x for x in mgl[l] if x != it] != [x for x in items_of(t) if x != s + ".chd"]:
+                bad(f"eamuse/{s}: the launcher's other files are not the normal launcher's")
+            rows, err = run_cli(cli, games, os.path.join(a.work, "tmp-eamuse"), mgl[l])
+            rc, path = (rows or {}).get(it, (None, ""))[:2]
+            if (rows or {}).get("TITLE", (-1, ""))[1] != s or rc != 1 or (S.chd_ident(path) or (0, ""))[1] != eam[s][1]:
+                bad(f"eamuse/{kind}/{s}: {it}: rc={rc} {path}")
+                continue
+            n_ok += 1
+        shutil.rmtree(games)
+    print(f"   {n_ok}/{n_all} found by SHA1 in the MAME files (3 layouts)")
+
     # ---- missing
     print("\n== incomplete romsets")
     games = os.path.join(a.work, "games-missing")

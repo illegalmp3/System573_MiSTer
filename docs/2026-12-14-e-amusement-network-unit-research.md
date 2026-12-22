@@ -523,4 +523,24 @@ nothing asked Linux to write it out. Now, once the drive has been quiet for 10 s
 (the longest pause inside an install was 6.7 s), the firmware calls syncfs() on a thread and
 shows "e-Amusement songs saved" (npufs_settled(), RED: S573_NPUFS_MUT_QUIET_SHORT).
 
-Not yet seen on the console: GF10's install, and that message.
+On the console (sessions 104, 105, 2782632): GF10's installer wrote its 36 songs (431 files,
+173,037,802 bytes; last request 758.5 s, drive synced 768.6 s in 13 ms, message shown by the
+same code), and 0917, 0402 and 0110 loaded in full and played, 0917 being one of the unlocked
+ones.
+
+## 13. On by itself (2026-12-21)
+
+Until here all of it needed `npu=1` in s573mp3.debug. Now the unit is plugged in when a
+launch needs it (`s573_eamuse.c`): the launcher names the game's data disc, or the drive
+folder holds a finished song (stage/iNNNN/data_ver.bin, the last file of each). Otherwise the
+slot is empty and the program is served as it is, as for every title before. Whether the
+flash is served before or after the CD is mounted depends on the launcher (after it, 6.9 s
+against 5.7 s, in session 104), so the program change asks by the save's name and the launcher's items, not by
+the mounted disc. `npu=0` / `npu=1` still force it.
+
+Five `[e-Amusement data]` launchers (`tools/stage_573.py --eamuse`) name the disc
+`<set>_eamuse.chd`; the launch-time resolver finds it in the MAME files by the SHA1 of the
+driver's "e-Amusement song data installer" line (`tools/gen_s573_resolve.py`). It is optional:
+the stager's table does not ask for it.
+
+Not yet seen on the console: a launch without `npu=1`, the disc found in the MAME files.
