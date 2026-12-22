@@ -221,7 +221,7 @@ MGL_HEAD = """<!--
 
   Machine config {cfg} -> {board} board{cardline}.
   Cassette this launcher loads: {chip}{casnote}
-  Disc {disc}: TYPE:{dtype} FRAMES:{frames}{convnote}
+  Disc {disc}{dinfo}{convnote}
 
   OSD for this title:
     573 PCMCIA Card = {osdcard}
@@ -293,7 +293,9 @@ def write_launchers(t, mgldir, sav_mb, disc_name, dtype, frames):
     osdcard = ("Auto (" + {1: "32MB slot 2", 2: "32MB slot 1", 3: "16MB slot 1"}[CARD_CODE[(t["slot"], t["card_mb"])]]
                + ")") if (t["slot"], t["card_mb"]) in CARD_CODE else "Auto (none)"
     cardline = f", PCMCIA slot {t['slot']} / {t['card_mb']} MB" if t["slot"] else ", no PCMCIA card"
-    conv = "" if dtype == "MODE1_RAW" else "   <== MODE1/2048: ships as cue+raw2352, NOT the CHD"
+    # "?": the CHD was not in dumps/ -- the launcher does not depend on it (the resolver
+    # finds the disc by SHA1 and Main reads both sector formats)
+    conv = "" if dtype in ("MODE1_RAW", "?") else "   <== MODE1/2048: ships as cue+raw2352, NOT the CHD"
     roles = sorted(t["cassettes"])
     two = len(roles) > 1
     if two and set(roles) != {"game", "install"}:
@@ -316,7 +318,7 @@ def write_launchers(t, mgldir, sav_mb, disc_name, dtype, frames):
         rom=rom, desc=t["desc"], phase="INSTALL + PLAY" if two else "PLAY",
         cfg=t["cfg"], board="digital (k573dio)" if t["dio"] else "analog (GX700-PWB(F))",
         cardline=cardline, chip=gchip, casnote=casnote,
-        disc=disc_name, dtype=dtype, frames=frames, convnote=conv,
+        disc=disc_name, dinfo="" if dtype == "?" else f": TYPE:{dtype} FRAMES:{frames}", convnote=conv,
         osdcard=osdcard, cab=cab,
         boot=("Flash ROM throughout (see CONVERSION INSTALL)" if rom in ("dsfdct", "dsfdcta")
               else "CD-ROM to install, Flash ROM after"),

@@ -76,6 +76,7 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | DrumMania 5th, 9th, 10th Mix | `drmn5m`, `drmn9ma`, `drmn10m` | credit; 9th and 10th with their e-Amusement songs (see *Guitar Freaks and DrumMania* below) |
 | DrumMania 2nd-8th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn8m` (7th: the power-up, `drmn7m`), `pcnfrk4mk`/`7m`/`8m` | boot to attract |
 | DrumMania 7th Mix (Ver. JAA), 9th Mix Ver. JAB | `drmn7ma`, `drmn9m` | launcher added, not yet run on hardware |
+| Percussion Freaks 2nd, 3rd, 5th Mix (Asia and Korea), 4th, 6th, 9th, 10th Mix (Asia); Guitar Freaks 5th Mix (Asia) | `pcnfrk2m`/`2mk`, `3m`/`3mk`, `5m`/`5mk`, `4m`, `6m`, `9m`, `10m`; `gtrfrk5ma` | launcher added, not yet run on hardware |
 | Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; 10th and 11th play, with their e-Amusement songs; some others played to a credit (which ones was not recorded) |
 
 **Known issue -- DDR Solo Bass Mix (`ddrsbm`) timing:** the arrows' sync to the music

@@ -111,11 +111,16 @@ def eamuse_discs(driver):
     """{set: (disc, sha1)}: the e-Amusement song data disc of a set (the driver marks it
     "e-Amusement song data installer for HDD, requires NPU"). The "[e-Amusement data]"
     launchers name it <set>_eamuse.chd. It is optional, so the stager's table, which
-    asks for every file of a title, does not list it."""
+    asks for every file of a title, does not list it. Only the sets s573_eamuse.c has a
+    drive for: the Asian pcnfrk9m / pcnfrk10m have such discs too, but their programs are
+    not in s573_flashpatch.c, so the songs would install and never be listed."""
+    drives = set(re.findall(r'\{ "(\w+)",', open(os.path.join(ROOT, "support", "s573", "s573_eamuse.c"), encoding="utf-8").read()))
     src = open(driver, encoding="utf-8", errors="replace").read()
     out = {}
     for m in re.finditer(r'ROM_START\(\s*(\w+)\s*\)(.*?)ROM_END', src, re.S):
         for d in re.finditer(r'"(\w+)",\s*0,\s*(?:BAD_DUMP\s+)?SHA1\(([0-9a-f]{40})\)\s*\)\s*//[^\n]*e-Amusement song data installer', m.group(2)):
+            if m.group(1) not in drives:
+                continue
             if m.group(1) in out:
                 die(f"{m.group(1)}: two e-Amusement data discs")
             out[m.group(1)] = (d.group(1), d.group(2))

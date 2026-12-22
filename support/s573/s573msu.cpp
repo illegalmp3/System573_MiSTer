@@ -45,12 +45,14 @@ extern void s573_logf(const char *fmt, ...);
 #define LOG_BUDGET     (512u * 1024u)      /* bytes of traffic logged in full per session */
 
 /* MAME ksys573.cpp: KONAMI_573_MULTI_SESSION_UNIT in drmn4m / drmn9m / drmn10m.
- * Only the sets that will not run without it (the MAME cheat files' "Skip
- * Multisession Unit Error"): the Percussion Freaks sets that run today are left
- * as they are. */
+ * Every set of those machine configs but three: pcnfrk4mk, pcnfrk7m and pcnfrk8m run
+ * without it (docs/2026-12-03-multisession-unit.md; MAME calls all three working)
+ * and are left as they are. The pcnfrk5m..10m line is from the config alone
+ * (2026-12-22, not yet run on hardware). */
 static const char *const unit_titles[] = {
     "drmn4m", "drmn5m", "drmn6m", "drmn7m", "drmn7ma", "drmn8m",
     "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m",
+    "pcnfrk5m", "pcnfrk5mk", "pcnfrk6m", "pcnfrk9m", "pcnfrk10m",
     "d09jca02", "drmn9m_eamuse", "drmn9ma_eamuse",      /* the e-Amusement data discs, by */
     "d40jca02", "drmn10m_eamuse",                       /* MAME's name or the launcher's */
     0

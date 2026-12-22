@@ -898,6 +898,34 @@ TABLE = json.loads(r"""
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
+  "gtrfrk5ma/gea26aaa.27m": {
+   "crc": "345dc5f2",
+   "name": "gea26aaa.27m",
+   "set": "gtrfrk5ma",
+   "sha1": "61af3fcfe6119c1e8e18b92693855ab4fe708b30",
+   "size": 2097152
+  },
+  "gtrfrk5ma/gea26aaa.31m": {
+   "crc": "59a9a1a0",
+   "name": "gea26aaa.31m",
+   "set": "gtrfrk5ma",
+   "sha1": "f673d8f60a77e2257ffc9c7e486fc836733bc14c",
+   "size": 2097152
+  },
+  "gtrfrk5ma/gea26aaa.u1": {
+   "crc": "09539c73",
+   "name": "gea26aaa.u1",
+   "set": "gtrfrk5ma",
+   "sha1": "a92a9c41121d98e06890323564cf731c437d9286",
+   "size": 140
+  },
+  "gtrfrk5ma/gea26aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gea26aaa.u6",
+   "set": "gtrfrk5ma",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "gtrfrk6m/gcb06ja.u1": {
    "crc": "6a4b2436",
    "name": "gcb06ja.u1",
@@ -1059,6 +1087,160 @@ TABLE = json.loads(r"""
    "sha1": "7989ed47fe551116a821c7d4bc4de6bbb22eff29",
    "size": 548
   },
+  "pcnfrk10m/gcd40aca.u1": {
+   "crc": "cbeaaaae",
+   "name": "gcd40aca.u1",
+   "set": "pcnfrk10m",
+   "sha1": "ccc6c47b20ab847859ec37c9c45dc90b24a232b5",
+   "size": 140
+  },
+  "pcnfrk10m/gcd40aca.u6": {
+   "crc": "ce84419e",
+   "name": "gcd40aca.u6",
+   "set": "pcnfrk10m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk2m/ge912aa.u1": {
+   "crc": "aed7ab59",
+   "name": "ge912aa.u1",
+   "set": "pcnfrk2m",
+   "sha1": "41103d383c35dab0b074e336b1b07dd346a855ee",
+   "size": 548
+  },
+  "pcnfrk2m/ge912aa.u6": {
+   "crc": "af09e43c",
+   "name": "ge912aa.u6",
+   "set": "pcnfrk2m",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "pcnfrk2m/gn912aa.u1": {
+   "crc": "89928c8b",
+   "name": "gn912aa.u1",
+   "set": "pcnfrk2m",
+   "sha1": "5999e5366ae12c24d7a68fad4f1e12dbee6ef7b2",
+   "size": 140
+  },
+  "pcnfrk2m/gn912aa.u6": {
+   "crc": "ce84419e",
+   "name": "gn912aa.u6",
+   "set": "pcnfrk2m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk2mk/ge912ka.u1": {
+   "crc": "7bc96f01",
+   "name": "ge912ka.u1",
+   "set": "pcnfrk2mk",
+   "sha1": "ea6a51a6b10c56beb68c949b6939e9d2fef3f44e",
+   "size": 548
+  },
+  "pcnfrk2mk/ge912ka.u6": {
+   "crc": "af09e43c",
+   "name": "ge912ka.u6",
+   "set": "pcnfrk2mk",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "pcnfrk2mk/gn912ka.u1": {
+   "crc": "bd67eb6b",
+   "name": "gn912ka.u1",
+   "set": "pcnfrk2mk",
+   "sha1": "35e3434effaae1222b9e72886fa6ae28a74b9a42",
+   "size": 140
+  },
+  "pcnfrk2mk/gn912ka.u6": {
+   "crc": "ce84419e",
+   "name": "gn912ka.u6",
+   "set": "pcnfrk2mk",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk3m/a23aaa.u1": {
+   "crc": "aed7ab59",
+   "name": "a23aaa.u1",
+   "set": "pcnfrk3m",
+   "sha1": "41103d383c35dab0b074e336b1b07dd346a855ee",
+   "size": 548
+  },
+  "pcnfrk3m/a23aaa.u6": {
+   "crc": "af09e43c",
+   "name": "a23aaa.u6",
+   "set": "pcnfrk3m",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "pcnfrk3m/gca23aa.u1": {
+   "crc": "f5e5c5d0",
+   "name": "gca23aa.u1",
+   "set": "pcnfrk3m",
+   "sha1": "8a27fbb3ac32bc4be9dad97bb3c428bb4bc60b24",
+   "size": 140
+  },
+  "pcnfrk3m/gca23aa.u6": {
+   "crc": "ce84419e",
+   "name": "gca23aa.u6",
+   "set": "pcnfrk3m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk3mk/a23kaa.u1": {
+   "crc": "7bc96f01",
+   "name": "a23kaa.u1",
+   "set": "pcnfrk3mk",
+   "sha1": "ea6a51a6b10c56beb68c949b6939e9d2fef3f44e",
+   "size": 548
+  },
+  "pcnfrk3mk/a23kaa.u6": {
+   "crc": "af09e43c",
+   "name": "a23kaa.u6",
+   "set": "pcnfrk3mk",
+   "sha1": "d8372f2d6e0ae07061b496a2242a63e5bc2e54dc",
+   "size": 8
+  },
+  "pcnfrk3mk/gca23ka.u1": {
+   "crc": "ee247c6f",
+   "name": "gca23ka.u1",
+   "set": "pcnfrk3mk",
+   "sha1": "e6aa6b45e8151ea6d84834be93c831c6394864e7",
+   "size": 140
+  },
+  "pcnfrk3mk/gca23ka.u6": {
+   "crc": "ce84419e",
+   "name": "gca23ka.u6",
+   "set": "pcnfrk3mk",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk4m/gea25aaa.27m": {
+   "crc": "118fa45a",
+   "name": "gea25aaa.27m",
+   "set": "pcnfrk4m",
+   "sha1": "6bc6129e328f6f97a27b9f524066297b29efff5a",
+   "size": 2097152
+  },
+  "pcnfrk4m/gea25aaa.31m": {
+   "crc": "557093c2",
+   "name": "gea25aaa.31m",
+   "set": "pcnfrk4m",
+   "sha1": "80e8eecf3248e890f9cce70859b6092725c4918c",
+   "size": 2097152
+  },
+  "pcnfrk4m/gea25aaa.u1": {
+   "crc": "9c81a343",
+   "name": "gea25aaa.u1",
+   "set": "pcnfrk4m",
+   "sha1": "1ad243e4905e5c7ee1355221759f337bdec5bb58",
+   "size": 140
+  },
+  "pcnfrk4m/gea25aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gea25aaa.u6",
+   "set": "pcnfrk4m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
   "pcnfrk4mk/gka25kaa.u1": {
    "crc": "2b0efc90",
    "name": "gka25kaa.u1",
@@ -1070,6 +1252,62 @@ TABLE = json.loads(r"""
    "crc": "ce84419e",
    "name": "gka25kaa.u6",
    "set": "pcnfrk4mk",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk5m/gcb05aaa.u1": {
+   "crc": "484ba0d3",
+   "name": "gcb05aaa.u1",
+   "set": "pcnfrk5m",
+   "sha1": "4d24a38e0975449dd0f155021d9c804b7547354a",
+   "size": 140
+  },
+  "pcnfrk5m/gcb05aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcb05aaa.u6",
+   "set": "pcnfrk5m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk5mk/gcb05kaa.u1": {
+   "crc": "6fd59b3f",
+   "name": "gcb05kaa.u1",
+   "set": "pcnfrk5mk",
+   "sha1": "5118a56f4303dce78a806b49ff9e834be85528a7",
+   "size": 140
+  },
+  "pcnfrk5mk/gcb05kaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcb05kaa.u6",
+   "set": "pcnfrk5mk",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk6m/gcb16aaa.27m": {
+   "crc": "5696e133",
+   "name": "gcb16aaa.27m",
+   "set": "pcnfrk6m",
+   "sha1": "aad39cc25ce5279adac8a10fb10158f4f4418c0a",
+   "size": 2097152
+  },
+  "pcnfrk6m/gcb16aaa.31m": {
+   "crc": "52c9334b",
+   "name": "gcb16aaa.31m",
+   "set": "pcnfrk6m",
+   "sha1": "2288f729611aefe93a470f8ef88a211582136e86",
+   "size": 2097152
+  },
+  "pcnfrk6m/gcb16aaa.u1": {
+   "crc": "95f80e09",
+   "name": "gcb16aaa.u1",
+   "set": "pcnfrk6m",
+   "sha1": "14e7998baf42bc8610638a4e5aa13ba1afb361e2",
+   "size": 140
+  },
+  "pcnfrk6m/gcb16aaa.u6": {
+   "crc": "ce84419e",
+   "name": "gcb16aaa.u6",
+   "set": "pcnfrk6m",
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
@@ -1112,6 +1350,20 @@ TABLE = json.loads(r"""
    "crc": "ce84419e",
    "name": "gcc38aaa.u6",
    "set": "pcnfrk8m",
+   "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
+   "size": 8
+  },
+  "pcnfrk9m/gcd09aba.u1": {
+   "crc": "1fe73b91",
+   "name": "gcd09aba.u1",
+   "set": "pcnfrk9m",
+   "sha1": "b3c49b84295b9dfc946b12a53bdec5cd24541c98",
+   "size": 140
+  },
+  "pcnfrk9m/gcd09aba.u6": {
+   "crc": "ce84419e",
+   "name": "gcd09aba.u6",
+   "set": "pcnfrk9m",
    "sha1": "839e8ee080ecfc79021a06417d930e8b32dfc6a1",
    "size": 8
   },
@@ -2646,6 +2898,58 @@ TABLE = json.loads(r"""
      "make": "rom",
      "rom": "sys573/700a01.22g"
     },
+    "gtrfrk5ma.chd": {
+     "disc": "a26aaa02",
+     "make": "chd",
+     "sha1": "79c430664b79fb8f8d78b61b0192b73e70d3f206"
+    },
+    "gtrfrk5ma.sav": {
+     "make": "sav",
+     "older": [
+      50331648,
+      50332672
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "gtrfrk5ma/gea26aaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "gtrfrk5ma/gea26aaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 50341888
+    },
+    "gtrfrk5ma.u1": {
+     "ds2401": "gtrfrk5ma/gea26aaa.u6",
+     "make": "zs01",
+     "rom": "gtrfrk5ma/gea26aaa.u1"
+    },
+    "gtrfrk5ma.u6": {
+     "make": "rom",
+     "rom": "gtrfrk5ma/gea26aaa.u6",
+     "trailer": "5335373343030220"
+    }
+   },
+   "launchers": [
+    "Guitar Freaks 5th Mix (Asia, 2001).mgl"
+   ],
+   "set": "gtrfrk5ma",
+   "title": "Guitar Freaks 5th Mix (G*A26 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
     "gtrfrk6m.chd": {
      "disc": "b06jaa02",
      "make": "chd",
@@ -2957,6 +3261,250 @@ TABLE = json.loads(r"""
      "make": "rom",
      "rom": "sys573/700a01.22g"
     },
+    "pcnfrk10m.chd": {
+     "disc": "d40aaa02",
+     "make": "chd",
+     "sha1": "638c19588c5f9967eb5623a3a979ac68e7c96dae"
+    },
+    "pcnfrk10m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk10m.u1": {
+     "ds2401": "pcnfrk10m/gcd40aca.u6",
+     "make": "zs01",
+     "rom": "pcnfrk10m/gcd40aca.u1"
+    },
+    "pcnfrk10m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk10m/gcd40aca.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 10th Mix (Asia, 2004).mgl"
+   ],
+   "set": "pcnfrk10m",
+   "title": "Percussion Freaks 10th Mix (G*D40 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk2m.cas": {
+     "game_u6": "pcnfrk2m/gn912aa.u6",
+     "install_chip": "X76F041",
+     "install_u1": "pcnfrk2m/ge912aa.u1",
+     "install_u6": "pcnfrk2m/ge912aa.u6",
+     "make": "cas",
+     "trailer": "5335373343020023"
+    },
+    "pcnfrk2m.chd": {
+     "disc": "912aaa02",
+     "make": "chd",
+     "sha1": "0abc1c32c71c535ee2deb3e1fa574f1e723b97b0"
+    },
+    "pcnfrk2m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk2m.u1": {
+     "ds2401": "pcnfrk2m/gn912aa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk2m/gn912aa.u1"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 2nd Mix (Asia, 2000).mgl"
+   ],
+   "set": "pcnfrk2m",
+   "title": "Percussion Freaks 2nd Mix (GE912 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk2mk.cas": {
+     "game_u6": "pcnfrk2mk/gn912ka.u6",
+     "install_chip": "X76F041",
+     "install_u1": "pcnfrk2mk/ge912ka.u1",
+     "install_u6": "pcnfrk2mk/ge912ka.u6",
+     "make": "cas",
+     "trailer": "5335373343020023"
+    },
+    "pcnfrk2mk.chd": {
+     "disc": "912kaa02",
+     "make": "chd",
+     "sha1": "f817054453b7d66260813fe823f348280b4e9902"
+    },
+    "pcnfrk2mk.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk2mk.u1": {
+     "ds2401": "pcnfrk2mk/gn912ka.u6",
+     "make": "zs01",
+     "rom": "pcnfrk2mk/gn912ka.u1"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 2nd Mix (Korea, 2000).mgl"
+   ],
+   "set": "pcnfrk2mk",
+   "title": "Percussion Freaks 2nd Mix (GE912 VER. KAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk3m.cas": {
+     "game_u6": "pcnfrk3m/gca23aa.u6",
+     "install_chip": "X76F041",
+     "install_u1": "pcnfrk3m/a23aaa.u1",
+     "install_u6": "pcnfrk3m/a23aaa.u6",
+     "make": "cas",
+     "trailer": "5335373343020023"
+    },
+    "pcnfrk3m.chd": {
+     "disc": "a23aaa02",
+     "make": "chd",
+     "sha1": "aab3b2e1167f0b4ab101d77fa3bb25db8ab01437"
+    },
+    "pcnfrk3m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk3m.u1": {
+     "ds2401": "pcnfrk3m/gca23aa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk3m/gca23aa.u1"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 3rd Mix (Asia, 2000).mgl"
+   ],
+   "set": "pcnfrk3m",
+   "title": "Percussion Freaks 3rd Mix (G*A23 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk3mk.cas": {
+     "game_u6": "pcnfrk3mk/gca23ka.u6",
+     "install_chip": "X76F041",
+     "install_u1": "pcnfrk3mk/a23kaa.u1",
+     "install_u6": "pcnfrk3mk/a23kaa.u6",
+     "make": "cas",
+     "trailer": "5335373343020023"
+    },
+    "pcnfrk3mk.chd": {
+     "disc": "a23kaa02",
+     "make": "chd",
+     "sha1": "5b853cc25eb583ed36d8cd402235b4f5c9ce065a"
+    },
+    "pcnfrk3mk.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk3mk.u1": {
+     "ds2401": "pcnfrk3mk/gca23ka.u6",
+     "make": "zs01",
+     "rom": "pcnfrk3mk/gca23ka.u1"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 3rd Mix (Korea, 2000).mgl"
+   ],
+   "set": "pcnfrk3mk",
+   "title": "Percussion Freaks 3rd Mix (G*A23 VER. KAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk4m.chd": {
+     "disc": "a25aaa02",
+     "make": "chd",
+     "sha1": "cea168d38a4052ef5f30dc00a80529bbd8a31097"
+    },
+    "pcnfrk4m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "pcnfrk4m/gea25aaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "pcnfrk4m/gea25aaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 16787456
+    },
+    "pcnfrk4m.u1": {
+     "ds2401": "pcnfrk4m/gea25aaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk4m/gea25aaa.u1"
+    },
+    "pcnfrk4m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk4m/gea25aaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 4th Mix (Asia, 2001).mgl"
+   ],
+   "set": "pcnfrk4m",
+   "title": "Percussion Freaks 4th Mix (G*A25 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
     "pcnfrk4mk.chd": {
      "disc": "a25kaa02",
      "make": "chd",
@@ -2986,6 +3534,130 @@ TABLE = json.loads(r"""
    ],
    "set": "pcnfrk4mk",
    "title": "Percussion Freaks 4th Mix (G*A25 VER. KAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk5m.chd": {
+     "disc": "b05aaa02",
+     "make": "chd",
+     "sha1": "71e244ba03d6e761921c24f2a2ae5835f0a69021"
+    },
+    "pcnfrk5m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk5m.u1": {
+     "ds2401": "pcnfrk5m/gcb05aaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk5m/gcb05aaa.u1"
+    },
+    "pcnfrk5m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk5m/gcb05aaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 5th Mix (Asia, 2001).mgl"
+   ],
+   "set": "pcnfrk5m",
+   "title": "Percussion Freaks 5th Mix (G*B05 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk5mk.chd": {
+     "disc": "b05kaa02",
+     "make": "chd",
+     "sha1": "10e7ca2b0d8ed29f5882cccd735b6d1cb13aca21"
+    },
+    "pcnfrk5mk.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk5mk.u1": {
+     "ds2401": "pcnfrk5mk/gcb05kaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk5mk/gcb05kaa.u1"
+    },
+    "pcnfrk5mk.u6": {
+     "make": "rom",
+     "rom": "pcnfrk5mk/gcb05kaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 5th Mix (Korea, 2001).mgl"
+   ],
+   "set": "pcnfrk5mk",
+   "title": "Percussion Freaks 5th Mix (G*B05 VER. KAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk6m.chd": {
+     "disc": "b16aaa02",
+     "make": "chd",
+     "sha1": "d268548e7cbfb22a8127509aeb84b4487b0e7460"
+    },
+    "pcnfrk6m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "seed": {
+      "fill": 255,
+      "parts": [
+       {
+        "base": 0,
+        "lane": 0,
+        "rom": "pcnfrk6m/gcb16aaa.31m"
+       },
+       {
+        "base": 0,
+        "lane": 1,
+        "rom": "pcnfrk6m/gcb16aaa.27m"
+       }
+      ],
+      "size": 16777216
+     },
+     "size": 16787456
+    },
+    "pcnfrk6m.u1": {
+     "ds2401": "pcnfrk6m/gcb16aaa.u6",
+     "make": "zs01",
+     "rom": "pcnfrk6m/gcb16aaa.u1"
+    },
+    "pcnfrk6m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk6m/gcb16aaa.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 6th Mix (Asia, 2001).mgl"
+   ],
+   "set": "pcnfrk6m",
+   "title": "Percussion Freaks 6th Mix (G*B16 VER. AAA)"
   },
   {
    "files": {
@@ -3074,6 +3746,42 @@ TABLE = json.loads(r"""
    ],
    "set": "pcnfrk8m",
    "title": "Percussion Freaks 8th Mix (G*C38 VER. AAA)"
+  },
+  {
+   "files": {
+    "573bios.bin": {
+     "make": "rom",
+     "rom": "sys573/700a01.22g"
+    },
+    "pcnfrk9m.chd": {
+     "disc": "d09aaa02",
+     "make": "chd",
+     "sha1": "593706872e3a541acfe4d9527c3a5e89cc193e98"
+    },
+    "pcnfrk9m.sav": {
+     "make": "sav",
+     "older": [
+      16777216,
+      16778240
+     ],
+     "size": 16787456
+    },
+    "pcnfrk9m.u1": {
+     "ds2401": "pcnfrk9m/gcd09aba.u6",
+     "make": "zs01",
+     "rom": "pcnfrk9m/gcd09aba.u1"
+    },
+    "pcnfrk9m.u6": {
+     "make": "rom",
+     "rom": "pcnfrk9m/gcd09aba.u6",
+     "trailer": "5335373343020023"
+    }
+   },
+   "launchers": [
+    "Percussion Freaks 9th Mix (Asia, 2003).mgl"
+   ],
+   "set": "pcnfrk9m",
+   "title": "Percussion Freaks 9th Mix (G*D09 VER. AAA)"
   }
  ]
 }
