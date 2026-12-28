@@ -62,7 +62,8 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | DDR 3rd Mix (Japan) | `ddr3mj` | credit |
 | DDR 3rd Mix (Asia) | `ddr3ma` | installs and boots |
 | DDR 4th Mix | `ddr4m` | credit |
-| DDR 4th Mix (Japan), 4th Mix Plus | `ddr4mj`, `ddr4mp` | boot, songs not yet reported |
+| DDR 4th Mix Plus, 4th Mix Plus Solo | `ddr4mp`, `ddr4mps` | credit |
+| DDR 4th Mix (Japan) | `ddr4mj` | installs from its MAME files and boots to attract |
 | DDR 5th Mix | `ddr5m` | runs |
 | DDRMAX, DDRMAX2 | `ddrmax`, `ddrmax2` | credit |
 | DDR Extreme | `ddrextrm` | credit; memory cards (files and SNAC); PS1 controllers and mats on SNAC |
@@ -72,12 +73,14 @@ list is [`docs/STATUS.md`](docs/STATUS.md).
 | Dancing Stage featuring Dreams Come True | `dsfdct` | installs (see below) and plays a credit |
 | Hyper Bishi Bashi Champ, 2 Player | `hyperbbc`, `hypbbc2p` | boot (no MP3 board) |
 | DDR 3rd Mix Ver.Korea2 | `ddr3mk` | installs from its MAME files and plays a credit |
-| DDR 3rd Mix Ver.Korea / Plus, 4th Mix Solo / Plus Solo, Euro Mix 2 | | staged, not yet reported |
-| DrumMania 5th, 9th, 10th Mix | `drmn5m`, `drmn9ma`, `drmn10m` | credit; 9th and 10th with their e-Amusement songs (see *Guitar Freaks and DrumMania* below) |
-| DrumMania 2nd-8th Mix, Percussion Freaks 4th/7th/8th Mix | `drmn2m`-`drmn8m` (7th: the power-up, `drmn7m`), `pcnfrk4mk`/`7m`/`8m` | boot to attract |
+| DDR 3rd Mix Ver.Korea / Plus, 4th Mix Solo, Euro Mix 2 | | launchers in, not yet reported |
+| DrumMania 2nd, 3rd, 5th, 9th, 10th Mix | `drmn2m`, `drmn3m`, `drmn5m`, `drmn9ma`, `drmn10m` | credit; 9th and 10th with their e-Amusement songs (see *Guitar Freaks and DrumMania* below) |
+| Percussion Freaks 4th Mix (Korea), 7th and 8th Mix (Asia) | `pcnfrk4mk`, `pcnfrk7m`, `pcnfrk8m` | credit |
+| DrumMania 4th, 6th, 7th (the power-up), 8th Mix | `drmn4m`, `drmn6m`, `drmn7m`, `drmn8m` | boot to attract |
 | DrumMania 7th Mix (Ver. JAA), 9th Mix Ver. JAB | `drmn7ma`, `drmn9m` | launcher added, not yet run on hardware |
-| Percussion Freaks 2nd, 3rd, 5th Mix (Asia and Korea), 4th, 6th, 9th, 10th Mix (Asia); Guitar Freaks 5th Mix (Asia) | `pcnfrk2m`/`2mk`, `3m`/`3mk`, `5m`/`5mk`, `4m`, `6m`, `9m`, `10m`; `gtrfrk5ma` | launcher added, not yet run on hardware |
-| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 7th Mix installs from its MAME files and plays a credit; 10th and 11th play, with their e-Amusement songs; some others played to a credit (which ones was not recorded) |
+| Percussion Freaks 3rd Mix (Korea), 5th, 9th, 10th Mix (Asia); Guitar Freaks 5th Mix (Asia) | `pcnfrk3mk`, `5m`, `9m`, `10m`; `gtrfrk5ma` | install from their MAME files and boot to attract |
+| Percussion Freaks 2nd Mix (Asia, Korea), 3rd, 4th, 6th Mix (Asia), 5th Mix (Korea) | `pcnfrk2m`/`2mk`, `3m`, `4m`, `6m`, `5mk` | launcher added, not yet run on hardware |
+| Guitar Freaks 3rd-11th Mix | `gtrfrk3m`-`gtfrk11m` | boot to attract; 5th and 7th Mix play a credit; 10th and 11th play, with their e-Amusement songs |
 
 **Known issue -- DDR Solo Bass Mix (`ddrsbm`) timing:** the arrows' sync to the music
 is not the same on every song (some feel early, some late), with either 573 MP3 Board
@@ -198,7 +201,8 @@ The layouts follow MAME's input definitions; which wire of a real guitar or drum
 is which is not in the hardware documentation, so check them in the game's I/O CHECK
 in test mode. SNAC pads work in the DDR, Guitar Freaks and DrumMania layouts (see below).
 
-DrumMania 4th-10th Mix check for the **Multisession Unit**, the box that linked a Guitar
+DrumMania 4th-10th Mix and some of the Percussion Freaks versions check for the
+**Multisession Unit**, the box that linked a Guitar
 Freaks and a DrumMania cabinet for session play. `MiSTer_System573` answers as the
 unit, so the boot check passes and DrumMania 10th Mix (which needs the unit's answers to
 play) runs; session play with a second machine is not there.
@@ -275,7 +279,8 @@ pad plus a real memory card in DDR Extreme; a second pad on port 2 is not tested
 hardware yet.
 
 Konami's PS1 Guitar Freaks controller (Guitar Freaks games): the frets, pick, wailing,
-Start and Select, read from a tester's controller; not yet played on hardware.
+Start and Select, read from a tester's controller, who has played with it. Very fast
+strumming has not been measured.
 
 | Guitar Freaks controller | sends | Guitar Freaks games |
 |---|---|---|

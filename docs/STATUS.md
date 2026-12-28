@@ -1,6 +1,6 @@
 # System 573 core -- status
 
-The one live status page. Last updated 2026-12-10 (v0.5.0 release candidate). The page this replaced (the
+The one live status page. Last updated 2026-12-28 (v0.6.0). The page this replaced (the
 2026-09-09 evidence ledger and dump hashes) is `docs/archive/STATUS-2026-09-09.md`.
 Dated notes in `docs/` are the record of how each thing was found; `docs/README.md`
 says which ones still describe the current tree.
@@ -18,29 +18,34 @@ composite/S-Video and a TV over HDMI, games on a USB SSD). "Credit" = a full cre
 | DDR Solo 2000 | ddrs2k | credit | attract gameplay demo cuts off after ~2 s (open); Start works with the card reader on Auto since 2026-11-06 |
 | Dancing Stage Euro Mix | dsem | credit | X76F041 cassette, stage PCB handshake |
 | DDR USA | ddrusa | credit | ZS01 cassette |
-| Dancing Stage feat. Disney's Rave | dsfdr | credit | two cassettes |
+| Dancing Stage feat. Disney's Rave | dsfdr | credit | two cassettes; credit played again December 2026: three songs in a row to their end, no underrun (session 89) |
 | DDR 4th Mix | ddr4m | credit | first 32 MB PCMCIA title |
-| DDR 4th Mix (J) | ddr4mj | boots from flash | songs not reported |
-| DDR 4th Mix Plus | ddr4mp | boots, credit started | songs not reported |
+| DDR 4th Mix (J) | ddr4mj | installs, attract | from its MAME files (session 42); songs not reported |
+| DDR 4th Mix Plus | ddr4mp | credit | sessions 60-65, December 2026 |
+| DDR 4th Mix Plus Solo | ddr4mps | credit | sessions 74-110, December 2026 (the MP3 Board comparison title) |
 | DDR 3rd Mix (A) | ddr3ma | installs and boots | songs not reported |
 | DDR 3rd Mix (J) | ddr3mj | credit | streams songs from CD during play |
+| DDR 3rd Mix Ver.Korea2 | ddr3mk | credit | installed from its MAME files, December 2026 (session 69) |
 | DDR MAX | ddrmax | credit | |
 | DDR MAX2 | ddrmax2 | credit | |
 | DDR 5th Mix | ddr5m | runs | 60 fps confirmed |
 | DDR Extreme | ddrextrm | credit | 60 fps arrows, full-speed background video, memory cards |
 | Dancing Stage feat. Dreams Come True | dsfdct | credit | install converts a 3rd Mix cassette (README, Installing); fresh launch OK |
 | DrumMania 5th Mix | drmn5m | credit | Multisession Unit emulated (firmware); test-mode unit check all OK (2026-12-05) |
+| DrumMania 2nd, 3rd Mix | drmn2m, drmn3m | credit | 2026-10-20 |
 | Guitar Freaks 10th, 11th Mix; DrumMania 9th Mix (JAA) | gtfrk10m, gtfrk11m, drmn9ma | play, with their e-Amusement songs | 2026-12-21, sessions 99-108, below |
 | DrumMania 10th Mix | drmn10m | credit | installed from its MAME files (zip + disc in pcnfrk10m/) and played a credit, 2026-12-11 (session 71); needs the unit's session-play answers and its 47 "done" (2026-12-06); boot check "DEVICE 7 NOT FOUND" = no e-AMUSEMENT card reader, a warning |
-| Guitar Freaks 3rd-11th Mix (digital) | gtrfrk3m-gtfrk11m | attract | all boot to attract (2026-12-06); a couple of the GF/DM titles were played to a credit, which ones not recorded; no unit (MAME fits it to DrumMania only) |
+| Guitar Freaks 3rd-11th Mix (digital) | gtrfrk3m-gtfrk11m | attract | all boot to attract (2026-12-06); no unit (MAME fits it to DrumMania only). 5th Mix (gtrfrk5m): credit (session 67); 7th, 10th, 11th: their own rows |
 | Guitar Freaks 7th Mix, 8th Mix power-up | gtrfrk7m, gtrfrk8m | install, attract; 7th credit | upgrade kits: ERROR 194 on a blank save; the save starts from MAME's flash (GF 6th / GF 8th installed), then the disc installs G*B17 / G*C08 JBA (2026-12-06). GF 7th installed from its MAME files, the new save preloaded that way, and played a credit, 2026-12-11 (session 70) |
-| DrumMania 2nd-8th Mix, Percussion Freaks 4th/7th/8th | drmn2m-drmn8m (7th: the power-up, drmn7m), pcnfrk4mk/7m/8m | attract | all boot to attract with the unit emulated (2026-12-06) |
+| Percussion Freaks 4th (KAA), 7th, 8th Mix | pcnfrk4mk, pcnfrk7m, pcnfrk8m | credit | November 2026, sessions 1-4: three to four songs each to their end; no unit needed |
+| DrumMania 4th, 6th, 7th (the power-up), 8th Mix | drmn4m, drmn6m, drmn7m, drmn8m | attract | with the unit emulated (2026-12-06) |
 | DrumMania 7th Mix (Ver. JAA), 9th Mix Ver. JAB | drmn7ma, drmn9m | launcher only | launchers added 2026-12-12 (drag and drop from their MAME files, held byte-equal to the stager); not yet run on hardware |
-| Percussion Freaks 2nd, 3rd, 5th (AAA, KAA), 4th, 6th, 9th, 10th (AAA); Guitar Freaks 5th (AAA) | pcnfrk2m/2mk, 3m/3mk, 5m/5mk, 4m, 6m, 9m, 10m; gtrfrk5ma | launcher only | added 2026-12-22 on a user's request: with these, every Asian and Korean GF/DM/DDR set MAME has on the Digital I/O board has a launcher (the others -- ddra, pcnfrka/pcnfrkk, gtrfrksa/ac/aa, gtrfrk2maa/mka -- are analog-board games). 4th-10th get the Multisession Unit, as in MAME's machine configs. The e-Amusement songs of 9th/10th are not supported for these sets (own programs, not in s573_flashpatch.c). Not yet run on hardware |
+| Percussion Freaks 3rd (KAA), 5th, 9th, 10th (AAA); Guitar Freaks 5th (AAA) | pcnfrk3mk, 5m, 9m, 10m; gtrfrk5ma | install, attract | 2026-12-28, sessions 117-121: installed from their MAME files, booted from flash to attract with music; no credit in the logs. 5m and 10m passed their Multisession Unit check with the unit emulated; 9m has no check and gets no unit |
+| Percussion Freaks 2nd (AAA, KAA), 3rd, 4th, 6th (AAA), 5th (KAA) | pcnfrk2m/2mk, 3m, 4m, 6m, 5mk | launcher only | added 2026-12-22 on a user's request: every Asian and Korean GF/DM/DDR set MAME has on the Digital I/O board now has a launcher (the others -- ddra, pcnfrka/pcnfrkk, gtrfrksa/ac/aa, gtrfrk2maa/mka -- are analog-board games). 4m and 6m get the Multisession Unit; 5mk has no check for it and gets none (docs/2026-12-03-multisession-unit.md). The e-Amusement songs of Percussion Freaks 9th/10th are not supported (own programs, not in s573_flashpatch.c). Not yet run on hardware |
 
-Staged on the drive, not yet reported: ddr3mk, ddr3mka, ddr3mp, ddr4mps, ddr4ms,
-ddr4msj, dsem2. dsfdct: installed and a credit played (2026-11-10), and it boots to
-gameplay on a fresh launch with Cassette = Auto
+Launchers in, not yet reported: ddr3mka, ddr3mp, ddr4ms, ddr4msj, dsem2. dsfdct:
+installed and a credit played (2026-11-10), and it boots to gameplay on a fresh launch
+with Cassette = Auto
 (docs/2026-11-06-solo-reader-dsfdct-savestates.md).
 
 Opening the MiSTer OSD pauses the game AND its MP3 music, and play resumes in
@@ -85,7 +90,7 @@ docs/2026-10-26-white-io-reader.md.
 
 OSD "573 SNAC Pads" (Off by default). The core polls a PS1 pad on each SNAC port
 (`rtl/s573_snac_pad.v`, about 1 kHz) and maps it onto the same buttons as a USB pad
-(`rtl/s573_snac_map.v`; DDR and DDR Solo profiles only); keyboard and USB pads keep
+(`rtl/s573_snac_map.v`; DDR, DDR Solo, Guitar Freaks and DrumMania profiles); keyboard and USB pads keep
 working beside it. A pad and a real memory card share a port's cable, as on a PS1.
 Hardware: a user's PS1 DDR mat read correctly through a full session (every square,
 Left+Right / Up+Down together); on the SuperStation One a PS1 pad and a real card on
