@@ -329,6 +329,25 @@ def main():
     os.makedirs(ref)
     rec = {}
     S.copy_chd = lambda path, dest, sha1, dry, log, name: rec.__setitem__(name, path)
+    # the stager reads no FLAC hunks (gtrfrk5ma's a26aaa02.chd has them; the firmware's
+    # libchdr does): its reference is then made from chdman's copy of the same disc
+    make_mode1 = S.make_mode1
+
+    def make_mode1_any(path, *rest):
+        try:
+            return make_mode1(path, *rest)
+        except S.Fail as x:
+            if "'cdfl' is not supported" not in str(x):
+                raise
+        copy = os.path.join(a.work, "noflac-" + os.path.basename(path))
+        if not os.path.exists(copy):
+            subprocess.run(["chdman", "copy", "-i", os.path.realpath(path), "-o", copy, "-c", "cdlz,cdzl"],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if S.chd_ident(copy)[1] != S.chd_ident(path)[1]:
+            raise S.Fail(f"{copy}: chdman's copy is another disc")
+        print(f"reference: {os.path.basename(path)}: FLAC hunks, read from chdman's copy (same SHA1)")
+        return make_mode1(copy, *rest)
+    S.make_mode1 = make_mode1_any
     ready, missing, converted = [], [], set()
     for t in S.TABLE["titles"]:
         if only and t["set"] not in only:
