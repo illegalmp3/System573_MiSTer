@@ -50,6 +50,10 @@ call attendant". MAME gets past it with a cheat. Emulate the unit, or bypass it?
    Percussion Freaks (Asia) generally ran without one (PF 7th/8th credits on the
    SuperStation One); pcnfrk4m has a cheat but a PF 4th credit was also played --
    which set that was is not recorded.
+   *2026-12-28, the strings in each disc's GAME.DAT:* drmn4m, 5m, 6m, 7m, 7ma, 8m, 9m and
+   10m and pcnfrk4m, 5m, 6m and 10m have the boot screen "Multisession unit check";
+   pcnfrk4mk, 5mk, 7m, 8m and 9m do not (only the session-play messages). 4mk, 7m and 8m
+   play without a unit, so the core fits it for the first group only.
 6. **What the cheat does (drmn5m).** One NOP on `beqz` at 0x8003baf8 (flag at
    0x801d8800+0x2144). drmn7m/8m/9m/10m add a second NOP and a forced branch
    (`10000017`) elsewhere -- more than one place in the game checks the unit.

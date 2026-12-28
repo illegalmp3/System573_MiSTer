@@ -45,14 +45,15 @@ extern void s573_logf(const char *fmt, ...);
 #define LOG_BUDGET     (512u * 1024u)      /* bytes of traffic logged in full per session */
 
 /* MAME ksys573.cpp: KONAMI_573_MULTI_SESSION_UNIT in drmn4m / drmn9m / drmn10m.
- * Every set of those machine configs but three: pcnfrk4mk, pcnfrk7m and pcnfrk8m run
- * without it (docs/2026-12-03-multisession-unit.md; MAME calls all three working)
- * and are left as they are. The pcnfrk5m..10m line is from the config alone
- * (2026-12-22, not yet run on hardware). */
+ * Every set of those machine configs whose program (GAME.DAT) has the boot screen
+ * "Multisession unit check": all the DrumMania ones and pcnfrk4m, 5m, 6m and 10m.
+ * pcnfrk4mk, 5mk, 7m, 8m and 9m have no such screen and get no unit; 4mk, 7m and 8m play
+ * like that (docs/2026-12-03-multisession-unit.md section 5). pcnfrk5m, 5mk, 6m, 9m and
+ * 10m are not yet run on hardware (2026-12-28). */
 static const char *const unit_titles[] = {
     "drmn4m", "drmn5m", "drmn6m", "drmn7m", "drmn7ma", "drmn8m",
     "drmn9m", "drmn9ma", "drmn10m", "pcnfrk4m",
-    "pcnfrk5m", "pcnfrk5mk", "pcnfrk6m", "pcnfrk9m", "pcnfrk10m",
+    "pcnfrk5m", "pcnfrk6m", "pcnfrk10m",
     "d09jca02", "drmn9m_eamuse", "drmn9ma_eamuse",      /* the e-Amusement data discs, by */
     "d40jca02", "drmn10m_eamuse",                       /* MAME's name or the launcher's */
     0
